@@ -54,7 +54,7 @@ class MainActivity : Activity() {
                     })
                     addView(ui.box(k).apply {
                         o.timer.drop(1).filterIndexed { i, _ -> i % 3 == 2 }.take(5).forEach { t ->
-                            addView(Deler.verdi(k, "Kl ${t.tid.hour}", "${Data.grader(t.temp)} ${Data.ord(t.symbol)}" + if (t.nedbor >= 0.1) ", %.1f mm".format(t.nedbor) else ""))
+                            addView(Deler.verdi(k, "Kl ${t.tid.hour}", "${Data.grader(t.temp)} ${Data.ord(t.symbol)}" + if (t.nedbor >= 0.1) ", %.1f mm".format(java.util.Locale.forLanguageTag("nb"), t.nedbor) else ""))
                         }
                     })
                     addView(ui.box(k).apply {
