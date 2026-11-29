@@ -140,9 +140,9 @@ trykk Lag rute
 ventpa ca 300
 bilde 16-til-sted
 apne me.arnee.flo
-ventpa Sol i dag 60
+ventpa Fjære 60
 vent 5
 bilde 17-flo
 sveip opp
 vent 2
-bilde 17b-flo-vann
+bilde 17b-flo-vaer

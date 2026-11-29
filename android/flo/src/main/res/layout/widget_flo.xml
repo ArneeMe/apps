@@ -7,6 +7,16 @@
     android:orientation="vertical"
     android:padding="@dimen/waddle_space_3">
 
+    <TextView
+        android:id="@+id/vann"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/waddle_space_2"
+        android:fontFamily="@font/waddle_mono_bold"
+        android:text="Henter"
+        android:textColor="@color/waddle_accent"
+        android:textSize="@dimen/waddle_text_base" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -96,12 +106,4 @@
         android:textColor="@color/waddle_muted"
         android:textSize="@dimen/waddle_text_sm" />
 
-    <TextView
-        android:id="@+id/vann"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/waddle_mono_bold"
-        android:text="Henter"
-        android:textColor="@color/waddle_accent"
-        android:textSize="@dimen/waddle_text_sm" />
 </LinearLayout>

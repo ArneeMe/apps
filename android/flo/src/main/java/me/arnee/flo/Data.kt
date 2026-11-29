@@ -167,5 +167,5 @@ object Data {
 
     fun solTekst(s: Sol) = if (s.opp == null) (if (s.oppe) "Sola er oppe hele døgnet" else "Sola står ikke opp") else "Opp ${kl(s.opp)} · ned ${kl(s.ned)}"
 
-    fun vannTekst(v: Vann) = (if (v.flo) "Flo " else "Fjære ") + kl(v.tid) + " · ${v.cm.toInt()} cm"
+    fun solKort(s: Sol) = if (s.opp == null) solTekst(s) else "sol ${kl(s.opp)}–${kl(s.ned)}"
 }

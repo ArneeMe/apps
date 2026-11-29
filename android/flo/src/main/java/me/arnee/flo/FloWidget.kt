@@ -47,8 +47,12 @@ class FloWidget : AppWidgetProvider() {
                     val id = context.resources.getIdentifier("ic_" + Data.ikon(na.symbol).replace('-', '_'), "drawable", context.packageName)
                     if (id != 0) v.setImageViewResource(topp.first, id)
                 }
-                v.setTextViewText(info, listOfNotNull(na?.let { Data.ord(it.symbol) + ", ${it.vind.toInt()} m/s" }, Data.solTekst(o.sol)).joinToString(" · "))
-                if (s.tidevann) v.setTextViewText(R.id.vann, o.vann.filter { it.tid.toInstant().toEpochMilli() > System.currentTimeMillis() }.take(2).joinToString("  ") { Data.vannTekst(it) }.ifEmpty { "Fikk ikke tidevann." })
+                v.setTextViewText(info, listOfNotNull(na?.let { Data.ord(it.symbol) + ", ${it.vind.toInt()} m/s" }, Data.solKort(o.sol)).joinToString(" · "))
+                if (s.tidevann) {
+                    val neste = o.vann.filter { it.tid.toInstant().toEpochMilli() > System.currentTimeMillis() }.take(2).joinToString(" · ") { (if (it.flo) "flo " else "fjære ") + Data.kl(it.tid) }
+                    val stand = Data.naa(o.vann)?.let { (cm, stiger) -> "${cm.toInt()} cm " + if (stiger) "↑" else "↓" }
+                    v.setTextViewText(R.id.vann, listOfNotNull(stand, neste.ifEmpty { null }).joinToString(" · ").ifEmpty { "Fikk ikke tidevann." })
+                }
             }
             ider.forEach { manager.updateAppWidget(it, v) }
         }
