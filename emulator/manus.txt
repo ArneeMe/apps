@@ -143,6 +143,6 @@ apne me.arnee.flo
 ventpa Fjære 60
 vent 5
 bilde 17-flo
-sveip opp
+trykk Rykkinn
 vent 2
-bilde 17b-flo-vaer
+bilde 17b-flo-timer
