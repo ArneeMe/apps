@@ -40,7 +40,7 @@ jobs:
         run: |
           echo "$NOKKEL_BASE64" | base64 -d > "$RUNNER_TEMP/apper.keystore"
           export NOKKEL_FIL="$RUNNER_TEMP/apper.keystore"
-          moduler=$(python3 -c "import json; print(' '.join(a['modul'] for a in json.load(open('apper.json'))))")
+          moduler=$(python3 -c "import json; print(' '.join(a['modul'] for a in json.load(open('apper.json')) if 'modul' in a))")
           args=""
           for m in $moduler; do
             ekstra=""; [ "$m" = pass ] && ekstra="../zkp"
@@ -52,6 +52,8 @@ jobs:
           import json, shutil, subprocess
           apper = json.load(open("apper.json"))
           for a in apper:
+              if "modul" not in a:
+                  continue  # bygges et annet sted, se kilde
               m = a["modul"]
               stier = [m, "felles"] + (["../zkp"] if m == "pass" else [])
               teller = subprocess.check_output(["git", "rev-list", "--count", "HEAD", "--", *stier], text=True).strip()

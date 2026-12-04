@@ -33,12 +33,13 @@ object Katalog {
     }.getOrDefault(emptyMap())
 
     private fun <T> les(navn: String, bruk: (java.io.InputStream) -> T): T {
+        val url = if (navn.startsWith("https://")) navn else null
         filer[navn]?.let { api ->
             runCatching { return apne(api, fil = true).inputStream.use(bruk) }
         }
         var feil: Throwable? = null
         repeat(3) {
-            runCatching { return apne(DIREKTE + navn).inputStream.use(bruk) }.onFailure { feil = it }
+            runCatching { return apne(url ?: (DIREKTE + navn), fil = url != null).inputStream.use(bruk) }.onFailure { feil = it }
         }
         throw feil ?: IllegalStateException("Fikk ikke hentet $navn")
     }
@@ -49,12 +50,16 @@ object Katalog {
         return (0 until liste.length()).map {
             val a = liste.getJSONObject(it)
             val adb = a.optJSONArray("adb") ?: JSONArray()
+            // En app fra et annet repo: <kilde>.apk, og versjonen i <kilde>.json.
+            val kilde = a.optString("kilde").ifEmpty { null }
             App(
                 a.getString("navn"),
                 a.getString("pakke"),
                 a.optString("om", ""),
-                a.getLong("versjon"),
-                a.getString("apk"),
+                if (kilde == null) a.getLong("versjon") else runCatching {
+                    les("$kilde.json") { inn -> JSONObject(inn.bufferedReader().readText()).getLong("versjon") }
+                }.getOrDefault(0L),
+                kilde?.let { k -> "$k.apk" } ?: a.getString("apk"),
                 (0 until adb.length()).map { i -> adb.getString(i) },
             )
         }
