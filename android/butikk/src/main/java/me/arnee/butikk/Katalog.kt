@@ -47,8 +47,9 @@ object Katalog {
     fun hent(): List<App> {
         filer = filer()
         val liste = les("apper.json") { inn -> JSONArray(inn.bufferedReader().readText()) }
-        return (0 until liste.length()).map {
-            val a = liste.getJSONObject(it)
+        val andre = runCatching { les("andre.json") { inn -> JSONArray(inn.bufferedReader().readText()) } }.getOrDefault(JSONArray())
+        return (0 until liste.length() + andre.length()).map {
+            val a = if (it < liste.length()) liste.getJSONObject(it) else andre.getJSONObject(it - liste.length())
             val adb = a.optJSONArray("adb") ?: JSONArray()
             // En app fra et annet repo: <kilde>.apk, og versjonen i <kilde>.json.
             val kilde = a.optString("kilde").ifEmpty { null }
