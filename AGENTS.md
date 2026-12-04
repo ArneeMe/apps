@@ -32,7 +32,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `tur/`: løp og turer med kart og GPS, uten konto og uten opplasting. Se Tur under.
   - `flo/`: været på Rykkinn og i Haraldseidvågen fra MET, tidevann i vågen fra Kartverket (`vannstand.kartverket.no`, høyde fra sjøkartnull), og sol opp og ned regnet ut på telefonen. Stedene slås opp i Kartverkets stedsnavn første gang og huskes. Har en widget med begge stedene.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`.
-  - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet.
+  - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
   - `ikoner.py`: lager app-ikonet til hver modul fra `apper.json`. Plate i appens farge, symbol og strek, og pingvinen som titter opp fra kanten. Kjør `python3 android/ikoner.py ~/Code/design` og commit det som endrer seg.
 - `pc/utklipp.py`: PC-siden av Utklipp.
 - `.github/workflows/android.yml`: bygger alle apper på hver push. På standard-branchen legger den APK-ene og `apper.json` på releasen `siste`.

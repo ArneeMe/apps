@@ -14,5 +14,6 @@
   {"modul": "attester", "navn": "Attester", "pakke": "me.arnee.attester", "ikon": "file-text", "farge": "green", "om": "Se og rydd i køen på attester.no. Logg inn med samme konto som på nettsiden.", "adb": []},
   {"modul": "tur", "navn": "Tur", "pakke": "me.arnee.tur", "ikon": "map", "farge": "bright-cyan", "om": "Løp og turer med kart og GPS. Åpne GPX-filer og følg ruta.", "adb": []},
   {"modul": "flo", "navn": "Flo", "pakke": "me.arnee.flo", "ikon": "wind", "farge": "bright-blue", "om": "Været på Rykkinn og i Haraldseidvågen, tidevann i vågen og sol opp og ned. Med widget.", "adb": []},
-  {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []}
+  {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
+  {"navn": "Waddle", "pakke": "me.arnee.waddle", "om": "Meldinger, kart og SOS med Waddle-gruppen. Fra ArneeMe/waddleos.", "kilde": "https://github.com/ArneeMe/waddleos/releases/download/waddle-latest/waddle-mobil", "adb": []}
 ]

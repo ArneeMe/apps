@@ -72,6 +72,8 @@ def flate(innhold):
 blekk = farge("grey.0")
 figur = gruppe(24, 74, 1, "\n".join(sti(f, d) for f, d in pingvin()))
 for app in json.loads((android / "apper.json").read_text()):
+    if "modul" not in app:
+        continue
     res = android / app["modul"] / "src/main/res"
     (res / "drawable").mkdir(parents=True, exist_ok=True)
     (res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
