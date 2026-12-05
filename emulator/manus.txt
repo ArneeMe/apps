@@ -163,6 +163,8 @@ vent 4
 bilde 18c-ringer
 trykk Legg på
 vent 3
+apne me.arnee.telefon
+vent 2
 ring 4799887766
 vent 4
 bilde 18d-innkommende
@@ -172,6 +174,16 @@ bilde 18e-svart
 trykk Høyttaler
 vent 1
 bilde 18f-hoyttaler
+trykk Legg på
+vent 3
+kjor input keyevent 3
+vent 2
+ring 4799887711
+vent 4
+bilde 18h-varsel
+kjor input tap 514 414
+vent 3
+bilde 18i-svart-varsel
 trykk Legg på
 vent 3
 apne me.arnee.telefon

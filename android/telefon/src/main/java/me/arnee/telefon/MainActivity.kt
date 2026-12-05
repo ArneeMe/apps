@@ -48,9 +48,22 @@ class MainActivity : Activity() {
         fane = "tastatur"
     }
 
+    private val samtale: () -> Unit = {
+        runOnUiThread {
+            if (Samtaler.liste.any { Samtaler.tilstand(it) == android.telecom.Call.STATE_RINGING }) startActivity(Intent(this, SamtaleActivity::class.java))
+            vis()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        Samtaler.lyttere.add(samtale)
         last()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Samtaler.lyttere.remove(samtale)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) = last()
