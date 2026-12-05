@@ -140,6 +140,10 @@ for linje in open(sys.argv[1]):
     elif kommando == "sms":
         nummer, _, tekst = arg.partition(" ")
         adb("emu", "sms", "send", nummer, tekst)
+    elif kommando == "ring":
+        adb("emu", "gsm", "call", arg)
+    elif kommando == "leggpa":
+        adb("emu", "gsm", "cancel", arg)
     elif kommando == "geo":
         lat, lon = arg.split()
         adb("emu", "geo", "fix", lon, lat)

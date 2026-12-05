@@ -1,4 +1,4 @@
-# apne <pakke> | trykk <tekst> | hold <tekst> | skriv <tekst> | sms <nummer> <tekst> | tilbake | vent <s> | ventpa <tekst> <s> | bilde <navn> | lenkefil <fil> | struktur | geo <lat> <lon> | kjor <adb shell ...>
+# apne <pakke> | trykk <tekst> | hold <tekst> | skriv <tekst> | sms <nummer> <tekst> | ring <nummer> | leggpa <nummer> | tilbake | vent <s> | ventpa <tekst> <s> | bilde <navn> | lenkefil <fil> | struktur | geo <lat> <lon> | kjor <adb shell ...>
 apne me.arnee.sms
 vent 4
 trykk Gjør til standard
@@ -146,3 +146,36 @@ bilde 17-flo
 trykk Rykkinn
 vent 2
 bilde 17b-flo-timer
+apne me.arnee.telefon
+vent 3
+bilde 18-telefon
+trykk 2
+trykk 2
+trykk 3
+trykk 3
+trykk 4
+trykk 4
+trykk 5
+trykk 5
+bilde 18b-tastet
+trykk Ring
+vent 4
+bilde 18c-ringer
+trykk Legg på
+vent 3
+ring 4799887766
+vent 4
+bilde 18d-innkommende
+trykk Svar
+vent 3
+bilde 18e-svart
+trykk Høyttaler
+vent 1
+bilde 18f-hoyttaler
+trykk Legg på
+vent 3
+apne me.arnee.telefon
+vent 2
+trykk Logg
+vent 2
+bilde 18g-logg

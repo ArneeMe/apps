@@ -1,0 +1,85 @@
+package me.arnee.telefon
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.telecom.TelecomManager
+import java.util.concurrent.ConcurrentHashMap
+
+class Anrop(val nummer: String, val navn: String?, val type: Int, val tid: Long, val varighet: Long)
+
+class Kontakt(val navn: String, val nummer: String, val etikett: String)
+
+object Data {
+    private val navn = ConcurrentHashMap<String, String>()
+
+    fun har(k: Context, tillatelse: String) = k.checkSelfPermission(tillatelse) == PackageManager.PERMISSION_GRANTED
+
+    fun standard(k: Context) = k.getSystemService(TelecomManager::class.java).defaultDialerPackage == k.packageName
+
+    fun navn(k: Context, nummer: String): String? {
+        if (nummer.isEmpty() || !har(k, Manifest.permission.READ_CONTACTS)) return null
+        navn[nummer]?.let { return it.ifEmpty { null } }
+        val funnet = runCatching {
+            k.contentResolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(nummer)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null,
+            )?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
+        navn[nummer] = funnet.orEmpty()
+        return funnet
+    }
+
+    fun logg(k: Context, antall: Int = 200): List<Anrop> {
+        if (!har(k, Manifest.permission.READ_CALL_LOG)) return emptyList()
+        val ut = ArrayList<Anrop>()
+        k.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
+            null, null, CallLog.Calls.DATE + " DESC",
+        )?.use { c ->
+            while (c.moveToNext() && ut.size < antall) {
+                ut.add(Anrop(c.getString(0).orEmpty(), c.getString(1)?.ifEmpty { null }, c.getInt(2), c.getLong(3), c.getLong(4)))
+            }
+        }
+        return ut
+    }
+
+    fun kontakter(k: Context): List<Kontakt> {
+        if (!har(k, Manifest.permission.READ_CONTACTS)) return emptyList()
+        val ut = ArrayList<Kontakt>()
+        k.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL),
+            null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val etikett = ContactsContract.CommonDataKinds.Phone.getTypeLabel(k.resources, c.getInt(2), c.getString(3)).toString()
+                ut.add(Kontakt(c.getString(0).orEmpty(), c.getString(1).orEmpty(), etikett))
+            }
+        }
+        return ut.distinctBy { it.navn + "|" + it.nummer.filter { ch -> ch.isDigit() || ch == '+' } }
+    }
+
+    fun ring(k: Context, nummer: String): Boolean {
+        if (nummer.isBlank() || !har(k, Manifest.permission.CALL_PHONE)) return false
+        return runCatching {
+            k.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", nummer, null), Bundle())
+            true
+        }.getOrDefault(false)
+    }
+
+    fun tillatelser() = listOfNotNull(
+        Manifest.permission.CALL_PHONE,
+        Manifest.permission.READ_CALL_LOG,
+        Manifest.permission.READ_CONTACTS,
+        Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.ANSWER_PHONE_CALLS,
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null,
+    )
+}
