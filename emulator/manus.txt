@@ -231,8 +231,10 @@ trykk Lagre
 vent 2
 trykk Melding
 skriv Jeg banker på døra
+bilde 19c2-skrevet
 trykk Send
 vent 4
+bilde 19c3-sendt
 trykk Melding
 skriv Jeg banker på døra
 trykk Send
