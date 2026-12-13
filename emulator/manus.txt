@@ -262,6 +262,11 @@ tilbake
 vent 1
 apne me.arnee.pass
 vent 3
+trykk Skann QR-kode
+vent 3
+bilde 20-skann
+tilbake
+vent 2
 trykk Lag testpass
 trykk Lag
 vent 3

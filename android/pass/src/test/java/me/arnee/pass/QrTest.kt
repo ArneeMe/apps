@@ -1,19 +1,19 @@
 package me.arnee.pass
 
-import javax.imageio.ImageIO
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QrTest {
     private fun les(fil: String, ekstra: Int = 0): String? {
-        val bilde = ImageIO.read(javaClass.getResourceAsStream("/qr/$fil")!!)
-        val b = bilde.width
-        val h = bilde.height
+        val bilde = Class.forName("javax.imageio.ImageIO").getMethod("read", java.io.InputStream::class.java).invoke(null, javaClass.getResourceAsStream("/qr/$fil")!!)!!
+        val b = bilde.javaClass.getMethod("getWidth").invoke(bilde) as Int
+        val h = bilde.javaClass.getMethod("getHeight").invoke(bilde) as Int
+        val rgb = bilde.javaClass.getMethod("getRGB", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
         val rad = b + ekstra
         val lys = ByteArray(rad * h)
         for (y in 0 until h) for (x in 0 until b) {
-            val p = bilde.getRGB(x, y)
+            val p = rgb.invoke(bilde, x, y) as Int
             lys[y * rad + x] = (((p shr 16 and 0xFF) * 77 + (p shr 8 and 0xFF) * 150 + (p and 0xFF) * 29) shr 8).toByte()
         }
         Qr.les(lys, b, h, rad)
