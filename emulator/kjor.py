@@ -62,7 +62,8 @@ def struktur(rot, dybde=0, maks=6):
 
 def bilde(navn):
     data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
-    open(os.path.join(UT, f"{navn}.png"), "wb").write(data)
+    if data:
+        open(os.path.join(UT, f"{navn}.png"), "wb").write(data)
     rot = skjerm()
     if rot is not None:
         tekster = [n.get("text") for n in rot.iter("node") if n.get("text")]
@@ -176,4 +177,5 @@ krasj = adb("logcat", "-d", "-b", "crash")
 open(os.path.join(UT, "krasj.txt"), "w").write(krasj if krasj.strip() else "ingen\n")
 open(os.path.join(UT, "logcat.txt"), "w").write(adb("logcat", "-d", "-t", "3000"))
 open(os.path.join(UT, "tur.txt"), "w").write(adb("logcat", "-d", "-s", "Tur:I"))
+open(os.path.join(UT, "pass.txt"), "w").write(adb("logcat", "-d", "-s", "Pass:I", "chromium:I"))
 skriv("krasj: " + ("ingen" if not krasj.strip() else str(len(krasj.splitlines())) + " linjer"))

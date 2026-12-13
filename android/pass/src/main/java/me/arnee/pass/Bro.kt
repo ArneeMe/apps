@@ -209,6 +209,7 @@ class Bro(private val f: Foresporsel, private val hendelse: (String, JSONObject?
                 while (true) {
                     val tekst = socket.motta() ?: break
                     val ramme = runCatching { JSONObject(tekst) }.getOrNull() ?: continue
+                    android.util.Log.i("Pass", "bro: ${ramme.optString("method")} ${tekst.take(200)}")
                     when (ramme.optString("method")) {
                         "ping" -> socket.send(JSONObject().put("method", "pong").put("params", JSONObject()).put("nocache", true).toString())
                         "encryptedMessage" -> {
@@ -220,7 +221,10 @@ class Bro(private val f: Foresporsel, private val hendelse: (String, JSONObject?
                         }
                     }
                 }
-            }.onFailure { hendelse("brudd", JSONObject().put("melding", it.message ?: it.javaClass.simpleName)) }
+            }.onFailure {
+                android.util.Log.i("Pass", "bro: brudd $it")
+                hendelse("brudd", JSONObject().put("melding", it.message ?: it.javaClass.simpleName))
+            }
             hendelse("lukket", null)
         }.start()
     }

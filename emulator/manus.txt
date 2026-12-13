@@ -230,29 +230,29 @@ vent 2
 trykk Lagre
 vent 2
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 bilde 19c2-skrevet
 trykk Send
 vent 4
 bilde 19c3-sendt
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 trykk Send
 vent 4
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 trykk Send
 vent 4
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 trykk Send
 vent 4
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 trykk Send
 vent 4
 trykk Melding
-skriv Jeg banker på døra
+skriv Jeg banker pa dora
 trykk Send
 vent 4
 vent 4
