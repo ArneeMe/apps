@@ -99,7 +99,7 @@ object Motor {
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
             - Tidslinje: the big picture only, oldest first, each line starting with "- ". One line per chapter or turning point of the story (a new place, a goal reached or lost, a death, a betrayal, a big reveal), never single actions or conversations. At most 12 lines: when it grows past that, merge the oldest lines into broader ones.
             - Personer: one entry per person who matters: "- Name: who they are; what they want; how they relate to the reader; status and where last seen". At most two lines each.
-            - Steder og ting: "- Name: what it is and why it matters", including what the reader carries.
+            - Steder og ting: only places and things that still matter for the story ahead, "- Name: what it is and why it matters", one short line each, at most 10 lines. Skip places that were only passed through and things that are used up or forgotten.
             - Åpne tråder: unresolved promises, mysteries and conflicts, each starting with "- ". Remove the ones that are resolved.
             Keep every fact that is still true, and change a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
             Answer with exactly these four headings and the notes under them, nothing else:
