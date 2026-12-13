@@ -32,7 +32,7 @@ object Motor {
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
         bolk("The reader's own notes", s.egneNotater().take(3_000))
         if (notater) {
-            bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(25).joinToString("\n"))
+            bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(12).joinToString("\n"))
             bolk("People in this scene", kort(s.notat("Personer"), nylig))
             bolk("Places and things in this scene", kort(s.notat("Steder og ting"), nylig))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
@@ -96,7 +96,7 @@ object Motor {
         val nytt = s.turerMellom(fra, til).takeLast(BIT + 4_000)
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
-            - Tidslinje: one short line per important event, oldest first, each starting with "- ". Keep names, deaths, betrayals, promises, discoveries and changes in relationships. Skip small talk and repeats. When there are more than 40 lines, merge the oldest ones into one-line chapter summaries.
+            - Tidslinje: the big picture only, oldest first, each line starting with "- ". One line per chapter or turning point of the story (a new place, a goal reached or lost, a death, a betrayal, a big reveal), never single actions or conversations. At most 12 lines: when it grows past that, merge the oldest lines into broader ones.
             - Personer: one entry per person who matters: "- Name: who they are; what they want; how they relate to the reader; status and where last seen". At most two lines each.
             - Steder og ting: "- Name: what it is and why it matters", including what the reader carries.
             - Åpne tråder: unresolved promises, mysteries and conflicts, each starting with "- ". Remove the ones that are resolved.
@@ -149,7 +149,7 @@ object Motor {
         for (navn in Samtale.NOTATER) {
             val ny = bolker[navn]?.toString()?.trim() ?: continue
             val faste = s.notat(navn).lines().filter { it.startsWith("* ") && !ny.contains(it) }
-            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(MAKS_NOTAT))
+            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(if (navn == "Tidslinje") MAKS_NOTAT / 4 else MAKS_NOTAT))
         }
         return true
     }
