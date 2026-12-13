@@ -14,8 +14,10 @@ import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 
 open class Side : Activity() {
-    companion object {
-        private var synlige = 0
+    val under = HashMap<View, View>()
+
+    private object Teller {
+        var synlige = 0
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,7 +27,7 @@ open class Side : Activity() {
 
     override fun onStart() {
         super.onStart()
-        if (synlige++ == 0) Laas.inne()
+        if (Teller.synlige++ == 0) Laas.inne()
     }
 
     override fun onResume() {
@@ -35,7 +37,7 @@ open class Side : Activity() {
 
     override fun onStop() {
         super.onStop()
-        if (--synlige == 0) Laas.ute()
+        if (--Teller.synlige == 0) Laas.ute()
     }
 
     fun side(rot: View) {
@@ -43,22 +45,14 @@ open class Side : Activity() {
         val pad = WaddleUi.dp(this, WaddleTokens.SPACE_4)
         rot.setBackgroundColor(p.bg)
         rot.setPadding(pad, pad, pad, pad)
-        var tastatur = false
+        var tastatur = 0
         rot.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
                 v.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + maxOf(bars.bottom, ime.bottom))
-                val apent = ime.bottom > 0
-                if (apent && !tastatur && v is ScrollView) v.post {
-                    v.findFocus()?.let { f ->
-                        val r = Rect(0, 0, f.width, f.height)
-                        v.offsetDescendantRectToMyCoords(f, r)
-                        val bunn = v.scrollY + v.height - v.paddingBottom
-                        if (r.bottom > bunn) v.scrollBy(0, r.bottom - bunn + pad)
-                    }
-                }
-                tastatur = apent
+                if (ime.bottom > 0 && ime.bottom != tastatur && v is ScrollView) etterLayout(v) { visFokus(v, pad) }
+                tastatur = ime.bottom
             } else {
                 @Suppress("DEPRECATION")
                 v.setPadding(pad + insets.systemWindowInsetLeft, pad + insets.systemWindowInsetTop, pad + insets.systemWindowInsetRight, pad + insets.systemWindowInsetBottom)
@@ -75,4 +69,30 @@ open class Side : Activity() {
     }
 
     fun rulle(innhold: View) = ScrollView(this).apply { addView(innhold) }
+
+    private fun etterLayout(v: View, gjor: () -> Unit) {
+        v.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                v.viewTreeObserver.removeOnPreDrawListener(this)
+                gjor()
+                return true
+            }
+        })
+        v.requestLayout()
+    }
+
+    fun visFokus(v: ScrollView, pad: Int = WaddleUi.dp(this, WaddleTokens.SPACE_4)) {
+        val f = v.findFocus() ?: return
+        val r = Rect(0, 0, f.width, f.height)
+        v.offsetDescendantRectToMyCoords(f, r)
+        val under = under[f]?.let { u ->
+            val ru = Rect(0, 0, u.width, u.height)
+            v.offsetDescendantRectToMyCoords(u, ru)
+            ru.bottom
+        } ?: r.bottom
+        val bunn = v.scrollY + v.height - v.paddingBottom
+        val mal = minOf(maxOf(r.bottom, under), r.top + v.height - v.paddingTop - v.paddingBottom)
+        if (mal > bunn) v.scrollBy(0, mal - bunn + pad)
+    }
+
 }

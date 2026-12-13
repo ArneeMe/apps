@@ -189,6 +189,14 @@ class SamtaleActivity : Side() {
             textSize = WaddleTokens.TEXT_LG
         }
         innhold.addView(send, bred())
+        under[felt] = send
+        felt.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(t: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(e: Editable?) {
+                if (felt.hasFocus()) felt.post { visFokus(side) }
+            }
+        })
         neste = Deler.felt(k, "Neste viktige hendelse. Tøm feltet etterpå.").apply {
             setText(n.felt("storyArcInstruction"))
             addTextChangedListener(endret)
