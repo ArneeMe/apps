@@ -451,7 +451,7 @@ class SamtaleActivity : Side() {
         val svar = StringBuilder()
         Thread {
             val r = runCatching {
-                Ollama.skriv(adresse, modell, meldinger, { stopp }) { raa ->
+                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }) { raa ->
                     var bit = raa
                     if (kort && stopp) bit = ""
                     else if (kort) {
@@ -538,11 +538,12 @@ class SamtaleActivity : Side() {
         val til = Motor.nesteNotat(n, notert, alle) ?: return sporTracker()
         val meldinger = Motor.notatMeldinger(n, notert, til)
         bakgrunn("Oppdaterer notater (tur $til av ${n.turer}) …", meldinger) { svar ->
-            if (Motor.lesNotater(n, svar)) {
+            val ok = Motor.lesNotater(n, svar)
+            if (ok) {
                 Lager.settNotert(this, n, til)
                 lagreNa()
             }
-            if (til < n.turer && alle) noter(true) else sporTracker()
+            if (ok && til < n.turer && alle) noter(true) else sporTracker()
         }
     }
 

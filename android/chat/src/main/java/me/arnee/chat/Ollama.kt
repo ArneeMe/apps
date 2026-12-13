@@ -25,12 +25,28 @@ object Ollama {
         return (svar["models"] as? J.Arr)?.liste.orEmpty().mapNotNull { (it as? J.Obj)?.tekst("name")?.ifEmpty { null } }.sorted()
     }
 
+    fun gjentar(t: CharSequence): Boolean {
+        if (t.length < 600) return false
+        val hale = t.subSequence(t.length - 120, t.length).toString()
+        var antall = 0
+        var i = t.indexOf(hale)
+        while (i >= 0 && i < t.length - 120) {
+            antall++
+            i = t.indexOf(hale, i + 1)
+        }
+        return antall >= 2
+    }
+
     fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, bit: (String) -> Unit): String {
         val kropp = J.Obj()
         kropp["model"] = J.Str(modell)
         kropp["stream"] = J.Bool(true)
         kropp["keep_alive"] = J.Str("30m")
-        if (maks != null) kropp["options"] = J.Obj().apply { this["num_predict"] = J.Num(maks.toString()) }
+        kropp["options"] = J.Obj().apply {
+            this["num_predict"] = J.Num((maks ?: 1500).toString())
+            this["repeat_penalty"] = J.Num("1.1")
+            this["repeat_last_n"] = J.Num("256")
+        }
         kropp["messages"] = J.Arr(meldinger.map { m ->
             J.Obj().apply {
                 this["role"] = J.Str(m.rolle)
@@ -59,6 +75,7 @@ object Ollama {
                 if (del.isNotEmpty()) {
                     alt.append(del)
                     bit(del)
+                    if (gjentar(alt)) break
                 }
                 if ((o["done"] as? J.Bool)?.v == true) break
             }
