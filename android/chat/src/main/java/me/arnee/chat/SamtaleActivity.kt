@@ -50,8 +50,6 @@ class SamtaleActivity : Side() {
     private var programmert = false
     private var hode = ""
     private lateinit var tidligere: Button
-    private lateinit var redigerKnapp: Button
-    private var redigerer = false
     private val lagre = Runnable { lagreNa() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,9 +168,23 @@ class SamtaleActivity : Side() {
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
             addTextChangedListener(endret)
+            val trykk = android.view.GestureDetector(k, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    redigerVed(e.x, e.y)
+                    return false
+                }
+            })
             setOnTouchListener { v, e ->
                 v.parent.requestDisallowInterceptTouchEvent(e.action != MotionEvent.ACTION_UP && e.action != MotionEvent.ACTION_CANCEL)
+                trykk.onTouchEvent(e)
                 false
+            }
+            setOnFocusChangeListener { _, fokus ->
+                if (!fokus) {
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    lagreNa()
+                }
             }
         }
         tidligere = ui.button(k, "Vis tidligere") { visTidligere() }
@@ -182,8 +194,6 @@ class SamtaleActivity : Side() {
         innhold.addView(ui.row(k).apply {
             addView(ui.button(k, "Prøv igjen") { provIgjen() }, fyll())
             addView(ui.button(k, "Slett siste") { slettSiste() }, fyll())
-            redigerKnapp = ui.button(k, "Rediger") { byttRedigering() }
-            addView(redigerKnapp, fyll())
         })
         felt = Deler.felt(k, "Skriv …", true).apply {
             maxLines = 5
@@ -264,20 +274,14 @@ class SamtaleActivity : Side() {
         historie.post { historie.scrollTo(0, 0) }
     }
 
-    private fun byttRedigering() {
-        redigerer = !redigerer
-        historie.isFocusable = redigerer
-        historie.isFocusableInTouchMode = redigerer
-        redigerKnapp.text = if (redigerer) "Ferdig" else "Rediger"
-        val tastatur = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-        if (redigerer) {
-            historie.requestFocus()
-            tastatur.showSoftInput(historie, 0)
-        } else {
-            tastatur.hideSoftInputFromWindow(historie.windowToken, 0)
-            historie.clearFocus()
-            lagreNa()
-        }
+    private fun redigerVed(x: Float, y: Float) {
+        if (historie.isFocusable) return
+        historie.isFocusable = true
+        historie.isFocusableInTouchMode = true
+        historie.requestFocus()
+        val plass = historie.getOffsetForPosition(x, y)
+        if (plass >= 0) historie.setSelection(plass)
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(historie, 0)
     }
 
     private fun apneOppsett() {
