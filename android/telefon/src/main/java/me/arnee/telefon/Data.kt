@@ -74,6 +74,25 @@ object Data {
         }.getOrDefault(false)
     }
 
+    private fun prefs(k: Context) = k.getSharedPreferences("telefon", Context.MODE_PRIVATE)
+
+    fun rent(nummer: String) = nummer.filter { it.isDigit() || it == '+' }
+
+    fun favoritter(k: Context): List<Pair<String, String>> = prefs(k).getString("favoritter", "").orEmpty().lines()
+        .mapNotNull { l -> l.split("|", limit = 2).takeIf { it.size == 2 }?.let { it[1] to it[0] } }
+
+    fun favoritt(k: Context, nummer: String) = favoritter(k).any { rent(it.second) == rent(nummer) }
+
+    fun byttFavoritt(k: Context, navn: String, nummer: String) {
+        val liste = favoritter(k)
+        val ny = if (liste.any { rent(it.second) == rent(nummer) }) liste.filter { rent(it.second) != rent(nummer) } else liste + (navn to nummer)
+        prefs(k).edit().putString("favoritter", ny.joinToString("\n") { "${it.second}|${it.first}" }).apply()
+    }
+
+    fun innstilling(k: Context, navn: String, standard: String) = prefs(k).getString(navn, standard) ?: standard
+
+    fun sett(k: Context, navn: String, verdi: String) = prefs(k).edit().putString(navn, verdi).apply()
+
     fun tillatelser() = listOfNotNull(
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_CALL_LOG,

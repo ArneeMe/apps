@@ -11,6 +11,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.widget.EditText
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fane = Data.innstilling(this, "start", "tastatur")
         apne(intent)
         val mangler = Data.tillatelser().filter { !Data.har(this, it) }
         if (mangler.isNotEmpty()) requestPermissions(mangler.toTypedArray(), 1)
@@ -95,6 +97,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun valg(tall: String) {
+        if (Data.innstilling(this, "trykk", "ring") == "ring") {
+            ring(tall)
+        } else {
+            nummer = Data.rent(tall)
+            fane = "tastatur"
+            vis()
+        }
+    }
+
+    private fun faneknapp(tekst: String, valgt: Boolean, trykk: () -> Unit) = WaddleUi.button(this, tekst, primary = valgt) { trykk() }.apply {
+        val pad = WaddleUi.dp(this@MainActivity, WaddleTokens.SPACE_2)
+        setPadding(pad, 0, pad, 0)
+        maxLines = 1
+    }
+
     private fun ring(tall: String) {
         if (!Data.ring(this, tall)) Toast.makeText(this, "Fikk ikke ringe. Gi Telefon lov til å ringe.", Toast.LENGTH_LONG).show()
     }
@@ -104,7 +122,7 @@ class MainActivity : Activity() {
         val k = this
         val fyll = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         ui.screen(k, ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, "Telefon"))
+            addView(Deler.tittel(k, "Telefon", "settings-cog", "Innstillinger") { startActivity(Intent(k, InnstillingerActivity::class.java)) })
             if (!Data.standard(k)) addView(ui.box(k).apply {
                 addView(ui.text(k, "Telefon er ikke standard telefonapp. Da kan den ringe ut, men ikke ta imot samtaler.", muted = true))
                 addView(ui.button(k, "Gjør til standard", primary = true) { gjorStandard() })
@@ -114,7 +132,7 @@ class MainActivity : Activity() {
             }
             addView(ui.row(k).apply {
                 listOf("tastatur" to "Tastatur", "logg" to "Logg", "kontakter" to "Kontakter").forEach { (n, tekst) ->
-                    addView(ui.button(k, tekst, primary = fane == n) {
+                    addView(faneknapp(tekst, fane == n) {
                         fane = n
                         vis()
                     }, fyll())
@@ -122,6 +140,21 @@ class MainActivity : Activity() {
             })
             when (fane) {
                 "tastatur" -> {
+                    val favoritter = Data.favoritter(k)
+                    if (favoritter.isNotEmpty()) addView(GridLayout(k).apply {
+                        columnCount = 2
+                        val mellom = ui.dp(k, WaddleTokens.SPACE_1)
+                        favoritter.forEach { (navn, tall) ->
+                            addView(ui.button(k, navn) { ring(tall) }.apply {
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                            }, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply {
+                                width = 0
+                                setMargins(mellom, mellom, mellom, mellom)
+                            })
+                        }
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                    addView(android.view.View(k), LinearLayout.LayoutParams(0, 0, 1f))
                     addView(ui.text(k, nummer.ifEmpty { " " }, WaddleTokens.TEXT_XL, bold = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
                     addView(ui.text(k, Data.navn(k, nummer) ?: " ", muted = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
                     addView(Tastatur.lag(k, { tegn ->
@@ -167,7 +200,7 @@ class MainActivity : Activity() {
                             val varighet = if (a.varighet > 0) " · " + (if (a.varighet >= 60) "${a.varighet / 60} min" else "${a.varighet} s") else ""
                             val rad = ui.listRow(k, a.navn ?: Data.navn(k, a.nummer) ?: a.nummer.ifEmpty { "Ukjent nummer" }, "$type · ${format.format(Date(a.tid))}$varighet", ikon)
                             if (a.type == CallLog.Calls.MISSED_TYPE) (rad.getChildAt(1) as? LinearLayout)?.getChildAt(0)?.let { (it as android.widget.TextView).setTextColor(ui.palette(k).accent) }
-                            addView(Deler.klikkbar(rad) { ring(a.nummer) }.apply {
+                            addView(Deler.klikkbar(rad) { valg(a.nummer) }.apply {
                                 setOnLongClickListener {
                                     nummer = a.nummer
                                     fane = "tastatur"
@@ -196,8 +229,10 @@ class MainActivity : Activity() {
                     fyllTreff()
                 }
             }
-            if (fane != "tastatur") addView(ui.text(k, "Trykk for å ringe. Hold inne for å endre nummeret først.", WaddleTokens.TEXT_SM, muted = true))
+            if (fane != "tastatur") addView(ui.text(k, if (Data.innstilling(k, "trykk", "ring") == "ring") "Trykk for å ringe. Hold inne for å endre nummeret først." else "Trykk for å legge nummeret i tastaturet.", WaddleTokens.TEXT_SM, muted = true))
+            if (fane == "kontakter") addView(ui.text(k, "Trykk på stjerna for å legge kontakten øverst på tastaturet.", WaddleTokens.TEXT_SM, muted = true))
         })
+        (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.ScrollView)?.isFillViewport = true
         Deler.tastatur(this)
     }
 
@@ -215,7 +250,21 @@ class MainActivity : Activity() {
         }
         liste.forEachIndexed { i, c ->
             if (i > 0) boks.addView(ui.divider(k))
-            boks.addView(Deler.klikkbar(ui.listRow(k, c.navn, "${c.etikett} · ${c.nummer}", "user")) { ring(c.nummer) }.apply {
+            val rad = ui.listRow(k, c.navn, "${c.etikett} · ${c.nummer}", "user")
+            val fav = Data.favoritt(k, c.nummer)
+            val side = ui.dp(k, WaddleTokens.SPACE_12)
+            val pad = ui.dp(k, WaddleTokens.SPACE_3)
+            rad.addView(ui.icon(k, "star", color = if (fav) ui.palette(k).accent else ui.palette(k).muted).apply {
+                layoutParams = LinearLayout.LayoutParams(side, side)
+                setPadding(pad, pad, pad, pad)
+                contentDescription = if (fav) "Fjern fra favoritter" else "Legg til i favoritter"
+                isClickable = true
+                setOnClickListener {
+                    Data.byttFavoritt(k, c.navn, c.nummer)
+                    fyllTreff()
+                }
+            })
+            boks.addView(Deler.klikkbar(rad) { valg(c.nummer) }.apply {
                 setOnLongClickListener {
                     nummer = c.nummer.filter { ch -> ch.isDigit() || ch == '+' }
                     fane = "tastatur"

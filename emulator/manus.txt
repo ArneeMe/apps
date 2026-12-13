@@ -146,9 +146,22 @@ bilde 17-flo
 trykk Rykkinn
 vent 2
 bilde 17b-flo-timer
+kjor wm density 480
 apne me.arnee.telefon
 vent 3
 bilde 18-telefon
+trykk Kontakter
+vent 2
+bilde 18-kontakter
+trykk Innstillinger
+vent 2
+bilde 18-innstillinger
+tilbake
+vent 1
+trykk Tastatur
+vent 1
+kjor wm density reset
+vent 2
 trykk 2
 trykk 2
 trykk 3

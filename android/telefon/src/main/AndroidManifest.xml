@@ -40,6 +40,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".InnstillingerActivity"
+            android:exported="false" />
+        <activity
             android:name=".SamtaleActivity"
             android:excludeFromRecents="true"
             android:exported="false"

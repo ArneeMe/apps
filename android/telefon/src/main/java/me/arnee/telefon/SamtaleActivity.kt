@@ -147,7 +147,10 @@ object Tastatur {
         columnCount = 3
         val mellom = WaddleUi.dp(k, WaddleTokens.SPACE_1)
         "123456789*0#".forEach { tegn ->
-            addView(WaddleUi.button(k, tegn.toString()) { trykk(tegn) }.apply {
+            addView(WaddleUi.button(k, tegn.toString()) {
+                if (Data.innstilling(k, "vibrer", "ja") == "ja") it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                trykk(tegn)
+            }.apply {
                 textSize = WaddleTokens.TEXT_XL
                 if (hold != null) setOnLongClickListener { hold(tegn) }
             }, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply {
