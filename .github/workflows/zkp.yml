@@ -1,11 +1,12 @@
-name: Bevismotor
+name: ZKP
 
 on:
   push:
     paths: ["zkp/**", ".github/workflows/zkp.yml"]
+  workflow_dispatch:
 
 jobs:
-  test:
+  bevis:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -16,5 +17,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: npm ci --no-audit --no-fund
-      - run: node --test --test-concurrency=1 test/ende-til-ende.test.mjs
+      - run: npm install --no-audit --no-fund
+      - run: echo "CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
+      - run: npm run bygg
+      - run: npm test
