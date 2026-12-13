@@ -7,7 +7,7 @@ function fraHex(h) {
 
 const app = globalThis.Pass
 
-window.lagBevisFraApp = async (dg1, sod, sporring, domene, test) => {
+window.lagBevisFraApp = async (dg1, sod, sporring, domene, test, omfang) => {
   try {
     const start = performance.now()
     const r = await lagBevis({
@@ -15,6 +15,7 @@ window.lagBevisFraApp = async (dg1, sod, sporring, domene, test) => {
       sod: fraHex(sod),
       sporring: JSON.parse(sporring),
       domene,
+      omfang,
       test,
       framdrift: (t) => app?.framdrift(`${t} (${Math.round((performance.now() - start) / 1000)} s)`),
     })

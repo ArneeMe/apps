@@ -19,7 +19,7 @@ test("testpass leses som i ZKPassport", () => {
   assert.equal(p.mrz, mock.mrz)
 })
 
-test("bevis for alder og nasjonalitet godtas av SDK 0.14.2 i testmodus", { timeout: 15 * 60_000 }, async () => {
+test("bevis for alder og nasjonalitet godtas av SDK-et i testmodus", { timeout: 15 * 60_000 }, async () => {
   const mock = createMockPassport({ firstName: "Ola", lastName: "Nordmann", nationality: "NOR", dateOfBirth: new Date("1990-01-01") })
   const { dg1, sod } = bytes(mock)
   const sporring = { age: { gte: 18 }, nationality: { disclose: true }, firstname: { disclose: true }, lastname: { disclose: true } }

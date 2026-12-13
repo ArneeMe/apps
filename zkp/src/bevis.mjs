@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js"
-import { Barretenberg, UltraHonkBackend } from "@aztec/bb.js"
+import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js"
 import { Noir } from "@noir-lang/noir_js"
 import { RegistryClient } from "@zkpassport/registry"
 import {
@@ -17,13 +17,13 @@ import {
   getIntegrityCheckCircuitInputs,
   getRSAInfo,
   getServiceScopeHash,
-  getServiceSubscopeHash,
+  getScopeHash,
   getSodSignatureAlgorithmHashAlgorithm,
   getSodSignatureAlgorithmType,
   getTBSMaxLen,
 } from "@zkpassport/utils"
 
-export const KRETSVERSJON = "0.18.0"
+export const KRETSVERSJON = "0.23.0"
 
 export function pass(dg1, sod) {
   const leser = new PassportReader()
@@ -90,7 +90,7 @@ export function svar(p, sporring) {
   return r
 }
 
-export async function lagBevis({ dg1, sod, sporring, domene, test, salt, framdrift = () => {}, bb, trader }) {
+export async function lagBevis({ dg1, sod, sporring, domene, omfang, test, salt, framdrift = () => {}, bb, trader }) {
   const ukjent = Object.keys(sporring).filter((k) => !["age", "nationality", "firstname", "lastname"].includes(k))
   if (ukjent.length) throw new Error(`Støtter ikke ${ukjent.join(", ")} ennå`)
   const p = pass(dg1, sod)
@@ -106,7 +106,7 @@ export async function lagBevis({ dg1, sod, sporring, domene, test, salt, framdri
   alt.set(sod, dg1.length)
   const hemmelig = salt ?? BigInt("0x" + hex(sha256(alt)).slice(0, 62))
   const s = salter(hemmelig)
-  const felles = [s, 0n, getServiceScopeHash(domene), getServiceSubscopeHash(undefined), Math.floor(Date.now() / 1000)]
+  const felles = [s, 0n, getServiceScopeHash(domene), getScopeHash(omfang), Math.floor(Date.now() / 1000)]
 
   const steg = [
     { name: navn.dsc, inputs: maa(await getDSCCircuitInputs(p, hemmelig, sertifikater), navn.dsc) },

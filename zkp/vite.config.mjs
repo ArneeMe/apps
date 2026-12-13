@@ -10,5 +10,5 @@ export default {
     chunkSizeWarningLimit: 20000,
   },
   worker: { format: "es" },
-  optimizeDeps: { exclude: ["@aztec/bb.js", "@noir-lang/noirc_abi", "@noir-lang/acvm_js", "@noir-lang/noir_js"] },
+  optimizeDeps: { exclude: ["@aztec-foundation/bb.js", "@noir-lang/noirc_abi", "@noir-lang/acvm_js", "@noir-lang/noir_js"] },
 }

@@ -95,8 +95,8 @@ class BevisMotor(context: Context, private val lytter: Lytter) {
 
     private fun js(s: String) = JSONObject.quote(s)
 
-    fun lag(dg1: ByteArray, sod: ByteArray, sporring: JSONObject, domene: String, test: Boolean) {
-        val kall = "window.lagBevisFraApp(${js(dg1.hex())},${js(sod.hex())},${js(sporring.toString())},${js(domene)},$test).catch(()=>{})"
+    fun lag(dg1: ByteArray, sod: ByteArray, sporring: JSONObject, domene: String, omfang: String?, test: Boolean) {
+        val kall = "window.lagBevisFraApp(${js(dg1.hex())},${js(sod.hex())},${js(sporring.toString())},${js(domene)},$test,${omfang?.let { js(it) } ?: "undefined"}).catch(()=>{})"
         hoved.post { visning.evaluateJavascript(kall, null) }
     }
 

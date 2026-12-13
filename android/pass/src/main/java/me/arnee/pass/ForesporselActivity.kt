@@ -69,7 +69,7 @@ class ForesporselActivity : Activity() {
             return
         }
         framdrift = "Starter"
-        m.lag(l.dokument.dg1, l.dokument.sod, forespørsel.sporring, forespørsel.domene, forespørsel.test)
+        m.lag(l.dokument.dg1, l.dokument.sod, forespørsel.sporring, forespørsel.domene, forespørsel.tjeneste.optString("scope").ifEmpty { null }, forespørsel.test)
     }
 
     private fun sendBevis() {
