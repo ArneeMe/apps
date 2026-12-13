@@ -207,11 +207,15 @@ bilde 18g-logg
 apne me.arnee.chat
 vent 3
 bilde 19-laas
-skriv 1234
-trykk Lagre
+trykk 1
+trykk 2
+trykk 3
+trykk 4
 vent 1
-skriv 1234
-trykk Lagre
+trykk 1
+trykk 2
+trykk 3
+trykk 4
 vent 2
 bilde 19b-chat
 trykk Koble til PC
