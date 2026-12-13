@@ -49,6 +49,8 @@ class SamtaleActivity : Side() {
     private var trackerVenter = false
     private var sisteStart = -1
     private var programmert = false
+    private var hode = ""
+    private lateinit var tidligere: Button
     private val lagre = Runnable { lagreNa() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +104,12 @@ class SamtaleActivity : Side() {
 
     private fun synk() {
         val n = s ?: return
-        n.tekst = historie.text.toString()
+        val vist = historie.text.toString()
+        n.tekst = when {
+            hode.isEmpty() -> vist
+            vist.isBlank() -> hode
+            else -> hode + "\n\n" + vist
+        }
         n.sett("storyOverview", oppsett.text.toString())
         n.sett("storyArcInstruction", neste.text.toString())
         if (n.tracker || n.felt("currentTrackedInfo").isNotEmpty() || tracker.text.isNotEmpty()) n.sett("currentTrackedInfo", tracker.text.toString())
@@ -158,16 +165,16 @@ class SamtaleActivity : Side() {
             gravity = Gravity.TOP
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
-            programmert = true
-            setText(formater(n.tekst), TextView.BufferType.EDITABLE)
-            programmert = false
             addTextChangedListener(endret)
             setOnTouchListener { v, e ->
                 v.parent.requestDisallowInterceptTouchEvent(e.action != MotionEvent.ACTION_UP && e.action != MotionEvent.ACTION_CANCEL)
                 false
             }
         }
+        tidligere = ui.button(k, "Vis tidligere") { visTidligere() }
+        innhold.addView(tidligere, bred())
         innhold.addView(historie, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, resources.displayMetrics.heightPixels * 11 / 20))
+        settHistorie(n.tekst)
         innhold.addView(ui.row(k).apply {
             addView(ui.button(k, "Prøv igjen") { provIgjen() }, fyll())
             addView(ui.button(k, "Slett siste") { slettSiste() }, fyll())
@@ -215,6 +222,32 @@ class SamtaleActivity : Side() {
         visLengde()
         visTracker()
         nederst()
+    }
+
+    private val VIS = 16_000
+
+    private fun settHistorie(tekst: String) {
+        val kutt = if (tekst.length <= VIS) -1 else tekst.indexOf("\n\n", tekst.length - VIS)
+        hode = if (kutt < 0) "" else tekst.substring(0, kutt)
+        val vist = if (kutt < 0) tekst else tekst.substring(kutt + 2)
+        programmert = true
+        historie.setText(formater(vist), TextView.BufferType.EDITABLE)
+        programmert = false
+        tidligere.visibility = if (hode.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun visTidligere() {
+        if (hode.isEmpty() || skriver) return
+        val kutt = if (hode.length <= VIS) -1 else hode.indexOf("\n\n", hode.length - VIS)
+        val bit = if (kutt < 0) hode else hode.substring(kutt + 2)
+        hode = if (kutt < 0) "" else hode.substring(0, kutt)
+        val ny = formater(bit + if (historie.text.isEmpty()) "" else "\n\n")
+        programmert = true
+        historie.text.insert(0, ny)
+        programmert = false
+        sisteStart = if (sisteStart >= 0) sisteStart + ny.length else -1
+        tidligere.visibility = if (hode.isEmpty()) View.GONE else View.VISIBLE
+        historie.post { historie.scrollTo(0, 0) }
     }
 
     private fun apneOppsett() {
@@ -326,9 +359,7 @@ class SamtaleActivity : Side() {
             programmert = false
         } else {
             if (n.utenSisteSvar() == null) return
-            programmert = true
-            historie.setText(formater(n.tekst), TextView.BufferType.EDITABLE)
-            programmert = false
+            settHistorie(n.tekst)
         }
         sisteStart = -1
         synk()
@@ -337,6 +368,7 @@ class SamtaleActivity : Side() {
 
     private fun slettSiste() {
         if (skriver) return
+        if (historie.text.isBlank() && hode.isNotEmpty()) visTidligere()
         val t = historie.text
         val tekst = t.toString().trimEnd()
         val i = tekst.lastIndexOf("\n\n")
