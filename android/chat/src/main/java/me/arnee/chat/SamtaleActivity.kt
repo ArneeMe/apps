@@ -191,6 +191,8 @@ class SamtaleActivity : Side() {
         innhold.addView(tidligere, bred())
         innhold.addView(historie, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, resources.displayMetrics.heightPixels * 11 / 20))
         settHistorie(n.tekst)
+        status = ui.text(k, "", WaddleTokens.TEXT_SM, muted = true)
+        innhold.addView(status)
         innhold.addView(ui.row(k).apply {
             addView(ui.button(k, "Prøv igjen") { provIgjen() }, fyll())
             addView(ui.button(k, "Slett siste") { slettSiste() }, fyll())
@@ -238,8 +240,6 @@ class SamtaleActivity : Side() {
             addView(ui.button(k, "Lag mal") { lagMal() }, bred())
         }
         innhold.addView(trackerBoks)
-        status = ui.text(k, "", WaddleTokens.TEXT_SM, muted = true)
-        innhold.addView(status)
         if (Lager.adresse(k).isEmpty() || Lager.modell(k).isEmpty()) status.text = "Koble til PC-en under Innstillinger først."
         val storrelse = Lager.tekst(k)
         listOf(historie, felt, neste, tracker).forEach { it.textSize = storrelse }
