@@ -34,7 +34,7 @@ class SamtaleActivity : Side() {
     private lateinit var innhold: LinearLayout
     private lateinit var tittel: TextView
     private lateinit var oppsett: EditText
-    private lateinit var historie: EditText
+    private lateinit var historie: Historiefelt
     private lateinit var felt: EditText
     private lateinit var send: Button
     private lateinit var neste: EditText
@@ -161,7 +161,16 @@ class SamtaleActivity : Side() {
             addTextChangedListener(endret)
         }
         innhold.addView(oppsett)
-        historie = Deler.felt(k, "Historien kommer her", true).apply {
+        historie = Historiefelt(k).apply {
+            val p = ui.palette(k)
+            val pad = ui.dp(k, WaddleTokens.SPACE_3)
+            hint = "Historien kommer her"
+            typeface = ui.font(k)
+            setTextColor(p.text)
+            setHintTextColor(p.muted)
+            setPadding(pad, pad, pad, pad)
+            background = ui.outline(k, p.surface, p.border)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             gravity = Gravity.TOP
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
@@ -351,6 +360,7 @@ class SamtaleActivity : Side() {
             val fra = historie.text.length
             legg((if (historie.text.isBlank()) "" else "\n\n") + "> " + tekst)
             merk(historie.text, fra)
+            nederst()
         }
         synk()
         skriv(n)
@@ -399,10 +409,26 @@ class SamtaleActivity : Side() {
         skriver = true
         stopp = false
         send.text = "Stopp"
-        status.text = "Skriver …"
-        historie.isFocusable = false
+        status.text = "Tenker …"
+        historie.stille = true
         val start = historie.text.length
         var forste = true
+        val venter = StringBuilder()
+        var planlagt = false
+        val tom = Runnable {
+            planlagt = false
+            if (venter.isEmpty()) return@Runnable
+            status.text = "Skriver …"
+            if (forste) {
+                forste = false
+                if (historie.text.isNotBlank()) legg("\n\n")
+                sisteStart = start
+            }
+            val bit = venter.toString()
+            venter.setLength(0)
+            legg(if (historie.text.endsWith("\n\n")) bit.trimStart() else bit)
+            nederst()
+        }
         val kort = Lager.lengde(this, n) == "kort"
         val svar = StringBuilder()
         Thread {
@@ -421,21 +447,20 @@ class SamtaleActivity : Side() {
                         }
                     }
                     if (bit.isNotEmpty()) runOnUiThread {
-                        if (forste) {
-                            forste = false
-                            if (historie.text.isNotBlank()) legg("\n\n")
-                            sisteStart = start
+                        venter.append(bit)
+                        if (!planlagt) {
+                            planlagt = true
+                            handler.postDelayed(tom, 120)
                         }
-                        legg(if (historie.text.endsWith("\n\n")) bit.trimStart() else bit)
-                        nederst()
                     }
                 }
             }
             runOnUiThread {
+                handler.removeCallbacks(tom)
+                tom.run()
                 skriver = false
                 send.text = "Send"
-                historie.isFocusable = true
-                historie.isFocusableInTouchMode = true
+                historie.stille = false
                 if (isDestroyed) return@runOnUiThread
                 val t = historie.text
                 val slutt = t.toString().trimEnd().length
@@ -540,3 +565,10 @@ class SamtaleActivity : Side() {
     }
 }
 
+class Historiefelt(k: android.content.Context) : EditText(k) {
+    var stille = false
+
+    override fun bringPointIntoView(offset: Int) = if (stille) false else super.bringPointIntoView(offset)
+
+    override fun requestRectangleOnScreen(rectangle: android.graphics.Rect?, immediate: Boolean) = if (stille) false else super.requestRectangleOnScreen(rectangle, immediate)
+}
