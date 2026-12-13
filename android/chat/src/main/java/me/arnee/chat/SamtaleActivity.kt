@@ -32,7 +32,10 @@ class SamtaleActivity : Side() {
         liste = ui.column(k, WaddleTokens.SPACE_4)
         rull = ScrollView(k).apply { addView(liste) }
         rull.addOnLayoutChangeListener { _, _, _, _, bunn, _, _, _, gammel -> if (bunn < gammel) nederst() }
-        felt = Deler.felt(k, "Skriv hva du gjør eller sier", true).apply { maxLines = 5 }
+        felt = Deler.felt(k, "Skriv hva du gjør eller sier", true).apply {
+            maxLines = 5
+            contentDescription = "Melding"
+        }
         send = ui.button(k, "Send", primary = true) { if (skriver) stopp = true else send() }
         status = ui.text(k, "", WaddleTokens.TEXT_SM, muted = true)
         verktoy = ui.row(k)

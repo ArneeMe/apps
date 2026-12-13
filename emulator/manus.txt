@@ -229,27 +229,27 @@ trykk Ny samtale
 vent 2
 trykk Lagre
 vent 2
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4
-trykk Skriv hva du gjør eller sier
+trykk Melding
 skriv Jeg banker på døra
 trykk Send
 vent 4

@@ -32,3 +32,14 @@ test("bevis for alder og nasjonalitet godtas av SDK 0.14.2 i testmodus", { timeo
   console.log(JSON.stringify({ verified: svar.verified, feil: svar.queryResultErrors }))
   assert.equal(svar.verified, true)
 })
+
+test("bevis for bare alder over 16 godtas, som zkp-siden ber om", { timeout: 15 * 60_000 }, async () => {
+  const mock = createMockPassport({ firstName: "Ola", lastName: "Nordmann", nationality: "NOR", dateOfBirth: new Date("1990-01-01") })
+  const { dg1, sod } = bytes(mock)
+  const sporring = { age: { gte: 16 } }
+  const { bevis, resultat } = await lagBevis({ dg1, sod, sporring, domene: "arnee.me", test: true, framdrift: (s) => console.log(s) })
+  const { ZKPassport } = createRequire(import.meta.url)("@zkpassport/sdk")
+  const svar = await new ZKPassport("arnee.me").verify({ proofs: bevis, originalQuery: sporring, queryResult: resultat, devMode: true })
+  console.log(JSON.stringify({ verified: svar.verified, feil: svar.queryResultErrors }))
+  assert.equal(svar.verified, true)
+})

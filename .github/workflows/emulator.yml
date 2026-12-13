@@ -47,7 +47,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p ut && (node emulator/foresporsel.mjs ut &) && (node emulator/ollama.mjs &) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut && sleep 30
+          script: mkdir -p ut && (node emulator/foresporsel.mjs ut &) && (node emulator/ollama.mjs &) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut ; pkill -f "node emulator/" ; sleep 30
       - name: Last opp
         if: always()
         env:
