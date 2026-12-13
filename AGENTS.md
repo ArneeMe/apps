@@ -117,7 +117,7 @@ Målet er å styre [attester.no](https://github.com/arneeme/attester.no) fra mob
 
 ## ZKP
 
-Målet er at Pass-appen skal kunne erstatte ZKPassport-appen mot arnee.me/zkp, som bruker `@zkpassport/sdk` 0.14.2 i fast mode.
+Målet er at Pass-appen skal kunne erstatte ZKPassport-appen mot arnee.me/zkp, som bruker `@zkpassport/sdk` 0.22.1 i fast mode.
 
 - `docs/zkp/bro.md`: protokollen mellom SDK og app: lenkeformat, broen, kryptering, meldinger, bevisformat og hva SDK-et sjekker.
 - `docs/zkp/kretser.md`: kretsene, input, versjoner, bevismotor og testpass.
@@ -129,7 +129,7 @@ Ferdig:
 4. arnee.me (merget i PR [ArneeMe/arneeme#47](https://github.com/ArneeMe/arneeme/pull/47)): knappen «Åpne i Pass» med `zkpassport:///r?`, velg alder, nasjonalitet og navn, testmodus som bryter, og sjekk av at hvert krav har et bevis.
 
    Pass skanner QR-koden fra siden med kameraet (`SkannActivity`). `Qr.kt` leser QR uten biblioteker og har tester i `src/test` med syntetiske bilder av skjeve, uskarpe og inverterte koder.
-5. Bevis: `zkp/` lager bevisene med ZKPassport sin egen kode, `@zkpassport/utils` 0.36 for input, `bb.js` 4.2 for bevis og kretser 0.18.0. Det er samme bb-versjon som SDK 0.14.2 verifiserer med. Arne sa ja til ett unntak fra «ingen biblioteker» for bevis, og det er denne bunten.
+5. Bevis: `zkp/` lager bevisene med ZKPassport sin egen kode, `@zkpassport/utils` 0.41.1 for input, `@aztec-foundation/bb.js` 6.0.0 for bevis og kretser 0.23.0, de samme versjonene som SDK 0.22.1 bruker. ZKPassport la om sertifikatregisteret i november 2026, og da sluttet de gamle kretsene å virke. Scope regnes med `getScopeHash` fra `scope` i forespørselen. Arne sa ja til ett unntak fra «ingen biblioteker» for bevis, og det er denne bunten.
    - `zkp/src/bevis.mjs`: `lagBevis` tar DG1 og SOD, bygger input, laster kretser og lager DSC, ID-data, integritet, `compare_age` og `disclose_bytes`.
    - `zkp/web/`: Vite pakker det som en side for WebView. CI bygger den inn i `android/pass/src/main/assets/zkp/`.
    - `BevisMotor.kt`: skjult WebView. Appen serverer siden med COOP og COEP, så bb.js får tråder, og henter kretser, sertifikater og SRS selv med mellomlagring på disk.
