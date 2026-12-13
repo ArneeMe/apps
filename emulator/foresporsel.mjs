@@ -20,4 +20,4 @@ onResult(({ verified, result }) => {
   logg(`RESULTAT verified=${verified} ${JSON.stringify(result)}`)
   process.exit(0)
 })
-setTimeout(() => { logg("tidsavbrudd"); process.exit(0) }, 15 * 60_000)
+setTimeout(() => { logg("tidsavbrudd"); process.exit(0) }, 40 * 60_000)
