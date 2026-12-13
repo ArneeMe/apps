@@ -126,8 +126,9 @@ Ferdig:
 1. Lese pass: PACE (ECDH-GM, P-256 og Brainpool P256) og BAC, DG1 og SOD, sjekk av hash og DSC-signatur. Testet mot ICAO 9303-eksempelet.
 2. Testpass fra ZKR, signert med ZKPassport sin publiserte RSA-2048-testnøkkel, slik `createMockPassport` gjør.
 3. Broen: secp256k1, AES-GCM, zlib og egen WebSocket-klient. Testet mot vektoren i ZKPassport sin Rust-klient. Appen viser forespørselen og kan avslå.
-4. arnee.me (PR [ArneeMe/arneeme#47](https://github.com/ArneeMe/arneeme/pull/47), branch `zkp-pass`): knappen «Åpne i Pass» med `zkpassport:///r?`, velg alder, nasjonalitet og navn, testmodus som bryter, og sjekk av at hvert krav har et bevis.
+4. arnee.me (merget i PR [ArneeMe/arneeme#47](https://github.com/ArneeMe/arneeme/pull/47)): knappen «Åpne i Pass» med `zkpassport:///r?`, velg alder, nasjonalitet og navn, testmodus som bryter, og sjekk av at hvert krav har et bevis.
 
+   Pass skanner QR-koden fra siden med kameraet (`SkannActivity`). `Qr.kt` leser QR uten biblioteker og har tester i `src/test` med syntetiske bilder av skjeve, uskarpe og inverterte koder.
 5. Bevis: `zkp/` lager bevisene med ZKPassport sin egen kode, `@zkpassport/utils` 0.36 for input, `bb.js` 4.2 for bevis og kretser 0.18.0. Det er samme bb-versjon som SDK 0.14.2 verifiserer med. Arne sa ja til ett unntak fra «ingen biblioteker» for bevis, og det er denne bunten.
    - `zkp/src/bevis.mjs`: `lagBevis` tar DG1 og SOD, bygger input, laster kretser og lager DSC, ID-data, integritet, `compare_age` og `disclose_bytes`.
    - `zkp/web/`: Vite pakker det som en side for WebView. CI bygger den inn i `android/pass/src/main/assets/zkp/`.
