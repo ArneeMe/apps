@@ -115,10 +115,10 @@ object Motor {
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
             - Tidslinje: the big picture only, oldest first, each line starting with "- ". One line per chapter or turning point of the story (a new place, a goal reached or lost, a death, a betrayal, a big reveal), never single actions or conversations. At most 12 lines: when it grows past that, merge the oldest lines into broader ones.
-            - Personer: one entry per person who matters: "- Name: who they are; what they want; how they relate to the reader; status and where last seen". At most two lines each.
+            - Personer: only people who still matter, one line each: "- Name: who they are, and how they relate to the reader". At most 8. Drop people who are gone or no longer matter.
             - Steder og ting: only places and things that still matter for the story ahead, "- Name: what it is and why it matters", one short line each, at most 10 lines. Skip places that were only passed through and things that are used up or forgotten.
-            - Åpne tråder: unresolved promises, mysteries and conflicts, each starting with "- ". Remove the ones that are resolved.
-            Keep every fact that is still true, and change a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
+            - Åpne tråder: only the few unresolved promises, mysteries and conflicts that drive the story now, each one short line starting with "- ". At most 5. Remove the ones that are resolved, stale or replaced.
+            Recent small events do not belong in the notes: put a turning point in Tidslinje, and let everything else go. Keep the notes short and keep every fact that still matters, changing a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
             Answer with exactly these four headings and the notes under them, nothing else:
             ## Tidslinje
             ## Personer
@@ -135,7 +135,7 @@ object Motor {
     fun trackerMeldinger(s: Samtale): List<Melding> {
         val nylig = s.deler().filter { !it.skjult }.takeLast(6).joinToString("\n\n") { (if (it.din) "> " else "") + it.tekst }
         return listOf(
-            Melding("system", "You keep the tracked info for an interactive story up to date. Update it so it matches the latest events: stats, items, places, relationships, time and anything else it tracks. Keep its format, headings and order, and change only what the story changed. Answer with the updated tracked info only, nothing else."),
+            Melding("system", "You keep the tracked info for an interactive story up to date. It describes the current state only: stats, items, place, relationships, time and anything else it tracks. Change only what the story changed, keep its format, headings and order, and never add a log or list of events. It must not grow: remove what no longer matters. Answer with the updated tracked info only, nothing else."),
             Melding("user", "Tracked info:\n\n${s.felt("currentTrackedInfo").trim()}\n\nLatest part of the story:\n\n$nylig"),
         )
     }
@@ -167,7 +167,7 @@ object Motor {
         for (navn in Samtale.NOTATER) {
             val ny = bolker[navn]?.toString()?.trim() ?: continue
             val faste = s.notat(navn).lines().filter { it.startsWith("* ") && !ny.contains(it) }
-            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(if (navn == "Tidslinje") MAKS_NOTAT / 4 else MAKS_NOTAT))
+            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(MAKS_NOTAT / 4))
         }
         return true
     }

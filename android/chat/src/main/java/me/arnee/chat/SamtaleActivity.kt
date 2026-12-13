@@ -554,7 +554,7 @@ class SamtaleActivity : Side() {
         val for_ = tracker.text.toString()
         bakgrunn("Oppdaterer info …", Motor.trackerMeldinger(n)) { svar ->
             val ny = Motor.rens(svar)
-            if (ny.isNotEmpty() && tracker.text.toString() == for_) {
+            if (ny.isNotEmpty() && ny.length <= maxOf(for_.length * 5 / 4, 400) && tracker.text.toString() == for_) {
                 tracker.setText(ny)
                 lagreNa()
             }
