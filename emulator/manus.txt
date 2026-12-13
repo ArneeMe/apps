@@ -260,3 +260,17 @@ vent 2
 bilde 19e-notater
 tilbake
 vent 1
+apne me.arnee.pass
+vent 3
+trykk Lag testpass
+trykk Lag
+vent 3
+bilde 21-testpass
+lenkefil ut/lenke.txt
+vent 5
+trykk Ola Nordmann
+ventpa Bevis klare 400
+bilde 22-zkp-bevis
+trykk Del
+vent 30
+bilde 23-zkp-sendt

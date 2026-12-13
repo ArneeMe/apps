@@ -1,6 +1,6 @@
 # ZKPassport SDK <-> mobile app protocol (target: `@zkpassport/sdk` 0.14.2)
 
-Spec for an independent Android (Kotlin) app that stands in for the ZKPassport mobile app when it talks to a website that uses `@zkpassport/sdk@0.14.2`. The target site is arnee.me (`/home/user/arneeme-nett/src/components/zkp/Verifier.tsx`).
+Spec for an independent Android (Kotlin) app that stands in for the ZKPassport mobile app when it talks to a website that uses `@zkpassport/sdk@0.14.2`. The target site is arnee.me (`/home/user/arneeme/src/components/zkp/Verifier.tsx`).
 
 ## 0. Sources and versions
 
