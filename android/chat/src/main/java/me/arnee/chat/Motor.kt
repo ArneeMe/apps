@@ -22,7 +22,7 @@ object Motor {
         bolk("Writing style", s.felt("storyWritingStyleCustomInput"))
         bolk("Response style", s.svarstil)
         bolk("Response length", when (lengde) {
-            "kort" -> "Short: one short paragraph."
+            "kort" -> "Exactly one paragraph of at most four sentences. Never write a second paragraph."
             "middels" -> "Medium: about two paragraphs."
             "lang" -> "Long: three to five paragraphs."
             else -> ""
@@ -56,6 +56,7 @@ object Motor {
             historikk.add(0, Melding("user", "(The story continues from earlier.)"))
         }
         if (historikk.lastOrNull()?.rolle != "user") historikk.add(Melding("user", "(Continue the story.)"))
+        if (lengde == "kort") historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n(Answer with one paragraph only.)") }
         return ut + historikk
     }
 

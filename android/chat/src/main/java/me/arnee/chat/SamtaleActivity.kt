@@ -395,10 +395,24 @@ class SamtaleActivity : Side() {
         historie.isFocusable = false
         val start = historie.text.length
         var forste = true
+        val kort = Lager.lengde(this, n) == "kort"
+        val svar = StringBuilder()
         Thread {
             val r = runCatching {
-                Ollama.skriv(adresse, modell, meldinger, { stopp }) { bit ->
-                    runOnUiThread {
+                Ollama.skriv(adresse, modell, meldinger, { stopp }) { raa ->
+                    var bit = raa
+                    if (kort && stopp) bit = ""
+                    else if (kort) {
+                        val for_ = svar.toString().trimStart()
+                        svar.append(raa)
+                        val alt = svar.toString().trimStart()
+                        val brudd = alt.indexOf("\n\n")
+                        if (brudd > 0) {
+                            stopp = true
+                            bit = if (brudd >= for_.length) alt.substring(for_.length, brudd) else ""
+                        }
+                    }
+                    if (bit.isNotEmpty()) runOnUiThread {
                         if (forste) {
                             forste = false
                             if (historie.text.isNotBlank()) legg("\n\n")
