@@ -133,7 +133,7 @@ class SamtaleTest {
     @Test
     fun lengdeOgFastInstruksSendesMed() {
         val m = Motor.meldinger(samtale(), false, "kort", "Bruk mye dialog")[0].tekst
-        assertTrue(m.contains("Short: one short paragraph."))
+        assertTrue(m.contains("Exactly one paragraph"))
         assertTrue(m.contains("Bruk mye dialog"))
     }
 }
