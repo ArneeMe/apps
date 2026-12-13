@@ -63,7 +63,20 @@ class InnstillingerActivity : Side() {
                 }
             })
             addView(ui.text(k, "Samtaler", WaddleTokens.TEXT_LG, bold = true))
+            addView(ui.text(k, "Fast instruks for alle samtaler", bold = true))
+            val instruks = Deler.felt(k, "For eksempel: svar kort og bruk mye dialog", true).apply { setText(Lager.instruks(k)) }
+            addView(instruks)
+            addView(ui.button(k, "Lagre instruks") {
+                Lager.sett(k, "instruks", instruks.text.toString().trim())
+                status = "Instruksen er lagret."
+                vis()
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(ui.box(k).apply {
+                addView(Deler.verdi(k, "Tekststørrelse", Lager.tekstNavn(k).replaceFirstChar { it.uppercase() }) {
+                    Lager.sett(k, "tekst", when (Lager.tekstNavn(k)) { "liten" -> "normal"; "normal" -> "stor"; else -> "liten" })
+                    vis()
+                })
+                addView(ui.divider(k))
                 addView(Deler.verdi(k, "Ha med notater", if (Lager.notater(k)) "Ja" else "Nei") {
                     Lager.sett(k, "notater", !Lager.notater(k))
                     vis()

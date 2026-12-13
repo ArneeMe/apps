@@ -1,7 +1,22 @@
 package me.arnee.chat
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.Spannable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -13,184 +28,461 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class SamtaleActivity : Side() {
-    private lateinit var s: Samtale
-    private lateinit var liste: LinearLayout
-    private lateinit var rull: ScrollView
+    private val handler = Handler(Looper.getMainLooper())
+    private var s: Samtale? = null
+    private lateinit var side: ScrollView
+    private lateinit var innhold: LinearLayout
+    private lateinit var tittel: TextView
+    private lateinit var oppsett: EditText
+    private lateinit var historie: EditText
     private lateinit var felt: EditText
     private lateinit var send: Button
+    private lateinit var neste: EditText
+    private lateinit var lengde: Button
+    private lateinit var info: Button
+    private lateinit var trackerBoks: LinearLayout
+    private lateinit var tracker: EditText
     private lateinit var status: TextView
-    private lateinit var verktoy: LinearLayout
     private var skriver = false
     private var stopp = false
-    private var noterer = false
+    private var jobb = false
+    private var trackerVenter = false
+    private var sisteStart = -1
+    private var programmert = false
+    private val lagre = Runnable { lagreNa() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        s = Lager.les(this, intent.getStringExtra("id").orEmpty()) ?: return finish()
         val ui = WaddleUi
         val k = this
-        liste = ui.column(k, WaddleTokens.SPACE_4)
-        rull = ScrollView(k).apply { addView(liste) }
-        rull.addOnLayoutChangeListener { _, _, _, _, bunn, _, _, _, gammel -> if (bunn < gammel) nederst() }
-        felt = Deler.felt(k, "Skriv hva du gjør eller sier", true).apply {
-            maxLines = 5
-            contentDescription = "Melding"
-        }
-        send = ui.button(k, "Send", primary = true) { if (skriver) stopp = true else send() }
-        status = ui.text(k, "", WaddleTokens.TEXT_SM, muted = true)
-        verktoy = ui.row(k)
-        side(ui.column(k, WaddleTokens.SPACE_3).apply {
-            addView(Deler.tittel(k, s.tittel, "pencil", "Oppsett") { startActivity(Intent(k, OppsettActivity::class.java).putExtra("id", s.id)) })
-            addView(verktoy)
-            addView(rull, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(status)
-            addView(ui.row(k).apply {
-                addView(felt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(send)
-            })
-        })
+        innhold = ui.column(k, WaddleTokens.SPACE_3)
+        innhold.addView(ui.text(k, "Henter samtalen", muted = true))
+        side = rulle(innhold)
+        side(side)
+        val id = intent.getStringExtra("id").orEmpty()
+        Thread {
+            val lest = Lager.les(this, id)
+            runOnUiThread {
+                if (lest == null) return@runOnUiThread finish()
+                s = lest
+                bygg(lest)
+                noter(true)
+            }
+        }.start()
     }
 
     override fun onResume() {
         super.onResume()
-        if (!skriver && !noterer) Lager.les(this, s.id)?.let { s = it }
-        ((rull.parent as LinearLayout).getChildAt(0) as LinearLayout).let { rad ->
-            (rad.getChildAt(1) as? TextView)?.text = s.tittel
-        }
-        verktoy()
-        vis()
+        val n = s ?: return
+        if (skriver || jobb) return
+        Thread {
+            val lest = Lager.les(this, n.id) ?: return@Thread
+            runOnUiThread {
+                if (skriver || jobb) return@runOnUiThread
+                s = lest
+                tittel.text = lest.tittel
+            }
+        }.start()
     }
 
-    private fun verktoy() {
+    override fun onPause() {
+        super.onPause()
+        if (s != null) lagreNa()
+    }
+
+    private val endret = object : TextWatcher {
+        override fun beforeTextChanged(t: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(t: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(e: Editable?) {
+            if (programmert) return
+            handler.removeCallbacks(lagre)
+            handler.postDelayed(lagre, 1500)
+        }
+    }
+
+    private fun synk() {
+        val n = s ?: return
+        n.tekst = historie.text.toString()
+        n.sett("storyOverview", oppsett.text.toString())
+        n.sett("storyArcInstruction", neste.text.toString())
+        if (n.tracker || n.felt("currentTrackedInfo").isNotEmpty() || tracker.text.isNotEmpty()) n.sett("currentTrackedInfo", tracker.text.toString())
+    }
+
+    private fun lagreNa() {
+        val n = s ?: return
+        handler.removeCallbacks(lagre)
+        synk()
+        Lager.lagreSenere(this, n)
+    }
+
+    private fun bred() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+
+    private fun fyll() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+
+    private fun ikon(navn: String, beskrivelse: String, trykk: () -> Unit) = WaddleUi.icon(this, navn).apply {
+        val side = WaddleUi.dp(this@SamtaleActivity, WaddleTokens.SPACE_12)
+        val pad = WaddleUi.dp(this@SamtaleActivity, WaddleTokens.SPACE_3)
+        layoutParams = LinearLayout.LayoutParams(side, side)
+        setPadding(pad, pad, pad, pad)
+        contentDescription = beskrivelse
+        isClickable = true
+        setOnClickListener { trykk() }
+    }
+
+    private fun bygg(n: Samtale) {
         val ui = WaddleUi
         val k = this
-        val fyll = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-        verktoy.removeAllViews()
-        if (Lager.notater(k)) verktoy.addView(ui.button(k, "Notater") { startActivity(Intent(k, NotaterActivity::class.java).putExtra("id", s.id)) }, fyll())
-        verktoy.addView(ui.button(k, "Angre") {
-            if (skriver) return@button
-            synchronized(s) { if (s.angre()) Lager.lagre(k, s) }
-            vis()
-        }, fyll())
-        verktoy.addView(ui.button(k, "Prøv igjen") {
-            if (skriver) return@button
-            val handling = synchronized(s) { s.utenSisteSvar() }
-            if (handling == null) return@button
-            Lager.lagre(k, s)
-            vis()
-            skriv()
-        }, fyll())
-        verktoy.addView(ui.button(k, "Eksporter") {
-            val navn = s.tittel.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "samtale" }
-            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "$navn.json"), 2)
-        }, fyll())
-    }
-
-    private fun boble(tekst: String, din: Boolean): TextView {
-        val ui = WaddleUi
-        val p = ui.palette(this)
-        return ui.text(this, tekst, bold = din).apply {
-            setTextIsSelectable(true)
-            if (din) setTextColor(p.accent)
+        innhold.removeAllViews()
+        tittel = ui.text(k, n.tittel, WaddleTokens.TEXT_LG, bold = true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener { apneOppsett() }
         }
-    }
-
-    private fun vis() {
-        liste.removeAllViews()
-        val deler = s.deler().filter { !it.skjult }
-        if (deler.isEmpty()) liste.addView(WaddleUi.text(this, "Skriv det første du gjør eller sier, så begynner modellen.", muted = true))
-        deler.forEach { liste.addView(boble(if (it.din) "› " + it.tekst else it.tekst, it.din)) }
-        if (!skriver && !noterer) status.text = when {
-            Lager.adresse(this).isEmpty() || Lager.modell(this).isEmpty() -> "Koble til PC-en under Innstillinger først."
-            else -> ""
+        innhold.addView(ui.row(k, WaddleTokens.SPACE_1).apply {
+            addView(tittel, fyll())
+            addView(ikon("pencil", "Oppsett") { apneOppsett() })
+            addView(ikon("notes", "Notater") {
+                lagreNa()
+                startActivity(Intent(k, NotaterActivity::class.java).putExtra("id", n.id))
+            })
+            addView(ikon("upload", "Eksporter") { eksporter() })
+        })
+        oppsett = Deler.felt(k, "Utgangspunkt: hvem du er, hvor du er og hva som skjer", true).apply {
+            setText(n.felt("storyOverview"))
+            minLines = 2
+            maxLines = 5
+            addTextChangedListener(endret)
         }
+        innhold.addView(oppsett)
+        historie = Deler.felt(k, "Historien kommer her", true).apply {
+            gravity = Gravity.TOP
+            isVerticalScrollBarEnabled = true
+            setHorizontallyScrolling(false)
+            programmert = true
+            setText(formater(n.tekst), TextView.BufferType.EDITABLE)
+            programmert = false
+            addTextChangedListener(endret)
+            setOnTouchListener { v, e ->
+                v.parent.requestDisallowInterceptTouchEvent(e.action != MotionEvent.ACTION_UP && e.action != MotionEvent.ACTION_CANCEL)
+                false
+            }
+        }
+        innhold.addView(historie, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, resources.displayMetrics.heightPixels * 11 / 20))
+        innhold.addView(ui.row(k).apply {
+            addView(ui.button(k, "Prøv igjen") { provIgjen() }, fyll())
+            addView(ui.button(k, "Slett siste") { slettSiste() }, fyll())
+        })
+        felt = Deler.felt(k, "Skriv …", true).apply {
+            maxLines = 5
+            contentDescription = "Melding"
+        }
+        innhold.addView(felt)
+        send = ui.button(k, "Send", primary = true) { if (skriver) stopp = true else send() }.apply {
+            minHeight = ui.dp(k, WaddleTokens.SPACE_12 + WaddleTokens.SPACE_4)
+            textSize = WaddleTokens.TEXT_LG
+        }
+        innhold.addView(send, bred())
+        neste = Deler.felt(k, "Neste viktige hendelse. Tøm feltet etterpå.").apply {
+            setText(n.felt("storyArcInstruction"))
+            addTextChangedListener(endret)
+        }
+        innhold.addView(neste)
+        lengde = ui.button(k, "") { byttLengde() }
+        info = ui.button(k, "") {
+            n.settTracker(!n.tracker)
+            visTracker()
+            lagreNa()
+        }
+        innhold.addView(ui.row(k).apply {
+            addView(lengde, fyll())
+            addView(info, fyll())
+        })
+        tracker = Deler.felt(k, "Det modellen alltid skal huske: navn, ting du har, mål …", true).apply {
+            setText(n.felt("currentTrackedInfo"))
+            minLines = 4
+            addTextChangedListener(endret)
+        }
+        trackerBoks = ui.column(k, WaddleTokens.SPACE_2).apply {
+            addView(tracker)
+            addView(ui.button(k, "Lag mal") { lagMal() }, bred())
+        }
+        innhold.addView(trackerBoks)
+        status = ui.text(k, "", WaddleTokens.TEXT_SM, muted = true)
+        innhold.addView(status)
+        if (Lager.adresse(k).isEmpty() || Lager.modell(k).isEmpty()) status.text = "Koble til PC-en under Innstillinger først."
+        val storrelse = Lager.tekst(k)
+        listOf(oppsett, historie, felt, neste, tracker).forEach { it.textSize = storrelse }
+        visLengde()
+        visTracker()
         nederst()
     }
 
-    private fun nederst() = rull.post { rull.fullScroll(ScrollView.FOCUS_DOWN) }
-
-    private fun send() {
-        val tekst = felt.text.toString().trim()
-        if (tekst.isEmpty()) return
-        felt.setText("")
-        synchronized(s) {
-            s.leggTil(tekst)
-            Lager.lagre(this, s)
-        }
-        vis()
-        skriv()
+    private fun apneOppsett() {
+        val n = s ?: return
+        lagreNa()
+        startActivity(Intent(this, OppsettActivity::class.java).putExtra("id", n.id))
     }
 
-    private fun skriv() {
+    private fun visLengde() {
+        val n = s ?: return
+        lengde.text = "Lengde: " + when (Lager.lengde(this, n)) {
+            "kort" -> "kort"
+            "middels" -> "middels"
+            "lang" -> "lang"
+            else -> "fri"
+        }
+    }
+
+    private fun byttLengde() {
+        val n = s ?: return
+        val neste = when (Lager.lengde(this, n)) {
+            "kort" -> "middels"
+            "middels" -> "lang"
+            "lang" -> ""
+            else -> "kort"
+        }
+        Lager.settLengde(this, n, neste)
+        visLengde()
+    }
+
+    private fun visTracker() {
+        val n = s ?: return
+        info.text = if (n.tracker) "Info: på" else "Info: av"
+        trackerBoks.visibility = if (n.tracker) View.VISIBLE else View.GONE
+    }
+
+    private fun formater(tekst: CharSequence): SpannableStringBuilder {
+        val b = SpannableStringBuilder(tekst)
+        merk(b, 0)
+        return b
+    }
+
+    private fun merk(b: Spannable, fra: Int) {
+        val p = WaddleUi.palette(this)
+        val replikk = android.graphics.Color.rgb(
+            (Color.red(p.text) + Color.red(p.accent)) / 2,
+            (Color.green(p.text) + Color.green(p.accent)) / 2,
+            (Color.blue(p.text) + Color.blue(p.accent)) / 2,
+        )
+        val tekst = b.toString()
+        var i = maxOf(0, tekst.lastIndexOf("\n\n", fra).let { if (it < 0) 0 else it })
+        while (i < tekst.length) {
+            val start = if (tekst.startsWith("\n\n", i)) i + 2 else i
+            val slutt = tekst.indexOf("\n\n", start).let { if (it < 0) tekst.length else it }
+            if (start < slutt) {
+                val del = tekst.substring(start, slutt)
+                when {
+                    del.startsWith("> ") -> {
+                        b.setSpan(ForegroundColorSpan(p.accent), start, slutt, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        b.setSpan(StyleSpan(Typeface.BOLD), start, slutt, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    del.trim() == Samtale.PLASS -> {
+                        b.setSpan(ForegroundColorSpan(Color.TRANSPARENT), start, slutt, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        b.setSpan(AbsoluteSizeSpan(1), start, slutt, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    else -> Regex("[\"“«][^\"”»\n]{1,800}[\"”»]").findAll(del).forEach { m ->
+                        b.setSpan(StyleSpan(Typeface.ITALIC), start + m.range.first, start + m.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        b.setSpan(ForegroundColorSpan(replikk), start + m.range.first, start + m.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+            }
+            i = slutt
+            if (slutt == tekst.length) break
+        }
+    }
+
+    private fun nederst() = historie.post {
+        val l = historie.layout ?: return@post
+        historie.scrollTo(0, maxOf(0, l.height + historie.paddingTop + historie.paddingBottom - historie.height))
+    }
+
+    private fun legg(tekst: String) {
+        programmert = true
+        historie.text.append(tekst)
+        programmert = false
+    }
+
+    private fun send() {
+        val n = s ?: return
+        val tekst = felt.text.toString().trim().replace("\n\n", "\n")
+        felt.setText("")
+        if (tekst.isNotEmpty()) {
+            val fra = historie.text.length
+            legg((if (historie.text.isBlank()) "" else "\n\n") + "> " + tekst)
+            merk(historie.text, fra)
+        }
+        synk()
+        skriv(n)
+    }
+
+    private fun provIgjen() {
+        val n = s ?: return
+        if (skriver) return
+        synk()
+        val t = historie.text
+        if (sisteStart in 0..t.length) {
+            programmert = true
+            t.delete(sisteStart, t.length)
+            programmert = false
+        } else {
+            if (n.utenSisteSvar() == null) return
+            programmert = true
+            historie.setText(formater(n.tekst), TextView.BufferType.EDITABLE)
+            programmert = false
+        }
+        sisteStart = -1
+        synk()
+        skriv(n)
+    }
+
+    private fun slettSiste() {
+        if (skriver) return
+        val t = historie.text
+        val tekst = t.toString().trimEnd()
+        val i = tekst.lastIndexOf("\n\n")
+        programmert = true
+        t.delete(if (i < 0) 0 else i, t.length)
+        programmert = false
+        sisteStart = -1
+        lagreNa()
+        nederst()
+    }
+
+    private fun skriv(n: Samtale) {
         val adresse = Lager.adresse(this)
         val modell = Lager.modell(this)
         if (adresse.isEmpty() || modell.isEmpty()) {
             status.text = "Koble til PC-en under Innstillinger først."
             return
         }
-        val notater = Lager.notater(this)
-        val meldinger = synchronized(s) { Motor.meldinger(s, notater) }
+        val meldinger = Motor.meldinger(n, Lager.notater(this), Lager.lengde(this, n), Lager.instruks(this))
         skriver = true
         stopp = false
         send.text = "Stopp"
         status.text = "Skriver …"
-        val levende = boble("", false)
-        liste.addView(levende)
-        nederst()
+        historie.isFocusable = false
+        val start = historie.text.length
+        var forste = true
         Thread {
             val r = runCatching {
                 Ollama.skriv(adresse, modell, meldinger, { stopp }) { bit ->
                     runOnUiThread {
-                        levende.append(bit)
+                        if (forste) {
+                            forste = false
+                            if (historie.text.isNotBlank()) legg("\n\n")
+                            sisteStart = start
+                        }
+                        legg(if (historie.text.endsWith("\n\n")) bit.trimStart() else bit)
                         nederst()
                     }
-                }
-            }
-            r.onSuccess { svar ->
-                synchronized(s) {
-                    s.svar(svar)
-                    Lager.lagre(this, s)
                 }
             }
             runOnUiThread {
                 skriver = false
                 send.text = "Send"
+                historie.isFocusable = true
+                historie.isFocusableInTouchMode = true
                 if (isDestroyed) return@runOnUiThread
-                vis()
-                r.onSuccess { noter() }
+                val t = historie.text
+                val slutt = t.toString().trimEnd().length
+                if (slutt < t.length) {
+                    programmert = true
+                    t.delete(slutt, t.length)
+                    programmert = false
+                }
+                if (sisteStart >= 0) merk(t, sisteStart)
+                lagreNa()
+                nederst()
+                r.onSuccess {
+                    status.text = ""
+                    noter(false)
+                }
                 r.onFailure { status.text = "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
             }
         }.start()
     }
 
-    private fun noter() {
-        if (noterer || !Lager.notater(this)) return
-        val notert = Lager.notert(this, s)
-        if (!Motor.trengerNotater(s, notert)) return
-        val turer = s.turer
-        val meldinger = synchronized(s) { Motor.notatMeldinger(s, notert) }
-        noterer = true
-        status.text = "Oppdaterer notater …"
+    private fun bakgrunn(tekst: String, meldinger: List<Melding>, ferdig: (String) -> Unit) {
         val adresse = Lager.adresse(this)
         val modell = Lager.modell(this)
+        if (adresse.isEmpty() || modell.isEmpty()) return
+        jobb = true
+        if (!skriver) status.text = tekst
         Thread {
             val r = runCatching { Ollama.skriv(adresse, modell, meldinger) {} }
-            val ok = r.getOrNull()?.let { svar -> synchronized(s) { Motor.lesNotater(s, svar).also { if (it) Lager.lagre(this, s) } } } == true
-            if (ok) Lager.settNotert(this, s, turer)
             runOnUiThread {
-                noterer = false
-                if (!skriver) status.text = if (ok) "" else "Fikk ikke oppdatert notatene. Prøver igjen etter neste svar."
+                jobb = false
+                if (!skriver && status.text == tekst) status.text = ""
+                if (isDestroyed) return@runOnUiThread
+                r.onSuccess(ferdig)
+                r.onFailure { if (!skriver) status.text = "Fikk ikke kontakt med PC-en i bakgrunnen: ${it.message ?: ""}" }
             }
         }.start()
+    }
+
+    private fun noter(alle: Boolean) {
+        val n = s ?: return
+        if (jobb) return
+        if (!Lager.notater(this)) return sporTracker()
+        synk()
+        val notert = Lager.notert(this, n)
+        val til = Motor.nesteNotat(n, notert, alle) ?: return sporTracker()
+        val meldinger = Motor.notatMeldinger(n, notert, til)
+        bakgrunn("Oppdaterer notater (tur $til av ${n.turer}) …", meldinger) { svar ->
+            if (Motor.lesNotater(n, svar)) {
+                Lager.settNotert(this, n, til)
+                lagreNa()
+            }
+            if (til < n.turer && alle) noter(true) else sporTracker()
+        }
+    }
+
+    private fun sporTracker() {
+        val n = s ?: return
+        if (jobb || !n.tracker || tracker.text.isBlank()) return
+        synk()
+        val for_ = tracker.text.toString()
+        bakgrunn("Oppdaterer info …", Motor.trackerMeldinger(n)) { svar ->
+            val ny = Motor.rens(svar)
+            if (ny.isNotEmpty() && tracker.text.toString() == for_) {
+                tracker.setText(ny)
+                lagreNa()
+            }
+        }
+    }
+
+    private fun lagMal() {
+        val n = s ?: return
+        if (jobb) return
+        synk()
+        bakgrunn("Lager mal …", Motor.malMeldinger(n)) { svar ->
+            val ny = Motor.rens(svar)
+            if (ny.isNotEmpty()) {
+                tracker.setText(ny)
+                lagreNa()
+            }
+        }
+    }
+
+    private fun eksporter() {
+        val n = s ?: return
+        lagreNa()
+        val navn = n.tittel.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "samtale" }
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "$navn.json"), 2)
     }
 
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
+        val n = s ?: return
         if (requestCode != 2 || resultCode != RESULT_OK) return
-        val tekst = synchronized(s) { s.eksport(Lager.notater(this)) }
-        val r = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(tekst.toByteArray()) } }
-        Toast.makeText(this, if (r.isSuccess) "Eksportert." else "Kunne ikke lagre fila.", Toast.LENGTH_LONG).show()
+        synk()
+        val tekst = n.eksport(Lager.notater(this))
+        Thread {
+            val r = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(tekst.toByteArray()) } }
+            runOnUiThread { Toast.makeText(this, if (r.isSuccess) "Eksportert." else "Kunne ikke lagre fila.", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 }
+

@@ -22,18 +22,23 @@ class LaasActivity : Side() {
         val ui = WaddleUi
         val k = this
         val ny = !Lager.harKode(k)
-        info = ui.text(k, if (ny) "Velg en kode for å låse appen." else "Skriv koden.", muted = true)
-        felt = Deler.felt(k, "Kode").apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
+        info = ui.text(k, if (ny) "Velg en kode på fire sifre for å låse appen." else "Skriv koden.", muted = true)
+        felt = Deler.felt(k, "Kode").apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    if (s?.length == 4) felt.post { prov() }
+                }
+            })
+        }
         side(rulle(ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Chat"))
             addView(info)
             addView(felt)
-            addView(ui.button(k, if (ny) "Lagre" else "Lås opp", primary = true) { prov() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }))
-        felt.setOnEditorActionListener { _, _, _ ->
-            prov()
-            true
-        }
         felt.requestFocus()
     }
 
@@ -42,11 +47,11 @@ class LaasActivity : Side() {
 
     private fun prov() {
         val kode = felt.text.toString()
+        if (kode.length != 4) return
         felt.setText("")
         if (!Lager.harKode(this)) {
             val f = forste
             when {
-                kode.length < 4 -> info.text = "Koden må ha minst fire sifre."
                 f == null -> {
                     forste = kode
                     info.text = "Skriv koden en gang til."

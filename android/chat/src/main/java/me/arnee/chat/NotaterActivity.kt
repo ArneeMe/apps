@@ -1,5 +1,6 @@
 package me.arnee.chat
 
+import android.app.AlertDialog
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -8,26 +9,78 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class NotaterActivity : Side() {
-    private lateinit var s: Samtale
-    private val felter = mutableMapOf<String, EditText>()
+    private var s: Samtale? = null
+    private val felter = mutableListOf<Triple<J.Obj, EditText, EditText>>()
+    private lateinit var innhold: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        s = Lager.les(this, intent.getStringExtra("id").orEmpty()) ?: return finish()
+        innhold = WaddleUi.column(this, WaddleTokens.SPACE_4)
+        innhold.addView(WaddleUi.text(this, "Henter notatene", muted = true))
+        side(rulle(innhold))
+        val id = intent.getStringExtra("id").orEmpty()
+        Thread {
+            val lest = Lager.les(this, id)
+            runOnUiThread {
+                if (lest == null) return@runOnUiThread finish()
+                s = lest
+                vis()
+            }
+        }.start()
+    }
+
+    private fun ta() {
+        val n = s ?: return
+        felter.forEach { (fane, tittel, tekst) -> n.settInnhold(fane, tittel.text.toString().trim().ifEmpty { "Uten navn" }, tekst.text.toString()) }
+    }
+
+    private fun vis() {
+        val n = s ?: return
         val ui = WaddleUi
         val k = this
-        side(rulle(ui.column(k, WaddleTokens.SPACE_4).apply {
-            addView(Deler.tittel(k, "Notater"))
-            addView(ui.text(k, "Appen oppdaterer notatene hver ${Motor.NOTAT_HVER}. tur. Rett det som er feil. Linjer som starter med * endres aldri.", WaddleTokens.TEXT_SM, muted = true))
-            Samtale.NOTATER.forEach { navn ->
-                addView(ui.text(k, navn, bold = true))
-                addView(Deler.felt(k, "Tomt", true).apply { setText(s.notat(navn)) }.also { felter[navn] = it })
+        val storrelse = Lager.tekst(k)
+        val bred = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        felter.clear()
+        innhold.removeAllViews()
+        innhold.addView(Deler.tittel(k, "Notater"))
+        innhold.addView(ui.text(k, "Alle fanene i notatboka til samtalen. Modellen leser dine egne notater med hver tur. ${Samtale.NOTATER.joinToString(", ")} fører appen selv, og linjer som starter med * endres aldri.", WaddleTokens.TEXT_SM, muted = true))
+        n.faner().forEach { fane ->
+            val auto = fane.tekst("title") in Samtale.NOTATER
+            val tittel = Deler.felt(k, "Navn på fanen").apply {
+                setText(fane.tekst("title"))
+                isEnabled = !auto
             }
-            addView(ui.button(k, "Lagre", primary = true) {
-                felter.forEach { (navn, f) -> if (f.text.toString() != s.notat(navn)) s.settNotat(navn, f.text.toString()) }
-                Lager.lagre(k, s)
-                finish()
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }))
+            val tekst = Deler.felt(k, if (auto) "Fylles inn av appen" else "Skriv notater her", true).apply {
+                setText(fane.tekst("content"))
+                minLines = 3
+                textSize = storrelse
+            }
+            felter.add(Triple(fane, tittel, tekst))
+            innhold.addView(ui.box(k).apply {
+                addView(tittel)
+                addView(tekst)
+                if (!auto) addView(ui.button(k, "Slett fanen") {
+                    AlertDialog.Builder(k)
+                        .setMessage("Slette «${fane.tekst("title")}»?")
+                        .setPositiveButton("Slett") { _, _ ->
+                            ta()
+                            n.slettFane(fane)
+                            vis()
+                        }
+                        .setNegativeButton("Avbryt", null)
+                        .show()
+                })
+            })
+        }
+        innhold.addView(ui.button(k, "Ny fane") {
+            ta()
+            n.nyFane("Notater")
+            vis()
+        }, bred)
+        innhold.addView(ui.button(k, "Lagre", primary = true) {
+            ta()
+            Lager.lagre(k, n)
+            finish()
+        }, bred)
     }
 }

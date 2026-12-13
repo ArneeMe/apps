@@ -123,15 +123,15 @@ class Samtale(val id: String, val rot: J.Obj) {
         return handling
     }
 
-    private fun faner(): J.Arr {
+    private fun fanerArr(): J.Arr {
         val bok = rot["notebook"] as? J.Obj ?: J.Obj().also { rot["notebook"] = it }
         return bok["tabs"] as? J.Arr ?: J.Arr().also { bok["tabs"] = it }
     }
 
-    fun notat(tittel: String) = faner().liste.filterIsInstance<J.Obj>().firstOrNull { it.tekst("title") == tittel }?.tekst("content").orEmpty()
+    fun notat(tittel: String) = fanerArr().liste.filterIsInstance<J.Obj>().firstOrNull { it.tekst("title") == tittel }?.tekst("content").orEmpty()
 
     fun settNotat(tittel: String, innhold: String, na: Long = System.currentTimeMillis()) {
-        val fane = faner().liste.filterIsInstance<J.Obj>().firstOrNull { it.tekst("title") == tittel }
+        val fane = fanerArr().liste.filterIsInstance<J.Obj>().firstOrNull { it.tekst("title") == tittel }
         if (fane != null) {
             fane["content"] = J.Str(innhold)
             fane["lastEditedTime"] = J.Num(na.toString())
@@ -143,9 +143,51 @@ class Samtale(val id: String, val rot: J.Obj) {
         ny["title"] = J.Str(tittel)
         ny["content"] = J.Str(innhold)
         ny["lastEditedTime"] = J.Num(na.toString())
-        faner().liste.add(ny)
+        fanerArr().liste.add(ny)
         val bok = rot["notebook"] as J.Obj
         if (bok.tekst("activeTabId").isEmpty()) bok["activeTabId"] = ny["id"]!!
+    }
+
+    fun faner(): List<J.Obj> = fanerArr().liste.filterIsInstance<J.Obj>()
+
+    fun egneNotater() = faner().filter { it.tekst("title") !in NOTATER && it.tekst("content").isNotBlank() }
+        .joinToString("\n\n") { "${it.tekst("title")}:\n${it.tekst("content").trim()}" }
+
+    fun nyFane(tittel: String, na: Long = System.currentTimeMillis()): J.Obj {
+        val ny = J.Obj()
+        ny["id"] = J.Str("tab_${na}_" + (1..4).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString(""))
+        ny["title"] = J.Str(tittel)
+        ny["content"] = J.Str("")
+        ny["lastEditedTime"] = J.Num(na.toString())
+        fanerArr().liste.add(ny)
+        val bok = rot["notebook"] as J.Obj
+        if (bok.tekst("activeTabId").isEmpty()) bok["activeTabId"] = ny["id"]!!
+        return ny
+    }
+
+    fun settInnhold(fane: J.Obj, tittel: String, innhold: String, na: Long = System.currentTimeMillis()) {
+        if (fane.tekst("title") == tittel && fane.tekst("content") == innhold) return
+        fane["title"] = J.Str(tittel)
+        fane["content"] = J.Str(innhold)
+        fane["lastEditedTime"] = J.Num(na.toString())
+    }
+
+    fun slettFane(fane: J.Obj) {
+        fanerArr().liste.remove(fane)
+        val bok = rot["notebook"] as J.Obj
+        if (faner().none { it.tekst("id") == bok.tekst("activeTabId") }) bok["activeTabId"] = faner().firstOrNull()?.get("id") ?: J.Str("")
+    }
+
+    fun turerMellom(fra: Int, til: Int): String {
+        var handlinger = 0
+        val ut = StringBuilder()
+        for (d in deler()) {
+            if (d.din) handlinger++
+            if (d.skjult || handlinger > til || (handlinger <= fra && !(fra == 0 && handlinger == 0))) continue
+            if (ut.isNotEmpty()) ut.append("\n\n")
+            ut.append(if (d.din) "> " else "").append(d.tekst)
+        }
+        return ut.toString()
     }
 
     fun eksport(medNotater: Boolean): String {

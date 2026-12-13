@@ -12,7 +12,7 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class MainActivity : Side() {
-    private var samtaler: List<Samtale>? = null
+    private var samtaler: List<Lager.Kort>? = null
 
     override fun onResume() {
         super.onResume()
@@ -50,16 +50,14 @@ class MainActivity : Side() {
                     val format = SimpleDateFormat("d. MMM HH:mm", Locale.forLanguageTag("nb"))
                     liste.forEachIndexed { i, s ->
                         if (i > 0) addView(ui.divider(k))
-                        val sist = s.deler().lastOrNull { !it.skjult }?.tekst?.replace('\n', ' ')?.take(80) ?: "Tom"
-                        val tid = java.io.File(java.io.File(filesDir, "samtaler"), "${s.id}.json").lastModified()
-                        addView(Deler.klikkbar(ui.listRow(k, s.tittel, "${format.format(Date(tid))} · $sist", "message-text")) {
+                        addView(Deler.klikkbar(ui.listRow(k, s.tittel.ifBlank { "Uten navn" }, "${format.format(Date(s.endret))} · ${s.sist.ifEmpty { "Tom" }}", "message-text")) {
                             startActivity(Intent(k, SamtaleActivity::class.java).putExtra("id", s.id))
                         }.apply {
                             setOnLongClickListener {
                                 AlertDialog.Builder(k)
                                     .setMessage("Slette «${s.tittel}»?")
                                     .setPositiveButton("Slett") { _, _ ->
-                                        Lager.slett(k, s)
+                                        Lager.slett(k, s.id)
                                         samtaler = samtaler?.filter { it.id != s.id }
                                         vis()
                                     }
@@ -78,7 +76,7 @@ class MainActivity : Side() {
     private fun ny() {
         val s = Samtale.ny(Lager.nyId(), "Ny samtale", Lager.format(this))
         Lager.lagre(this, s)
-        startActivity(Intent(this, OppsettActivity::class.java).putExtra("id", s.id).putExtra("ny", true))
+        startActivity(Intent(this, SamtaleActivity::class.java).putExtra("id", s.id))
     }
 
     @Deprecated("Activity API")

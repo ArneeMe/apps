@@ -105,4 +105,35 @@ class SamtaleTest {
         assertEquals("http://192.168.1.50:11434", Ollama.adresse("192.168.1.50"))
         assertEquals("http://192.168.1.50:8080", Ollama.adresse("http://192.168.1.50:8080/"))
     }
+
+    @Test
+    fun notaterBygesFraHeleHistorienIBiter() {
+        val s = samtale()
+        assertEquals(2, Motor.nesteNotat(s, 0, true))
+        val tekst = s.turerMellom(0, 2)
+        assertTrue(tekst.startsWith("Du står ved bryggen"))
+        assertTrue(tekst.endsWith("> Takk, Mira"))
+        assertFalse(tekst.contains("tracked_info"))
+        assertEquals(null, Motor.nesteNotat(s, 2, true))
+        assertEquals(null, Motor.nesteNotat(s, 0, false))
+    }
+
+    @Test
+    fun egneFanerFolgerMedTilModellen() {
+        val s = samtale()
+        assertTrue(Motor.meldinger(s, true)[0].tekst.contains("Egne notater"))
+        val ny = s.nyFane("Plan")
+        s.settInnhold(ny, "Plan", "Finn skatten")
+        assertTrue(s.egneNotater().contains("Plan:\nFinn skatten"))
+        s.slettFane(ny)
+        assertFalse(s.egneNotater().contains("Plan"))
+        assertEquals(fil(), s.eksport(true))
+    }
+
+    @Test
+    fun lengdeOgFastInstruksSendesMed() {
+        val m = Motor.meldinger(samtale(), false, "kort", "Bruk mye dialog")[0].tekst
+        assertTrue(m.contains("Short: one short paragraph."))
+        assertTrue(m.contains("Bruk mye dialog"))
+    }
 }

@@ -10,19 +10,27 @@ object Motor {
         Write in second person ("you") and in the language the reader uses. Never decide the reader's next action or speak for them. Stop at a point where the reader can act.
     """.trimIndent()
 
-    fun meldinger(s: Samtale, notater: Boolean): List<Melding> {
+    fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
         val deler = s.deler().filter { !it.skjult }
         val nylig = deler.takeLast(6).joinToString("\n") { it.tekst }.lowercase()
         val system = StringBuilder(GRUNN)
         fun bolk(tittel: String, innhold: String) {
             if (innhold.isNotBlank()) system.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
         }
+        bolk("Always", instruks)
         bolk("Premise", s.felt("storyOverview"))
         bolk("Writing style", s.felt("storyWritingStyleCustomInput"))
         bolk("Response style", s.svarstil)
+        bolk("Response length", when (lengde) {
+            "kort" -> "Short: one short paragraph."
+            "middels" -> "Medium: about two paragraphs."
+            "lang" -> "Long: three to five paragraphs."
+            else -> ""
+        })
         bolk("Where the story should go", s.felt("storyArcInstruction"))
         bolk("What should happen in the next response", s.felt("whatHappensNext"))
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
+        bolk("The reader's own notes", s.egneNotater().take(3_000))
         if (notater) {
             bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(25).joinToString("\n"))
             bolk("People in this scene", kort(s.notat("Personer"), nylig))
@@ -66,13 +74,26 @@ object Motor {
         return valgt.take(8).joinToString("\n")
     }
 
-    fun trengerNotater(s: Samtale, notert: Int) = s.turer - notert >= NOTAT_HVER
+    private const val BIT = 12_000
 
-    fun notatMeldinger(s: Samtale, notert: Int): List<Melding> {
-        val deler = s.deler().filter { !it.skjult }
+    fun nesteNotat(s: Samtale, notert: Int, alle: Boolean): Int? {
+        val deler = s.deler()
+        val turer = deler.count { it.din }
+        if (turer - notert < (if (alle) 1 else NOTAT_HVER)) return null
         var handlinger = 0
-        val start = deler.indexOfFirst { it.din && ++handlinger > notert }.let { if (it < 0) 0 else it }
-        val nytt = deler.drop(start).joinToString("\n\n") { (if (it.din) "> " else "") + it.tekst }.takeLast(HISTORIKK)
+        var lengde = 0
+        for (d in deler) {
+            if (d.din) {
+                if (handlinger >= notert && lengde > BIT) return handlinger
+                handlinger++
+            }
+            if ((handlinger > notert || notert == 0 && handlinger == 0) && !d.skjult) lengde += d.tekst.length
+        }
+        return turer
+    }
+
+    fun notatMeldinger(s: Samtale, fra: Int, til: Int): List<Melding> {
+        val nytt = s.turerMellom(fra, til).takeLast(BIT + 4_000)
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
             - Tidslinje: one short line per important event, oldest first, each starting with "- ". Keep names, deaths, betrayals, promises, discoveries and changes in relationships. Skip small talk and repeats. When there are more than 40 lines, merge the oldest ones into one-line chapter summaries.
@@ -92,6 +113,25 @@ object Motor {
             Melding("user", "Current notes:\n\n$na\n\nNew part of the story:\n\n$nytt"),
         )
     }
+
+    fun trackerMeldinger(s: Samtale): List<Melding> {
+        val nylig = s.deler().filter { !it.skjult }.takeLast(6).joinToString("\n\n") { (if (it.din) "> " else "") + it.tekst }
+        return listOf(
+            Melding("system", "You keep the tracked info for an interactive story up to date. Update it so it matches the latest events: stats, items, places, relationships, time and anything else it tracks. Keep its format, headings and order, and change only what the story changed. Answer with the updated tracked info only, nothing else."),
+            Melding("user", "Tracked info:\n\n${s.felt("currentTrackedInfo").trim()}\n\nLatest part of the story:\n\n$nylig"),
+        )
+    }
+
+    fun malMeldinger(s: Samtale): List<Melding> {
+        val start = s.felt("storyOverview")
+        val nylig = s.tekst.takeLast(6_000)
+        return listOf(
+            Melding("system", "Make a short template for tracking the important facts of an interactive story: the main character's state, inventory, the people they have met, quests or goals, and anything else this story needs. Fill in what is already known. Plain text with short lines, like \"Level: 1\" or \"Inventory:\" followed by \" - item\". Answer with the template only, in the language of the story."),
+            Melding("user", "Premise:\n$start\n\nStory so far (end):\n$nylig"),
+        )
+    }
+
+    fun rens(svar: String) = svar.trim().removePrefix("```").removeSuffix("```").trim()
 
     fun lesNotater(s: Samtale, svar: String): Boolean {
         val bolker = mutableMapOf<String, StringBuilder>()

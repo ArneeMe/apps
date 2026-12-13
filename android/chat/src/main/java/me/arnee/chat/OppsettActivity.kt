@@ -1,6 +1,5 @@
 package me.arnee.chat
 
-import android.content.Intent
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -11,12 +10,10 @@ import me.arnee.felles.Deler
 class OppsettActivity : Side() {
     private lateinit var s: Samtale
     private val felter = mutableMapOf<String, EditText>()
-    private var tracker = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         s = Lager.les(this, intent.getStringExtra("id").orEmpty()) ?: return finish()
-        tracker = s.tracker
         vis()
     }
 
@@ -35,18 +32,9 @@ class OppsettActivity : Side() {
                 addView(felt(navn, verdi, tittel, flerlinje))
             }
             bolk("Navn", "", "title", s.felt("title"), false)
-            bolk("Utgangspunkt", "Hvem du er, hvor du er og hva som skjer når det starter.", "storyOverview", s.felt("storyOverview"))
             bolk("Skrivestil", "Hvordan teksten skal skrives.", "storyWritingStyleCustomInput", s.felt("storyWritingStyleCustomInput"))
             bolk("Svarstil", "For eksempel kort, maks tre setninger.", "svarstil", s.svarstil)
-            bolk("Hvor det skal gå", "Retningen videre over tid.", "storyArcInstruction", s.felt("storyArcInstruction"))
-            bolk("Neste svar", "Hva som skal skje i neste svar. Tømmes ikke av seg selv.", "whatHappensNext", s.felt("whatHappensNext"))
-            addView(ui.box(k).apply {
-                addView(Deler.verdi(k, "Info å huske", if (tracker) "På" else "Av") {
-                    tracker = !tracker
-                    vis()
-                })
-            })
-            if (tracker) bolk("Info", "Fakta modellen alltid skal ha med.", "currentTrackedInfo", s.felt("currentTrackedInfo"))
+            bolk("Neste svar", "Hva som skal skje i neste svar.", "whatHappensNext", s.felt("whatHappensNext"))
             addView(ui.button(k, "Lagre", primary = true) { lagre() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }))
     }
@@ -60,9 +48,7 @@ class OppsettActivity : Side() {
                 s.sett(navn, v)
             }
         }
-        if (tracker != s.tracker) s.settTracker(tracker)
         Lager.lagre(this, s)
-        if (intent.getBooleanExtra("ny", false)) startActivity(Intent(this, SamtaleActivity::class.java).putExtra("id", s.id))
         finish()
     }
 }

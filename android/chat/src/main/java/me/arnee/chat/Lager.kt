@@ -11,25 +11,62 @@ object Lager {
 
     private fun mappe(k: Context) = File(k.filesDir, "samtaler").apply { mkdirs() }
 
-    fun liste(k: Context): List<Samtale> = mappe(k).listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+    class Kort(val id: String, val tittel: String, val sist: String, val endret: Long)
+
+    private val skriver = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    fun liste(k: Context): List<Kort> = mappe(k).listFiles { f -> f.name.endsWith(".json") && !f.name.endsWith(".kort.json") }.orEmpty()
         .sortedByDescending { it.lastModified() }
-        .mapNotNull { f -> les(k, f.nameWithoutExtension) }
+        .mapNotNull { f ->
+            val id = f.name.removeSuffix(".json")
+            val kort = File(mappe(k), "$id.kort.json")
+            runCatching {
+                if (kort.exists() && kort.lastModified() >= f.lastModified()) {
+                    val o = Json.les(kort.readText()) as J.Obj
+                    Kort(id, o.tekst("tittel"), o.tekst("sist"), f.lastModified())
+                } else {
+                    les(k, id)?.let { s -> skrivKort(k, s); Kort(id, s.tittel, sist(s), f.lastModified()) }
+                }
+            }.getOrNull()
+        }
+
+    private fun sist(s: Samtale) = s.tekst.takeLast(400).split("\n\n").lastOrNull { it.isNotBlank() && it.trim() != Samtale.PLASS }?.replace('\n', ' ')?.removePrefix("> ")?.take(80).orEmpty()
+
+    private fun skrivKort(k: Context, s: Samtale) {
+        val o = J.Obj()
+        o["tittel"] = J.Str(s.tittel)
+        o["sist"] = J.Str(sist(s))
+        File(mappe(k), "${s.id}.kort.json").writeText(Json.skriv(o, innrykk = false))
+    }
 
     fun les(k: Context, id: String): Samtale? = runCatching {
+        skriver.submit {}.get()
         Samtale(id, Json.les(File(mappe(k), "$id.json").readText()) as J.Obj)
     }.getOrNull()
 
     @Synchronized
-    fun lagre(k: Context, s: Samtale) {
-        val f = File(mappe(k), "${s.id}.json")
-        val ny = File(mappe(k), "${s.id}.json.ny")
-        ny.writeText(Json.skriv(s.rot))
-        ny.renameTo(f)
+    fun lagre(k: Context, s: Samtale) = skriv(k, s.id, Json.skriv(s.rot), s)
+
+    fun lagreSenere(k: Context, s: Samtale) {
+        val tekst = Json.skriv(s.rot)
+        val kopi = Samtale(s.id, J.Obj().apply { this["title"] = J.Str(s.tittel); this["storySoFar"] = J.Str(s.tekst.takeLast(400)) })
+        val app = k.applicationContext
+        skriver.execute { skriv(app, s.id, tekst, kopi) }
     }
 
-    fun slett(k: Context, s: Samtale) {
-        File(mappe(k), "${s.id}.json").delete()
-        prefs(k).edit().remove("notert_${s.id}").apply()
+    @Synchronized
+    private fun skriv(k: Context, id: String, tekst: String, s: Samtale) {
+        val f = File(mappe(k), "$id.json")
+        val ny = File(mappe(k), "$id.json.ny")
+        ny.writeText(tekst)
+        ny.renameTo(f)
+        skrivKort(k, s)
+    }
+
+    fun slett(k: Context, id: String) {
+        File(mappe(k), "$id.json").delete()
+        File(mappe(k), "$id.kort.json").delete()
+        prefs(k).edit().remove("notert_$id").remove("lengde_$id").apply()
     }
 
     fun nyId() = System.currentTimeMillis().toString(36) + (1..4).map { "abcdefghijklmnopqrstuvwxyz".random() }.joinToString("")
@@ -39,7 +76,7 @@ object Lager {
         if (rot["storySoFar"] !is J.Str) throw IllegalArgumentException("Fila er ikke en samtale.")
         rot.tekst("format").takeIf { it.isNotEmpty() }?.let { prefs(k).edit().putString("format", it).apply() }
         val s = Samtale(nyId(), rot)
-        settNotert(k, s, s.turer)
+        settNotert(k, s, if (s.notat("Tidslinje").isNotBlank()) s.turer else 0)
         lagre(k, s)
         return s
     }
@@ -55,6 +92,20 @@ object Lager {
     fun modell(k: Context) = prefs(k).getString("modell", "").orEmpty()
 
     fun notater(k: Context) = prefs(k).getBoolean("notater", true)
+
+    fun lengde(k: Context, s: Samtale) = prefs(k).getString("lengde_${s.id}", "kort").orEmpty()
+
+    fun tekst(k: Context) = when (prefs(k).getString("tekst", "liten")) {
+        "liten" -> me.arnee.design.WaddleTokens.TEXT_SM
+        "stor" -> me.arnee.design.WaddleTokens.TEXT_LG
+        else -> me.arnee.design.WaddleTokens.TEXT_BASE
+    }
+
+    fun tekstNavn(k: Context) = prefs(k).getString("tekst", "liten") ?: "liten"
+
+    fun instruks(k: Context) = prefs(k).getString("instruks", "Svar relativt kort, og bruk mye dialog.").orEmpty()
+
+    fun settLengde(k: Context, s: Samtale, v: String) = prefs(k).edit().putString("lengde_${s.id}", v).apply()
 
     fun sett(k: Context, nokkel: String, verdi: Any) {
         prefs(k).edit().apply { if (verdi is Boolean) putBoolean(nokkel, verdi) else putString(nokkel, verdi.toString()) }.apply()
