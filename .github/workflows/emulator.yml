@@ -47,7 +47,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p ut && (node emulator/foresporsel.mjs ut & echo $! > /tmp/f.pid) && (node emulator/ollama.mjs & echo $! > /tmp/o.pid) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut ; kill $(cat /tmp/f.pid /tmp/o.pid) ; sleep 30
+          script: mkdir -p ut && (node emulator/foresporsel.mjs ut & echo $! > /tmp/f.pid) && (node emulator/ollama.mjs & echo $! > /tmp/o.pid) && AV_OPPSETT=/tmp/av python3 pc/av.py oppsett hemmelig123 && (AV_OPPSETT=/tmp/av AV_PROV=1 python3 -u pc/av.py > ut/av.txt 2>&1 & echo $! > /tmp/a.pid) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut ; kill $(cat /tmp/f.pid /tmp/o.pid /tmp/a.pid) ; sleep 30
       - name: Last opp
         if: always()
         env:

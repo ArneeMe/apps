@@ -281,3 +281,18 @@ bilde 22-zkp-bevis
 trykk Del
 vent 30
 bilde 23-zkp-sendt
+apne me.arnee.pc
+vent 3
+bilde 24-pc
+trykk 192.168.1.50
+skriv 10.0.2.2
+trykk Passord
+skriv hemmelig123
+trykk Lagre
+vent 5
+bilde 24b-pc-lagret
+trykk Slå av
+vent 2
+trykk Slå av
+vent 4
+bilde 24c-pc-av
