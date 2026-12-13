@@ -479,7 +479,6 @@ class SamtaleActivity : Side() {
                 skriver = false
                 send.text = "Send"
                 historie.stille = false
-                if (isDestroyed) return@runOnUiThread
                 val t = historie.text
                 val slutt = t.toString().trimEnd().length
                 if (slutt < t.length) {
@@ -489,6 +488,7 @@ class SamtaleActivity : Side() {
                 }
                 if (sisteStart >= 0) merk(t, sisteStart)
                 lagreNa()
+                if (isDestroyed) return@runOnUiThread
                 nederst()
                 r.onSuccess {
                     status.text = ""
