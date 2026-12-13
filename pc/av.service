@@ -6,10 +6,7 @@ Wants=network-online.target
 [Service]
 ExecStart=/usr/bin/python3 /usr/local/bin/av.py
 Restart=on-failure
-ProtectSystem=strict
-ProtectHome=true
 PrivateTmp=true
-ReadOnlyPaths=/etc/pc-av
 
 [Install]
 WantedBy=multi-user.target

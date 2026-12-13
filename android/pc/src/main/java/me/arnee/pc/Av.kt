@@ -31,11 +31,15 @@ object Av {
         JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("navn").ifEmpty { "PC-en" }
     }.getOrNull()
 
-    fun slaAv(adresse: String, nokkel: String) {
+    fun slaAv(adresse: String, nokkel: String) = send(adresse, nokkel, "av", "/av")
+
+    fun skjerm(adresse: String, nokkel: String, pa: Boolean) = if (pa) send(adresse, nokkel, "skjerm-pa", "/skjerm/pa") else send(adresse, nokkel, "skjerm-av", "/skjerm/av")
+
+    private fun send(adresse: String, nokkel: String, hva: String, sti: String) {
         val tid = System.currentTimeMillis() / 1000
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(nokkel.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), "HmacSHA256")) }
-        val signatur = mac.doFinal("av:$tid".toByteArray()).joinToString("") { "%02x".format(it) }
-        val c = apne(adresse(adresse) + "/av")
+        val signatur = mac.doFinal("$hva:$tid".toByteArray()).joinToString("") { "%02x".format(it) }
+        val c = apne(adresse(adresse) + sti)
         c.requestMethod = "POST"
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")

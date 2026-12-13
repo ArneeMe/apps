@@ -55,6 +55,20 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun skjerm(pa: Boolean) {
+        val adresse = prefs().getString("adresse", "").orEmpty()
+        val nokkel = prefs().getString("nokkel", "").orEmpty()
+        melding = "Sender …"
+        vis()
+        Thread {
+            val r = runCatching { Av.skjerm(adresse, nokkel, pa) }
+            runOnUiThread {
+                melding = r.exceptionOrNull()?.let { "Fikk ikke styrt skjermene: ${it.message}" } ?: if (pa) "Skjermene slås på." else "Skjermene slås av."
+                vis()
+            }
+        }.start()
+    }
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
@@ -75,7 +89,14 @@ class MainActivity : Activity() {
                     else -> "Svarer ikke"
                 }))
             })
-            if (adresse.isNotEmpty() && harNokkel) addView(ui.button(k, "Slå av", primary = true) { slaAv() }, bred)
+            if (adresse.isNotEmpty() && harNokkel) {
+                addView(ui.button(k, "Slå av", primary = true) { slaAv() }, bred)
+                addView(ui.row(k).apply {
+                    val fyll = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(ui.button(k, "Skjermer av") { skjerm(false) }, fyll)
+                    addView(ui.button(k, "Skjermer på") { skjerm(true) }, fyll)
+                })
+            }
             if (melding.isNotEmpty()) addView(ui.text(k, melding, muted = true))
             addView(ui.text(k, "Oppsett", WaddleTokens.TEXT_LG, bold = true))
             addView(ui.text(k, "Adressen til PC-en i hjemmenettet, og passordet du valgte da du satte opp av.py på PC-en. Passordet lagres ikke, bare en nøkkel laget av det.", muted = true))

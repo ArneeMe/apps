@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import os
+import pwd
 import socket
 import subprocess
 import sys
@@ -36,11 +37,32 @@ def oppsett(passord=None):
     print(f"Lagret. Bruk samme passord i appen, og adressen {socket.gethostname()}:{PORT} eller PC-ens IP med :{PORT}.")
 
 
-def gyldig(nokkel, tid, signatur):
+def okt():
+    for mappe in sorted(Path("/run/user").glob("*/hypr/*"), key=lambda m: m.stat().st_mtime, reverse=True):
+        uid = int(mappe.parts[3])
+        return pwd.getpwuid(uid), mappe.parts[3], mappe.name
+    return None
+
+
+def skjerm(handling):
+    funnet = okt()
+    if funnet is None:
+        raise RuntimeError("Fant ingen Hyprland-økt")
+    bruker, uid, signatur = funnet
+    sti = f"{bruker.pw_dir}/.local/share/omarchy/bin:/usr/local/bin:/usr/bin:/bin"
+    kommando = "sleep 1; omarchy-brightness-display off" if handling == "av" else "omarchy-brightness-display on"
+    if PROV:
+        print(f"skjerm {handling} for {bruker.pw_name}", flush=True)
+        return
+    subprocess.Popen(["runuser", "-u", bruker.pw_name, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
+                      f"HYPRLAND_INSTANCE_SIGNATURE={signatur}", f"PATH={sti}", f"HOME={bruker.pw_dir}", "sh", "-c", kommando])
+
+
+def gyldig(nokkel, tid, signatur, hva="av"):
     na = time.time()
     if abs(na - tid) > 60 or tid in brukt:
         return False
-    riktig = hmac.new(nokkel, f"av:{tid}".encode(), hashlib.sha256).hexdigest()
+    riktig = hmac.new(nokkel, f"{hva}:{tid}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(riktig, signatur):
         return False
     for t in [t for t, nar in brukt.items() if na - nar > 120]:
@@ -64,7 +86,8 @@ class Svar(BaseHTTPRequestHandler):
         self.svar(404, {})
 
     def do_POST(self):
-        if self.path != "/av":
+        hva = {"/av": "av", "/skjerm/av": "skjerm-av", "/skjerm/pa": "skjerm-pa"}.get(self.path)
+        if hva is None:
             return self.svar(404, {})
         try:
             kropp = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 1000)))
@@ -73,9 +96,15 @@ class Svar(BaseHTTPRequestHandler):
         except Exception:
             return self.svar(400, {"feil": "Ugyldig forespørsel"})
         nokkel = bytes.fromhex((OPPSETT / "nokkel").read_text().strip())
-        if not gyldig(nokkel, tid, signatur):
+        if not gyldig(nokkel, tid, signatur, hva):
             print(f"avvist fra {self.client_address[0]}", flush=True)
             return self.svar(403, {"feil": "Feil passord, eller klokka på telefonen går feil"})
+        if hva != "av":
+            try:
+                skjerm("av" if hva == "skjerm-av" else "pa")
+            except Exception as e:
+                return self.svar(500, {"feil": str(e)})
+            return self.svar(200, {"ok": True})
         print(f"slår av, bedt om fra {self.client_address[0]}", flush=True)
         self.svar(200, {"ok": True})
         if not PROV:
