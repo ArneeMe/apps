@@ -68,6 +68,7 @@ class SamtaleActivity : Side() {
                 s = lest
                 bygg(lest)
                 noter(true)
+                if (!jobb) varm()
             }
         }.start()
     }
@@ -511,9 +512,21 @@ class SamtaleActivity : Side() {
                 if (!skriver && status.text == tekst) status.text = ""
                 if (isDestroyed) return@runOnUiThread
                 r.onSuccess(ferdig)
+                if (!jobb) varm()
                 r.onFailure { if (!skriver) status.text = "Fikk ikke kontakt med PC-en i bakgrunnen: ${it.message ?: ""}" }
             }
         }.start()
+    }
+
+    private fun varm() {
+        val n = s ?: return
+        if (skriver || jobb) return
+        val adresse = Lager.adresse(this)
+        val modell = Lager.modell(this)
+        if (adresse.isEmpty() || modell.isEmpty()) return
+        synk()
+        val meldinger = Motor.varmMeldinger(n, Lager.instruks(this))
+        Thread { runCatching { Ollama.skriv(adresse, modell, meldinger, maks = 1) {} } }.start()
     }
 
     private fun noter(alle: Boolean) {

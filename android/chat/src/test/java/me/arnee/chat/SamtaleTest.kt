@@ -83,12 +83,13 @@ class SamtaleTest {
         val m = Motor.meldinger(s, true)
         assertEquals("system", m[0].rolle)
         assertTrue(m[0].tekst.contains("Kort, maks tre setninger"))
-        assertTrue(m[0].tekst.contains("Har: kart, nøkkel"))
-        assertTrue(m[0].tekst.contains("Mira: gul jakke"))
-        assertFalse(m[0].tekst.contains("Ola"))
+        assertTrue(m.last().tekst.contains("Har: kart, nøkkel"))
+        assertTrue(m.last().tekst.contains("Mira: gul jakke"))
+        assertFalse(m.last().tekst.contains("Ola"))
         assertEquals("user", m.last().rolle)
-        assertEquals("Takk, Mira", m.last().tekst)
+        assertTrue(m.last().tekst.startsWith("Takk, Mira\n\n---\nNotes for this reply:"))
         assertFalse(m.any { it.tekst.contains("tracked_info") })
+        assertEquals(m.dropLast(1).map { it.tekst }, Motor.varmMeldinger(s, "").dropLast(2).map { it.tekst })
     }
 
     @Test
@@ -121,7 +122,7 @@ class SamtaleTest {
     @Test
     fun egneFanerFolgerMedTilModellen() {
         val s = samtale()
-        assertTrue(Motor.meldinger(s, true)[0].tekst.contains("Egne notater"))
+        assertTrue(Motor.meldinger(s, true).last().tekst.contains("Egne notater"))
         val ny = s.nyFane("Plan")
         s.settInnhold(ny, "Plan", "Finn skatten")
         assertTrue(s.egneNotater().contains("Plan:\nFinn skatten"))
@@ -132,8 +133,8 @@ class SamtaleTest {
 
     @Test
     fun lengdeOgFastInstruksSendesMed() {
-        val m = Motor.meldinger(samtale(), false, "kort", "Bruk mye dialog")[0].tekst
-        assertTrue(m.contains("Exactly one paragraph"))
-        assertTrue(m.contains("Bruk mye dialog"))
+        val m = Motor.meldinger(samtale(), false, "kort", "Bruk mye dialog")
+        assertTrue(m.last().tekst.contains("Exactly one paragraph"))
+        assertTrue(m[0].tekst.contains("Bruk mye dialog"))
     }
 }

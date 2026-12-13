@@ -10,9 +10,7 @@ object Motor {
         Write in second person ("you") and in the language the reader uses. Never decide the reader's next action or speak for them. Stop at a point where the reader can act.
     """.trimIndent()
 
-    fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
-        val deler = s.deler().filter { !it.skjult }
-        val nylig = deler.takeLast(6).joinToString("\n") { it.tekst }.lowercase()
+    private fun fast(s: Samtale, instruks: String): String {
         val system = StringBuilder(GRUNN)
         fun bolk(tittel: String, innhold: String) {
             if (innhold.isNotBlank()) system.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
@@ -21,14 +19,35 @@ object Motor {
         bolk("Premise", s.felt("storyOverview"))
         bolk("Writing style", s.felt("storyWritingStyleCustomInput"))
         bolk("Response style", s.svarstil)
-        bolk("Response length", when (lengde) {
-            "kort" -> "Exactly one paragraph of at most four sentences. Never write a second paragraph."
-            "middels" -> "Medium: about two paragraphs."
-            "lang" -> "Long: three to five paragraphs."
-            else -> ""
-        })
-        bolk("Where the story should go", s.felt("storyArcInstruction"))
-        bolk("What should happen in the next response", s.felt("whatHappensNext"))
+        system.append("\n\nEach message from the reader may end with notes for that reply (tracked info, story notes, length). Use them, but never mention them.")
+        return system.toString()
+    }
+
+    private fun historikk(deler: List<Del>): MutableList<Melding> {
+        val total = deler.sumOf { it.tekst.length }
+        val steg = HISTORIKK / 2
+        val kutt = if (total <= HISTORIKK) 0 else ((total - HISTORIKK) / steg + 1) * steg
+        var sum = 0
+        var start = 0
+        while (start < deler.size && sum < kutt) sum += deler[start++].tekst.length
+        val ut = mutableListOf<Melding>()
+        for (d in deler.drop(start)) {
+            val rolle = if (d.din) "user" else "assistant"
+            val forrige = ut.lastOrNull()
+            if (forrige != null && forrige.rolle == rolle) ut[ut.size - 1] = Melding(rolle, forrige.tekst + "\n\n" + d.tekst)
+            else ut.add(Melding(rolle, d.tekst))
+        }
+        if (start > 0 && ut.firstOrNull()?.rolle == "assistant") ut.add(0, Melding("user", "(The story continues from earlier.)"))
+        return ut
+    }
+
+    fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
+        val deler = s.deler().filter { !it.skjult }
+        val nylig = deler.takeLast(6).joinToString("\n") { it.tekst }.lowercase()
+        val notat = StringBuilder()
+        fun bolk(tittel: String, innhold: String) {
+            if (innhold.isNotBlank()) notat.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
+        }
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
         bolk("The reader's own notes", s.egneNotater().take(3_000))
         if (notater) {
@@ -37,27 +56,25 @@ object Motor {
             bolk("Places and things in this scene", kort(s.notat("Steder og ting"), nylig))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
         }
-        val ut = mutableListOf(Melding("system", system.toString()))
-        val historikk = mutableListOf<Melding>()
-        var brukt = 0
-        var kuttet = false
-        for (d in deler.asReversed()) {
-            if (brukt + d.tekst.length > HISTORIKK && historikk.isNotEmpty()) {
-                kuttet = true
-                break
-            }
-            brukt += d.tekst.length
-            val rolle = if (d.din) "user" else "assistant"
-            val forrige = historikk.firstOrNull()
-            if (forrige != null && forrige.rolle == rolle) historikk[0] = Melding(rolle, d.tekst + "\n\n" + forrige.tekst)
-            else historikk.add(0, Melding(rolle, d.tekst))
-        }
-        if (historikk.firstOrNull()?.rolle == "assistant" && kuttet) {
-            historikk.add(0, Melding("user", "(The story continues from earlier.)"))
-        }
+        bolk("Where the story should go", s.felt("storyArcInstruction"))
+        bolk("What should happen in this reply", s.felt("whatHappensNext"))
+        bolk("Length", when (lengde) {
+            "kort" -> "Exactly one paragraph of at most four sentences. Never write a second paragraph."
+            "middels" -> "About two paragraphs."
+            "lang" -> "Three to five paragraphs."
+            else -> ""
+        })
+        val ut = mutableListOf(Melding("system", fast(s, instruks)))
+        val historikk = historikk(deler)
         if (historikk.lastOrNull()?.rolle != "user") historikk.add(Melding("user", "(Continue the story.)"))
-        if (lengde == "kort") historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n(Answer with one paragraph only.)") }
+        if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat) }
         return ut + historikk
+    }
+
+    fun varmMeldinger(s: Samtale, instruks: String): List<Melding> {
+        val historikk = historikk(s.deler().filter { !it.skjult })
+        historikk.add(Melding("user", "(Wait.)"))
+        return listOf(Melding("system", fast(s, instruks))) + historikk
     }
 
     private fun kort(notat: String, nylig: String): String {

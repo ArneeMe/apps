@@ -25,10 +25,12 @@ object Ollama {
         return (svar["models"] as? J.Arr)?.liste.orEmpty().mapNotNull { (it as? J.Obj)?.tekst("name")?.ifEmpty { null } }.sorted()
     }
 
-    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, bit: (String) -> Unit): String {
+    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, bit: (String) -> Unit): String {
         val kropp = J.Obj()
         kropp["model"] = J.Str(modell)
         kropp["stream"] = J.Bool(true)
+        kropp["keep_alive"] = J.Str("30m")
+        if (maks != null) kropp["options"] = J.Obj().apply { this["num_predict"] = J.Num(maks.toString()) }
         kropp["messages"] = J.Arr(meldinger.map { m ->
             J.Obj().apply {
                 this["role"] = J.Str(m.rolle)
