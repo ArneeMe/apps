@@ -37,7 +37,7 @@ object Ollama {
         return antall >= 2
     }
 
-    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, bit: (String) -> Unit): String {
+    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, tilkobling: (HttpURLConnection) -> Unit = {}, bit: (String) -> Unit): String {
         val kropp = J.Obj()
         kropp["model"] = J.Str(modell)
         kropp["stream"] = J.Bool(true)
@@ -54,6 +54,7 @@ object Ollama {
             }
         }.toMutableList())
         val c = apne(adresse(adresse) + "/api/chat", 300_000)
+        tilkobling(c)
         c.requestMethod = "POST"
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")

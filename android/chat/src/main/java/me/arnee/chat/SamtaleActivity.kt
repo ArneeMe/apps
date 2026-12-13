@@ -45,7 +45,9 @@ class SamtaleActivity : Side() {
     private var skriver = false
     private var stopp = false
     private var jobb = false
-    private var trackerVenter = false
+    @Volatile private var aktiv: java.net.HttpURLConnection? = null
+    @Volatile private var bak: java.net.HttpURLConnection? = null
+    private var avbrutt = false
     private var sisteStart = -1
     private var programmert = false
     private var hode = ""
@@ -203,7 +205,7 @@ class SamtaleActivity : Side() {
             contentDescription = "Melding"
         }
         innhold.addView(felt)
-        send = ui.button(k, "Send", primary = true) { if (skriver) stopp = true else send() }.apply {
+        send = ui.button(k, "Send", primary = true) { if (skriver) stopp() else send() }.apply {
             minHeight = ui.dp(k, WaddleTokens.SPACE_12 + WaddleTokens.SPACE_4)
             textSize = WaddleTokens.TEXT_LG
         }
@@ -370,6 +372,22 @@ class SamtaleActivity : Side() {
         programmert = false
     }
 
+    private fun stopp() {
+        stopp = true
+        status.text = "Stopper …"
+        val c = aktiv
+        Thread { runCatching { c?.disconnect() } }.start()
+    }
+
+    private fun avbrytBakgrunn() {
+        if (!jobb && bak == null) return
+        avbrutt = true
+        jobb = false
+        val c = bak
+        bak = null
+        Thread { runCatching { c?.disconnect() } }.start()
+    }
+
     private fun send() {
         val n = s ?: return
         val tekst = felt.text.toString().trim().replace("\n\n", "\n")
@@ -423,6 +441,7 @@ class SamtaleActivity : Side() {
             status.text = "Koble til PC-en under Innstillinger først."
             return
         }
+        avbrytBakgrunn()
         val meldinger = Motor.meldinger(n, Lager.notater(this), Lager.lengde(this, n), Lager.instruks(this))
         skriver = true
         stopp = false
@@ -451,7 +470,7 @@ class SamtaleActivity : Side() {
         val svar = StringBuilder()
         Thread {
             val r = runCatching {
-                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }) { raa ->
+                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }, { aktiv = it }) { raa ->
                     var bit = raa
                     if (kort && stopp) bit = ""
                     else if (kort) {
@@ -473,6 +492,7 @@ class SamtaleActivity : Side() {
                     }
                 }
             }
+            aktiv = null
             runOnUiThread {
                 handler.removeCallbacks(tom)
                 tom.run()
@@ -494,7 +514,7 @@ class SamtaleActivity : Side() {
                     status.text = ""
                     noter(false)
                 }
-                r.onFailure { status.text = "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
+                r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
             }
         }.start()
     }
@@ -503,17 +523,21 @@ class SamtaleActivity : Side() {
         val adresse = Lager.adresse(this)
         val modell = Lager.modell(this)
         if (adresse.isEmpty() || modell.isEmpty()) return
+        if (skriver) return
         jobb = true
-        if (!skriver) status.text = tekst
+        avbrutt = false
+        status.text = tekst
         Thread {
-            val r = runCatching { Ollama.skriv(adresse, modell, meldinger) {} }
+            val r = runCatching { Ollama.skriv(adresse, modell, meldinger, tilkobling = { bak = it }) {} }
+            bak = null
             runOnUiThread {
+                if (status.text == tekst) status.text = ""
+                if (avbrutt) return@runOnUiThread
                 jobb = false
-                if (!skriver && status.text == tekst) status.text = ""
                 if (isDestroyed) return@runOnUiThread
                 r.onSuccess(ferdig)
-                if (!jobb) varm()
                 r.onFailure { if (!skriver) status.text = "Fikk ikke kontakt med PC-en i bakgrunnen: ${it.message ?: ""}" }
+                if (!jobb) varm()
             }
         }.start()
     }
@@ -526,7 +550,10 @@ class SamtaleActivity : Side() {
         if (adresse.isEmpty() || modell.isEmpty()) return
         synk()
         val meldinger = Motor.varmMeldinger(n, Lager.instruks(this))
-        Thread { runCatching { Ollama.skriv(adresse, modell, meldinger, maks = 1) {} } }.start()
+        Thread {
+            runCatching { Ollama.skriv(adresse, modell, meldinger, maks = 1, tilkobling = { bak = it }) {} }
+            bak = null
+        }.start()
     }
 
     private fun noter(alle: Boolean) {
