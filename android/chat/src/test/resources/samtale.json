@@ -1,0 +1,64 @@
+{
+  "format": "eksempel-v1",
+  "title": "Fyret på øya",
+  "storyOverview": "Jeg er en kartleser som kommer til en ukjent øy",
+  "storySoFar": "Du står ved bryggen i regnet når en kvinne i gul jakke stopper ved siden av deg. «Du er sen,» sier hun, og rekker deg en våt konvolutt. \"Les den før båten går.\"\n\n> Jeg åpner konvolutten\n\nInni ligger et kart over øya og en nøkkel av messing. Kvinnen nikker kort. «Jeg heter Mira. Fyret er stengt, men nøkkelen passer i døra på baksiden.»\n\n<tracked_info_placeholder>\n\nBåten tuter to ganger bak dere.\n\n> Takk, Mira",
+  "whatHappensNext": "",
+  "storyArcInstruction": "Mot fyret",
+  "responseStyle": "@@@custom",
+  "responseStyleCustomInput": "Kort, maks tre setninger",
+  "storyWritingStyleCustomInput": "Rolig og konkret",
+  "currentTrackedInfo": "Har: kart, nøkkel",
+  "infoTrackingEnabled": "1",
+  "difficultyMode": "",
+  "shortcutButtons": [],
+  "backgroundVisual": "",
+  "backgroundVisualMobile": "",
+  "backgroundVisualMobileEnabled": false,
+  "backgroundMusic": "",
+  "customBackgrounds": [],
+  "customMusic": [],
+  "hideDefaultBackgrounds": false,
+  "hideDefaultMusic": false,
+  "musicRepeatMode": "repeat",
+  "themeSettingsByScheme": {
+    "light": {
+      "storyTextColor": "",
+      "storyBackgroundColor": "",
+      "storyFontFamily": "",
+      "italicColor": "",
+      "italicItalic": true,
+      "quoteColor": "",
+      "quoteItalic": true,
+      "actionColor": "",
+      "actionItalic": true,
+      "advancedRules": []
+    },
+    "dark": {
+      "storyTextColor": "",
+      "storyBackgroundColor": "",
+      "storyFontFamily": "",
+      "italicColor": "",
+      "italicItalic": true,
+      "quoteColor": "",
+      "quoteItalic": true,
+      "actionColor": "",
+      "actionItalic": true,
+      "advancedRules": []
+    }
+  },
+  "notebook": {
+    "tabs": [
+      {
+        "id": "tab_1797174458721_9nd5",
+        "title": "Side 1",
+        "content": "Egne notater",
+        "lastEditedTime": 1797174458721
+      }
+    ],
+    "activeTabId": "tab_1797174458721_9nd5"
+  },
+  "imageGuidance": "",
+  "keptImages": [],
+  "sharedIntroMessage": ""
+}

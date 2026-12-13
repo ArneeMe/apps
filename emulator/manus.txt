@@ -191,3 +191,59 @@ vent 2
 trykk Logg
 vent 2
 bilde 18g-logg
+apne me.arnee.chat
+vent 3
+bilde 19-laas
+skriv 1234
+trykk Lagre
+vent 1
+skriv 1234
+trykk Lagre
+vent 2
+bilde 19b-chat
+trykk Koble til PC
+vent 2
+trykk 192.168.1.50:11434
+skriv 10.0.2.2:11434
+trykk Test tilkobling
+ventpa Koblet til 20
+trykk test:latest
+vent 1
+bilde 19c-innstillinger
+tilbake
+vent 2
+trykk Ny samtale
+vent 2
+trykk Lagre
+vent 2
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+trykk Skriv hva du gjør eller sier
+skriv Jeg banker på døra
+trykk Send
+vent 4
+vent 4
+bilde 19d-samtale
+trykk Notater
+vent 2
+bilde 19e-notater
+tilbake
+vent 1

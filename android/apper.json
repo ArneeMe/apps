@@ -15,6 +15,7 @@
   {"modul": "tur", "navn": "Tur", "pakke": "me.arnee.tur", "ikon": "map", "farge": "bright-cyan", "om": "Løp og turer med kart og GPS. Åpne GPX-filer og følg ruta.", "adb": []},
   {"modul": "flo", "navn": "Flo", "pakke": "me.arnee.flo", "ikon": "wind", "farge": "bright-blue", "om": "Været på Rykkinn og i Haraldseidvågen, tidevann i vågen og sol opp og ned. Med widget.", "adb": []},
   {"modul": "telefon", "navn": "Telefon", "pakke": "me.arnee.telefon", "ikon": "phone", "farge": "green", "om": "Ring og ta imot samtaler. Tastatur, logg og kontakter. Gjør den til standard telefonapp.", "adb": []},
+  {"modul": "chat", "navn": "Chat", "pakke": "me.arnee.chat", "ikon": "robot-face", "farge": "magenta", "om": "Skriv med en språkmodell på din egen PC. Samtalene ligger på telefonen, og appen husker det viktige i lange samtaler.", "adb": []},
   {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
   {"navn": "Waddle", "pakke": "me.arnee.waddle", "om": "Meldinger, kart og SOS med Waddle-gruppen. Fra ArneeMe/waddleos.", "kilde": "https://github.com/ArneeMe/waddleos/releases/download/waddle-latest/waddle-mobil", "adb": []}
 ]

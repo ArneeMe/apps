@@ -1,0 +1,67 @@
+package me.arnee.chat
+
+import java.net.HttpURLConnection
+import java.net.URL
+
+class Melding(val rolle: String, val tekst: String)
+
+object Ollama {
+    fun adresse(raa: String): String {
+        val a = raa.trim().trimEnd('/')
+        if (a.isEmpty()) return ""
+        val med = if (a.startsWith("http://") || a.startsWith("https://")) a else "http://$a"
+        return if (Regex(":\\d+$").containsMatchIn(med.substringAfter("://"))) med else "$med:11434"
+    }
+
+    private fun apne(url: String, lese: Int) = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 5_000
+        readTimeout = lese
+    }
+
+    fun modeller(adresse: String): List<String> {
+        val c = apne(adresse(adresse) + "/api/tags", 10_000)
+        if (c.responseCode != 200) throw IllegalStateException("PC-en svarte ${c.responseCode}")
+        val svar = Json.les(c.inputStream.bufferedReader().use { it.readText() }) as J.Obj
+        return (svar["models"] as? J.Arr)?.liste.orEmpty().mapNotNull { (it as? J.Obj)?.tekst("name")?.ifEmpty { null } }.sorted()
+    }
+
+    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, bit: (String) -> Unit): String {
+        val kropp = J.Obj()
+        kropp["model"] = J.Str(modell)
+        kropp["stream"] = J.Bool(true)
+        kropp["messages"] = J.Arr(meldinger.map { m ->
+            J.Obj().apply {
+                this["role"] = J.Str(m.rolle)
+                this["content"] = J.Str(m.tekst)
+            }
+        }.toMutableList())
+        val c = apne(adresse(adresse) + "/api/chat", 300_000)
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(Json.skriv(kropp, innrykk = false).toByteArray()) }
+        if (c.responseCode != 200) {
+            val feil = runCatching { c.errorStream?.bufferedReader()?.use { (Json.les(it.readText()) as J.Obj).tekst("error") } }.getOrNull()
+            throw IllegalStateException(feil?.ifEmpty { null } ?: "PC-en svarte ${c.responseCode}")
+        }
+        val alt = StringBuilder()
+        c.inputStream.bufferedReader().use { inn ->
+            while (true) {
+                if (stopp()) break
+                val linje = inn.readLine() ?: break
+                if (linje.isBlank()) continue
+                val o = Json.les(linje) as? J.Obj ?: continue
+                val feil = o.tekst("error")
+                if (feil.isNotEmpty()) throw IllegalStateException(feil)
+                val del = (o["message"] as? J.Obj)?.tekst("content").orEmpty()
+                if (del.isNotEmpty()) {
+                    alt.append(del)
+                    bit(del)
+                }
+                if ((o["done"] as? J.Bool)?.v == true) break
+            }
+        }
+        c.disconnect()
+        return alt.toString()
+    }
+}
