@@ -50,6 +50,8 @@ class SamtaleActivity : Side() {
     private var programmert = false
     private var hode = ""
     private lateinit var tidligere: Button
+    private lateinit var redigerKnapp: Button
+    private var redigerer = false
     private val lagre = Runnable { lagreNa() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -163,6 +165,8 @@ class SamtaleActivity : Side() {
             background = ui.outline(k, p.surface, p.border)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             gravity = Gravity.TOP
+            isFocusable = false
+            isFocusableInTouchMode = false
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
             addTextChangedListener(endret)
@@ -178,6 +182,8 @@ class SamtaleActivity : Side() {
         innhold.addView(ui.row(k).apply {
             addView(ui.button(k, "Prøv igjen") { provIgjen() }, fyll())
             addView(ui.button(k, "Slett siste") { slettSiste() }, fyll())
+            redigerKnapp = ui.button(k, "Rediger") { byttRedigering() }
+            addView(redigerKnapp, fyll())
         })
         felt = Deler.felt(k, "Skriv …", true).apply {
             maxLines = 5
@@ -256,6 +262,22 @@ class SamtaleActivity : Side() {
         sisteStart = if (sisteStart >= 0) sisteStart + ny.length else -1
         tidligere.visibility = if (hode.isEmpty()) View.GONE else View.VISIBLE
         historie.post { historie.scrollTo(0, 0) }
+    }
+
+    private fun byttRedigering() {
+        redigerer = !redigerer
+        historie.isFocusable = redigerer
+        historie.isFocusableInTouchMode = redigerer
+        redigerKnapp.text = if (redigerer) "Ferdig" else "Rediger"
+        val tastatur = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        if (redigerer) {
+            historie.requestFocus()
+            tastatur.showSoftInput(historie, 0)
+        } else {
+            tastatur.hideSoftInputFromWindow(historie.windowToken, 0)
+            historie.clearFocus()
+            lagreNa()
+        }
     }
 
     private fun apneOppsett() {
