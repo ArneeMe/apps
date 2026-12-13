@@ -33,7 +33,6 @@ class SamtaleActivity : Side() {
     private lateinit var side: ScrollView
     private lateinit var innhold: LinearLayout
     private lateinit var tittel: TextView
-    private lateinit var oppsett: EditText
     private lateinit var historie: Historiefelt
     private lateinit var felt: EditText
     private lateinit var send: Button
@@ -110,7 +109,6 @@ class SamtaleActivity : Side() {
             vist.isBlank() -> hode
             else -> hode + "\n\n" + vist
         }
-        n.sett("storyOverview", oppsett.text.toString())
         n.sett("storyArcInstruction", neste.text.toString())
         if (n.tracker || n.felt("currentTrackedInfo").isNotEmpty() || tracker.text.isNotEmpty()) n.sett("currentTrackedInfo", tracker.text.toString())
     }
@@ -154,13 +152,6 @@ class SamtaleActivity : Side() {
             })
             addView(ikon("upload", "Eksporter") { eksporter() })
         })
-        oppsett = Deler.felt(k, "Utgangspunkt: hvem du er, hvor du er og hva som skjer", true).apply {
-            setText(n.felt("storyOverview"))
-            minLines = 2
-            maxLines = 5
-            addTextChangedListener(endret)
-        }
-        innhold.addView(oppsett)
         historie = Historiefelt(k).apply {
             val p = ui.palette(k)
             val pad = ui.dp(k, WaddleTokens.SPACE_3)
@@ -235,7 +226,7 @@ class SamtaleActivity : Side() {
         innhold.addView(status)
         if (Lager.adresse(k).isEmpty() || Lager.modell(k).isEmpty()) status.text = "Koble til PC-en under Innstillinger først."
         val storrelse = Lager.tekst(k)
-        listOf(oppsett, historie, felt, neste, tracker).forEach { it.textSize = storrelse }
+        listOf(historie, felt, neste, tracker).forEach { it.textSize = storrelse }
         visLengde()
         visTracker()
         nederst()

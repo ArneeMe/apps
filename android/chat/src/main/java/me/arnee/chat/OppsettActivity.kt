@@ -32,6 +32,7 @@ class OppsettActivity : Side() {
                 addView(felt(navn, verdi, tittel, flerlinje))
             }
             bolk("Navn", "", "title", s.felt("title"), false)
+            bolk("Utgangspunkt", "Hvem du er, hvor du er og hva som skjer.", "storyOverview", s.felt("storyOverview"))
             bolk("Skrivestil", "Hvordan teksten skal skrives.", "storyWritingStyleCustomInput", s.felt("storyWritingStyleCustomInput"))
             bolk("Svarstil", "For eksempel kort, maks tre setninger.", "svarstil", s.svarstil)
             bolk("Neste svar", "Hva som skal skje i neste svar.", "whatHappensNext", s.felt("whatHappensNext"))
