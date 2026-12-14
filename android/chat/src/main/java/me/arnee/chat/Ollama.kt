@@ -37,7 +37,7 @@ object Ollama {
         return antall >= 2
     }
 
-    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, tilkobling: (HttpURLConnection) -> Unit = {}, bit: (String) -> Unit): String {
+    fun skriv(adresse: String, modell: String, meldinger: List<Melding>, stopp: () -> Boolean = { false }, maks: Int? = null, tilkobling: (HttpURLConnection) -> Unit = {}, varme: Double? = null, bit: (String) -> Unit): String {
         val kropp = J.Obj()
         kropp["model"] = J.Str(modell)
         kropp["stream"] = J.Bool(true)
@@ -46,6 +46,10 @@ object Ollama {
             this["num_predict"] = J.Num((maks ?: 1500).toString())
             this["repeat_penalty"] = J.Num("1.1")
             this["repeat_last_n"] = J.Num("256")
+            if (varme != null) {
+                this["temperature"] = J.Num(varme.toString())
+                this["seed"] = J.Num((1..Int.MAX_VALUE).random().toString())
+            }
         }
         kropp["messages"] = J.Arr(meldinger.map { m ->
             J.Obj().apply {

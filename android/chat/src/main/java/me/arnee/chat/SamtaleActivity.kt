@@ -48,6 +48,7 @@ class SamtaleActivity : Side() {
     @Volatile private var aktiv: java.net.HttpURLConnection? = null
     @Volatile private var bak: java.net.HttpURLConnection? = null
     private var avbrutt = false
+    private var nyttForsok = false
     private var sisteStart = -1
     private var programmert = false
     private var hode = ""
@@ -417,7 +418,9 @@ class SamtaleActivity : Side() {
         }
         sisteStart = -1
         synk()
+        nyttForsok = true
         skriv(n)
+        nyttForsok = false
     }
 
     private fun slettSiste() {
@@ -442,6 +445,7 @@ class SamtaleActivity : Side() {
             return
         }
         avbrytBakgrunn()
+        val varme = if (nyttForsok) 1.0 else 0.8
         val meldinger = Motor.meldinger(n, Lager.notater(this), Lager.lengde(this, n), Lager.instruks(this))
         skriver = true
         stopp = false
@@ -470,7 +474,7 @@ class SamtaleActivity : Side() {
         val svar = StringBuilder()
         Thread {
             val r = runCatching {
-                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }, { aktiv = it }) { raa ->
+                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }, { aktiv = it }, varme) { raa ->
                     var bit = raa
                     if (kort && stopp) bit = ""
                     else if (kort) {
