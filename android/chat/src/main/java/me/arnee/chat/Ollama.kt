@@ -44,8 +44,8 @@ object Ollama {
         kropp["keep_alive"] = J.Str("30m")
         kropp["options"] = J.Obj().apply {
             this["num_predict"] = J.Num((maks ?: 1500).toString())
-            this["repeat_penalty"] = J.Num("1.1")
-            this["repeat_last_n"] = J.Num("256")
+            this["repeat_penalty"] = J.Num("1.15")
+            this["repeat_last_n"] = J.Num("1024")
             if (varme != null) {
                 this["temperature"] = J.Num(varme.toString())
                 this["seed"] = J.Num((1..Int.MAX_VALUE).random().toString())
