@@ -71,7 +71,7 @@ class SamtaleActivity : Side() {
                 if (lest == null) return@runOnUiThread finish()
                 s = lest
                 bygg(lest)
-                if (Lager.bygg(this, lest)) noter(true) else varm()
+                if (Lager.oppsummert(this, lest) >= 0) oppsummer() else if (Lager.bygg(this, lest)) noter(true) else varm()
             }
         }.start()
     }
@@ -86,7 +86,7 @@ class SamtaleActivity : Side() {
                 if (skriver || jobb) return@runOnUiThread
                 s = lest
                 tittel.text = lest.tittel
-                if (Lager.bygg(this, lest)) noter(true)
+                if (Lager.oppsummert(this, lest) >= 0) oppsummer() else if (Lager.bygg(this, lest)) noter(true)
             }
         }.start()
     }
@@ -526,7 +526,7 @@ class SamtaleActivity : Side() {
                 nederst()
                 r.onSuccess {
                     status.text = ""
-                    noter(Lager.bygg(this, n))
+                    if (Lager.oppsummert(this, n) >= 0) oppsummer() else noter(Lager.bygg(this, n))
                 }
                 r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
             }
@@ -568,6 +568,31 @@ class SamtaleActivity : Side() {
             runCatching { Ollama.skriv(adresse, modell, meldinger, maks = 1, tilkobling = { bak = it }) {} }
             bak = null
         }.start()
+    }
+
+    private fun oppsummer() {
+        val n = s ?: return
+        if (jobb) return
+        synk()
+        val nr = Lager.oppsummert(this, n)
+        val biter = n.biter(Motor.STATUSBIT)
+        if (nr < 0 || nr >= biter.size) {
+            Lager.settOppsummert(this, n, -1)
+            return varm()
+        }
+        val sammendrag = if (nr == 0) "" else n.notat(Samtale.STATUS).trim()
+        bakgrunn("Oppsummerer historien (del ${nr + 1} av ${biter.size}) …", Motor.statusMeldinger(sammendrag, biter[nr], nr + 1, biter.size)) { svar ->
+            val ny = Motor.rens(svar)
+            if (ny.isNotEmpty()) {
+                n.settNotat(Samtale.STATUS, ny)
+                Lager.settOppsummert(this, n, nr + 1)
+                lagreNa()
+                if (nr + 1 < biter.size) oppsummer() else {
+                    Lager.settOppsummert(this, n, -1)
+                    status.text = "Historien er oppsummert. Se Status under Notater."
+                }
+            }
+        }
     }
 
     private fun noter(alle: Boolean) {

@@ -7,6 +7,8 @@ class Samtale(val id: String, val rot: J.Obj) {
         const val PLASS = "<tracked_info_placeholder>"
         const val EGEN = "@@@custom"
         val NOTATER = listOf("Tidslinje", "Personer", "Steder og ting", "Åpne tråder")
+        const val STATUS = "Status"
+        val AUTO = listOf(STATUS) + NOTATER
 
         fun ny(id: String, tittel: String, format: String?): Samtale {
             val tema = {
@@ -150,7 +152,7 @@ class Samtale(val id: String, val rot: J.Obj) {
 
     fun faner(): List<J.Obj> = fanerArr().liste.filterIsInstance<J.Obj>()
 
-    fun egneNotater() = faner().filter { it.tekst("title") !in NOTATER && it.tekst("content").isNotBlank() }
+    fun egneNotater() = faner().filter { it.tekst("title") !in AUTO && it.tekst("content").isNotBlank() }
         .joinToString("\n\n") { "${it.tekst("title")}:\n${it.tekst("content").trim()}" }
 
     fun nyFane(tittel: String, na: Long = System.currentTimeMillis()): J.Obj {
@@ -187,6 +189,22 @@ class Samtale(val id: String, val rot: J.Obj) {
         if (faner().none { it.tekst("id") == bok.tekst("activeTabId") }) bok["activeTabId"] = faner().firstOrNull()?.get("id") ?: J.Str("")
     }
 
+    fun biter(storrelse: Int): List<String> {
+        val ut = mutableListOf<String>()
+        val b = StringBuilder()
+        for (d in deler()) {
+            if (d.skjult) continue
+            if (b.length > storrelse) {
+                ut.add(b.toString())
+                b.setLength(0)
+            }
+            if (b.isNotEmpty()) b.append("\n\n")
+            b.append(if (d.din) "> " else "").append(d.tekst)
+        }
+        if (b.isNotEmpty()) ut.add(b.toString())
+        return ut
+    }
+
     fun turerMellom(fra: Int, til: Int): String {
         var handlinger = 0
         val ut = StringBuilder()
@@ -204,7 +222,7 @@ class Samtale(val id: String, val rot: J.Obj) {
         val kopi = Json.les(Json.skriv(rot)) as J.Obj
         val bok = kopi["notebook"] as? J.Obj ?: return Json.skriv(kopi)
         val faner = bok["tabs"] as? J.Arr ?: return Json.skriv(kopi)
-        faner.liste.removeAll { it is J.Obj && it.tekst("title") in NOTATER }
+        faner.liste.removeAll { it is J.Obj && it.tekst("title") in AUTO }
         if (faner.liste.none { it is J.Obj && it.tekst("id") == bok.tekst("activeTabId") }) {
             bok["activeTabId"] = (faner.liste.firstOrNull() as? J.Obj)?.get("id") ?: J.Str("")
         }

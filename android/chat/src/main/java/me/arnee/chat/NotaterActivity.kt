@@ -48,7 +48,7 @@ class NotaterActivity : Side() {
         innhold.addView(Deler.tittel(k, "Notater"))
         innhold.addView(ui.text(k, "Alle fanene i notatboka til samtalen. Modellen leser dine egne notater med hver tur. ${Samtale.NOTATER.joinToString(", ")} fører appen selv. Det du skriver eller endrer der, får * foran og blir aldri endret eller slettet av appen.", WaddleTokens.TEXT_SM, muted = true))
         n.faner().forEach { fane ->
-            val auto = fane.tekst("title") in Samtale.NOTATER
+            val auto = fane.tekst("title") in Samtale.AUTO
             val tittel = Deler.felt(k, "Navn på fanen").apply {
                 setText(fane.tekst("title"))
                 isEnabled = !auto
@@ -80,6 +80,14 @@ class NotaterActivity : Side() {
             n.nyFane("Notater")
             vis()
         }, bred)
+        innhold.addView(ui.button(k, "Oppsummer historien", primary = true) {
+            ta()
+            n.settNotat(Samtale.STATUS, " ")
+            Lager.settOppsummert(k, n, 0)
+            Lager.lagre(k, n)
+            finish()
+        }, bred)
+        innhold.addView(ui.text(k, "Oppsummer historien leser alt og skriver en status med det viktigste: hva som har skjedd, hvor du er nå, hvem som betyr noe og hva som står på spill. Modellen leser statusen først hver tur. Det skjer i bakgrunnen mens samtalen er åpen.", WaddleTokens.TEXT_SM, muted = true))
         innhold.addView(ui.button(k, "Lag notater på nytt") {
             AlertDialog.Builder(k)
                 .setMessage("Lage ${Samtale.NOTATER.joinToString(", ")} på nytt fra hele historien? Linjene du har skrevet selv, med * foran, blir stående. Det skjer i bakgrunnen mens samtalen er åpen.")

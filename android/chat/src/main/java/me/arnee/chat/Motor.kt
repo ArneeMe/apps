@@ -49,6 +49,7 @@ object Motor {
         fun bolk(tittel: String, innhold: String) {
             if (innhold.isNotBlank()) notat.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
         }
+        bolk("Status of the story", s.notat(Samtale.STATUS))
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
         bolk("The reader's own notes (always true, never contradict them)", s.egneNotater().take(6_000))
         if (notater) {
@@ -124,6 +125,17 @@ object Motor {
             Melding("user", "Current notes:\n\n$na\n\nNew part of the story:\n\n$nytt"),
         )
     }
+
+    const val STATUSBIT = 20_000
+
+    fun statusMeldinger(sammendrag: String, del: String, nr: Int, av: Int): List<Melding> = listOf(
+        Melding("system", """
+            You write the status of a long interactive story: the summary a narrator reads to remember what matters. You get the status so far and the next part of the story (part $nr of $av), and you answer with the updated status.
+            Write it in a few short paragraphs, in this order: what the story is about and the main things that have happened; where the reader is now and what is going on; the people who matter most and how they relate to the reader; goals, open questions and what is at stake.
+            Only what matters for the story: big events, decisions, discoveries, relationships and conflicts. Leave out small talk, everyday actions and side details. At most 400 words. Write in the language of the story. Answer with the status only.
+        """.trimIndent()),
+        Melding("user", "Status so far:\n\n${sammendrag.ifBlank { "(none yet)" }}\n\nNext part of the story:\n\n$del"),
+    )
 
     fun trackerMeldinger(s: Samtale): List<Melding> {
         val nylig = s.deler().filter { !it.skjult }.takeLast(6).joinToString("\n\n") { (if (it.din) "> " else "") + it.tekst }

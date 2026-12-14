@@ -87,6 +87,10 @@ object Lager {
 
     fun settNotert(k: Context, s: Samtale, turer: Int) = prefs(k).edit().putInt("notert_${s.id}", turer).apply()
 
+    fun oppsummert(k: Context, s: Samtale) = prefs(k).getInt("oppsum_${s.id}", -1)
+
+    fun settOppsummert(k: Context, s: Samtale, nr: Int) = prefs(k).edit().putInt("oppsum_${s.id}", nr).apply()
+
     fun bygg(k: Context, s: Samtale) = prefs(k).getBoolean("bygg_${s.id}", false)
 
     fun settBygg(k: Context, s: Samtale, pa: Boolean) = prefs(k).edit().putBoolean("bygg_${s.id}", pa).apply()
