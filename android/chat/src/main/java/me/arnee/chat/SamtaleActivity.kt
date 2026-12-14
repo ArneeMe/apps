@@ -71,8 +71,7 @@ class SamtaleActivity : Side() {
                 if (lest == null) return@runOnUiThread finish()
                 s = lest
                 bygg(lest)
-                noter(true)
-                if (!jobb) varm()
+                varm()
             }
         }.start()
     }
@@ -578,13 +577,13 @@ class SamtaleActivity : Side() {
         val notert = Lager.notert(this, n)
         val til = Motor.nesteNotat(n, notert, alle) ?: return sporTracker()
         val meldinger = Motor.notatMeldinger(n, notert, til)
-        bakgrunn("Oppdaterer notater (tur $til av ${n.turer}) …", meldinger) { svar ->
+        bakgrunn("Oppdaterer notater i bakgrunnen (tur $til av ${n.turer}) …", meldinger) { svar ->
             val ok = Motor.lesNotater(n, svar)
             if (ok) {
                 Lager.settNotert(this, n, til)
                 lagreNa()
             }
-            if (ok && til < n.turer && alle) noter(true) else sporTracker()
+            sporTracker()
         }
     }
 
@@ -593,7 +592,7 @@ class SamtaleActivity : Side() {
         if (jobb || !n.tracker || tracker.text.isBlank()) return
         synk()
         val for_ = tracker.text.toString()
-        bakgrunn("Oppdaterer info …", Motor.trackerMeldinger(n)) { svar ->
+        bakgrunn("Oppdaterer info i bakgrunnen …", Motor.trackerMeldinger(n)) { svar ->
             val ny = Motor.rens(svar)
             if (ny.isNotEmpty() && ny.length <= maxOf(for_.length * 5 / 4, 400) && tracker.text.toString() == for_) {
                 tracker.setText(ny)
