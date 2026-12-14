@@ -99,9 +99,15 @@ object Lager {
 
     fun modell(k: Context) = prefs(k).getString("modell", "").orEmpty()
 
-    fun notater(k: Context) = prefs(k).getBoolean("notater", true)
+    fun notater(k: Context, s: Samtale): Boolean {
+        val p = prefs(k)
+        if (p.contains("notater_${s.id}")) return p.getBoolean("notater_${s.id}", false)
+        return Samtale.AUTO.any { s.notat(it).isNotBlank() }
+    }
 
-    fun lengde(k: Context, s: Samtale) = prefs(k).getString("lengde_${s.id}", "kort").orEmpty()
+    fun settNotater(k: Context, s: Samtale, pa: Boolean) = prefs(k).edit().putBoolean("notater_${s.id}", pa).apply()
+
+    fun lengde(k: Context, s: Samtale) = prefs(k).getString("lengde_${s.id}", if (notater(k, s)) "kort" else "").orEmpty()
 
     fun tekst(k: Context) = when (prefs(k).getString("tekst", "liten")) {
         "liten" -> me.arnee.design.WaddleTokens.TEXT_SM

@@ -133,8 +133,16 @@ class SamtaleTest {
 
     @Test
     fun lengdeOgFastInstruksSendesMed() {
-        val m = Motor.meldinger(samtale(), false, "kort", "Bruk mye dialog")
+        val m = Motor.meldinger(samtale(), true, "kort", "Bruk mye dialog")
         assertTrue(m.last().tekst.contains("Exactly one paragraph"))
         assertTrue(m[0].tekst.contains("Bruk mye dialog"))
+    }
+
+    @Test
+    fun utenNotaterErDetEnVanligChat() {
+        val m = Motor.meldinger(samtale(), false, "", "Bruk mye dialog")
+        assertTrue(m[0].tekst.startsWith("You are a helpful assistant."))
+        assertFalse(m.any { it.tekst.contains("Bruk mye dialog") || it.tekst.contains("Notes for this reply") })
+        assertEquals("Takk, Mira", m.last().tekst)
     }
 }

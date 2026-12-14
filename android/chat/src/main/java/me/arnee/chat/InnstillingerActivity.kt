@@ -63,7 +63,7 @@ class InnstillingerActivity : Side() {
                 }
             })
             addView(ui.text(k, "Samtaler", WaddleTokens.TEXT_LG, bold = true))
-            addView(ui.text(k, "Fast instruks for alle samtaler", bold = true))
+            addView(ui.text(k, "Fast instruks for samtaler med notater", bold = true))
             val instruks = Deler.felt(k, "For eksempel: svar kort og bruk mye dialog", true).apply { setText(Lager.instruks(k)) }
             addView(instruks)
             addView(ui.button(k, "Lagre instruks") {
@@ -76,13 +76,8 @@ class InnstillingerActivity : Side() {
                     Lager.sett(k, "tekst", when (Lager.tekstNavn(k)) { "liten" -> "normal"; "normal" -> "stor"; else -> "liten" })
                     vis()
                 })
-                addView(ui.divider(k))
-                addView(Deler.verdi(k, "Ha med notater", if (Lager.notater(k)) "Ja" else "Nei") {
-                    Lager.sett(k, "notater", !Lager.notater(k))
-                    vis()
-                })
             })
-            addView(ui.text(k, "Med notater fører appen en tidslinje og kort om personer, steder og åpne tråder mens du skriver, så modellen husker det som skjedde lenge siden. Notatene følger med i fila når du eksporterer. Uten notater er det en vanlig chat.", muted = true))
+            addView(ui.text(k, "Hver samtale er en vanlig chat. Med Notater på i en samtale fører appen notater og status mens du skriver, så modellen husker det som skjedde lenge siden, og den faste instruksen over brukes. Notatene følger med i fila når du eksporterer.", muted = true))
             addView(ui.button(k, "Bytt kode") {
                 getSharedPreferences("chat", MODE_PRIVATE).edit().remove("kode").apply()
                 startActivity(android.content.Intent(k, LaasActivity::class.java))

@@ -38,6 +38,7 @@ class SamtaleActivity : Side() {
     private lateinit var send: Button
     private lateinit var neste: EditText
     private lateinit var lengde: Button
+    private lateinit var notatKnapp: Button
     private lateinit var info: Button
     private lateinit var trackerBoks: LinearLayout
     private lateinit var tracker: EditText
@@ -228,6 +229,11 @@ class SamtaleActivity : Side() {
             addTextChangedListener(endret)
         }
         innhold.addView(neste)
+        notatKnapp = ui.button(k, "") {
+            Lager.settNotater(k, n, !Lager.notater(k, n))
+            visModus()
+        }
+        innhold.addView(notatKnapp, bred())
         lengde = ui.button(k, "") { byttLengde() }
         info = ui.button(k, "") {
             n.settTracker(!n.tracker)
@@ -257,7 +263,7 @@ class SamtaleActivity : Side() {
         if (Lager.adresse(k).isEmpty() || Lager.modell(k).isEmpty()) status.text = "Koble til PC-en under Innstillinger først."
         val storrelse = Lager.tekst(k)
         listOf(historie, felt, neste, tracker, fritekst).forEach { it.textSize = storrelse }
-        visLengde()
+        visModus()
         visTracker()
         nederst()
     }
@@ -323,6 +329,14 @@ class SamtaleActivity : Side() {
             else -> "kort"
         }
         Lager.settLengde(this, n, neste)
+        visLengde()
+    }
+
+    private fun visModus() {
+        val n = s ?: return
+        val pa = Lager.notater(this, n)
+        notatKnapp.text = if (pa) "Notater: på" else "Notater: av (vanlig chat)"
+        neste.visibility = if (pa) View.VISIBLE else View.GONE
         visLengde()
     }
 
@@ -456,7 +470,7 @@ class SamtaleActivity : Side() {
         }
         avbrytBakgrunn()
         val varme = if (nyttForsok) 1.0 else 0.8
-        val meldinger = Motor.meldinger(n, Lager.notater(this), Lager.lengde(this, n), Lager.instruks(this))
+        val meldinger = Motor.meldinger(n, Lager.notater(this, n), Lager.lengde(this, n), Lager.instruks(this))
         skriver = true
         stopp = false
         send.text = "Stopp"
@@ -480,7 +494,7 @@ class SamtaleActivity : Side() {
             legg(if (historie.text.endsWith("\n\n")) bit.trimStart() else bit)
             nederst()
         }
-        val kort = Lager.lengde(this, n) == "kort"
+        val kort = Lager.lengde(this, n) == "kort" && Lager.notater(this, n)
         val svar = StringBuilder()
         Thread {
             val r = runCatching {
@@ -563,7 +577,7 @@ class SamtaleActivity : Side() {
         val modell = Lager.modell(this)
         if (adresse.isEmpty() || modell.isEmpty()) return
         synk()
-        val meldinger = Motor.varmMeldinger(n, Lager.instruks(this))
+        val meldinger = if (Lager.notater(this, n)) Motor.varmMeldinger(n, Lager.instruks(this)) else Motor.vanlig(n, Lager.lengde(this, n)).dropLast(1) + Melding("user", "(Wait.)")
         Thread {
             runCatching { Ollama.skriv(adresse, modell, meldinger, maks = 1, tilkobling = { bak = it }) {} }
             bak = null
@@ -598,7 +612,7 @@ class SamtaleActivity : Side() {
     private fun noter(alle: Boolean) {
         val n = s ?: return
         if (jobb) return
-        if (!Lager.notater(this)) return sporTracker()
+        if (!Lager.notater(this, n)) return
         synk()
         val notert = Lager.notert(this, n)
         val til = Motor.nesteNotat(n, notert, alle) ?: run {
@@ -660,7 +674,7 @@ class SamtaleActivity : Side() {
         val n = s ?: return
         if (requestCode != 2 || resultCode != RESULT_OK) return
         synk()
-        val tekst = n.eksport(Lager.notater(this))
+        val tekst = n.eksport(Lager.notater(this, n))
         Thread {
             val r = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(tekst.toByteArray()) } }
             runOnUiThread { Toast.makeText(this, if (r.isSuccess) "Eksportert." else "Kunne ikke lagre fila.", Toast.LENGTH_LONG).show() }

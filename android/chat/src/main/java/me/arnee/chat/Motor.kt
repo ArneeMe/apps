@@ -43,7 +43,29 @@ object Motor {
         return ut
     }
 
+    private val VANLIG = "You are a helpful assistant. Answer clearly and directly, in the language the user writes in."
+
+    fun vanlig(s: Samtale, lengde: String): List<Melding> {
+        val system = StringBuilder(VANLIG)
+        fun bolk(tittel: String, innhold: String) {
+            if (innhold.isNotBlank()) system.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
+        }
+        bolk("About this conversation", s.felt("storyOverview"))
+        if (s.tracker) bolk("Facts to remember", s.felt("currentTrackedInfo"))
+        bolk("The user's notes", s.egneNotater().take(6_000))
+        bolk("Length", when (lengde) {
+            "kort" -> "Keep answers short: one paragraph."
+            "middels" -> "Medium length answers."
+            "lang" -> "Long, detailed answers."
+            else -> ""
+        })
+        val historikk = historikk(s.deler().filter { !it.skjult })
+        if (historikk.isEmpty() || historikk.last().rolle == "assistant") historikk.add(Melding("user", "Continue."))
+        return listOf(Melding("system", system.toString())) + historikk
+    }
+
     fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
+        if (!notater) return vanlig(s, lengde)
         val deler = s.deler().filter { !it.skjult }
         val notat = StringBuilder()
         fun bolk(tittel: String, innhold: String) {
