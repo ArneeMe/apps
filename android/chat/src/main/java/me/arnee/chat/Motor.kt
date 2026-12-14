@@ -66,7 +66,14 @@ object Motor {
         })
         val ut = mutableListOf(Melding("system", fast(s, instruks)))
         val historikk = historikk(deler)
-        if (historikk.lastOrNull()?.rolle != "user") historikk.add(Melding("user", "(The reader does nothing new. Continue the story from exactly where your last reply ended: move it forward with what happens next. Do not answer the reader's earlier message again, and do not repeat or rewrite your last reply.)"))
+        val siste = historikk.indexOfLast { it.rolle == "user" }
+        if (historikk.lastOrNull()?.rolle == "assistant") {
+            if (siste >= 0 && notat.isNotEmpty()) historikk[siste] = historikk[siste].let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat) }
+            if (siste < 0) historikk.add(0, Melding("user", "(Begin.)" + if (notat.isNotEmpty()) "\n\n---\nNotes for this reply:$notat" else ""))
+            historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n") }
+            return ut + historikk
+        }
+        if (historikk.isEmpty()) historikk.add(Melding("user", "(Begin the story.)"))
         if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat) }
         return ut + historikk
     }
