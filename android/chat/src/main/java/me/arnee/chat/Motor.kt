@@ -1,7 +1,7 @@
 package me.arnee.chat
 
 object Motor {
-    private const val HISTORIKK = 14_000
+    private const val HISTORIKK = 28_000
     const val NOTAT_HVER = 6
     private const val MAKS_NOTAT = 6_000
 
@@ -43,17 +43,16 @@ object Motor {
 
     fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
         val deler = s.deler().filter { !it.skjult }
-        val nylig = deler.takeLast(6).joinToString("\n") { it.tekst }.lowercase()
         val notat = StringBuilder()
         fun bolk(tittel: String, innhold: String) {
             if (innhold.isNotBlank()) notat.append("\n\n## ").append(tittel).append('\n').append(innhold.trim())
         }
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
-        bolk("The reader's own notes", s.egneNotater().take(3_000))
+        bolk("The reader's own notes (always true, never contradict them)", s.egneNotater().take(6_000))
         if (notater) {
             bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(25).joinToString("\n"))
-            bolk("People in this scene", kort(s.notat("Personer"), nylig))
-            bolk("Places and things in this scene", kort(s.notat("Steder og ting"), nylig))
+            bolk("People", s.notat("Personer").take(2_500))
+            bolk("Places and things", s.notat("Steder og ting").take(2_500))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
         }
         bolk("Where the story should go", s.felt("storyArcInstruction"))
@@ -84,21 +83,6 @@ object Motor {
         return listOf(Melding("system", fast(s, instruks))) + historikk
     }
 
-    private fun kort(notat: String, nylig: String): String {
-        val linjer = notat.lines()
-        val valgt = mutableListOf<String>()
-        var i = 0
-        while (i < linjer.size) {
-            val l = linjer[i]
-            val navn = l.removePrefix("* ").removePrefix("- ").substringBefore(":").trim()
-            val bolk = mutableListOf(l)
-            while (i + 1 < linjer.size && linjer[i + 1].startsWith("  ")) bolk.add(linjer[++i])
-            if (navn.length >= 2 && nylig.contains(navn.lowercase())) valgt.add(bolk.joinToString("\n"))
-            i++
-        }
-        return valgt.take(8).joinToString("\n")
-    }
-
     private const val BIT = 12_000
 
     fun nesteNotat(s: Samtale, notert: Int, alle: Boolean): Int? {
@@ -122,9 +106,9 @@ object Motor {
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
             - Tidslinje: the important things that happened, oldest first, each line starting with "- ". One line per event that matters later: turning points, discoveries, decisions, deaths, betrayals, promises, fights won or lost, changes in relationships. Give the key detail in the line (who, what, why), but skip small talk and everyday actions. At most 25 lines: when it grows past that, merge the oldest lines into short chapter summaries.
-            - Personer: only people who still matter, one line each: "- Name: who they are, and how they relate to the reader". At most 8. Drop people who are gone or no longer matter.
+            - Personer: the people who matter, "- Name: who they are, what they want, how they relate to the reader, and where they are now", up to two lines each, at most 12. Drop people who are gone for good.
             - Steder og ting: the important places and things only, at most 8. For a place: "- Name: what it looks and feels like, what is there, and why it matters", up to two lines. For a thing: one line on what it is, who has it and why it matters. Skip places that were only passed through and things that no longer matter.
-            - Åpne tråder: only the few unresolved promises, mysteries and conflicts that drive the story now, each one short line starting with "- ". At most 5. Remove the ones that are resolved, stale or replaced.
+            - Åpne tråder: unresolved promises, mysteries and conflicts that still matter, one short line each starting with "- ", at most 8. Remove the ones that are resolved.
             Recent small events do not belong in the notes: put a turning point in Tidslinje, and let everything else go. Keep the notes short and keep every fact that still matters, changing a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
             Answer with exactly these four headings and the notes under them, nothing else:
             ## Tidslinje

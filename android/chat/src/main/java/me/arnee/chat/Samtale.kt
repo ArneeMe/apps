@@ -165,6 +165,15 @@ class Samtale(val id: String, val rot: J.Obj) {
         return ny
     }
 
+    fun festNye(tittel: String, for_: String, etter: String): String {
+        if (tittel !in NOTATER) return etter
+        val gamle = for_.lines().map { it.trim() }.toSet()
+        return etter.lines().joinToString("\n") { l ->
+            val t = l.trim()
+            if (t.isEmpty() || t.startsWith("* ") || t in gamle) l else "* " + t.removePrefix("- ")
+        }
+    }
+
     fun settInnhold(fane: J.Obj, tittel: String, innhold: String, na: Long = System.currentTimeMillis()) {
         if (fane.tekst("title") == tittel && fane.tekst("content") == innhold) return
         fane["title"] = J.Str(tittel)

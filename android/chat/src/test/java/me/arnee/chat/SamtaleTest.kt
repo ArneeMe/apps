@@ -85,7 +85,7 @@ class SamtaleTest {
         assertTrue(m[0].tekst.contains("Kort, maks tre setninger"))
         assertTrue(m.last().tekst.contains("Har: kart, nøkkel"))
         assertTrue(m.last().tekst.contains("Mira: gul jakke"))
-        assertFalse(m.last().tekst.contains("Ola"))
+        assertTrue(m.last().tekst.contains("Ola: fergemann"))
         assertEquals("user", m.last().rolle)
         assertTrue(m.last().tekst.startsWith("Takk, Mira\n\n---\nNotes for this reply:"))
         assertFalse(m.any { it.tekst.contains("tracked_info") })

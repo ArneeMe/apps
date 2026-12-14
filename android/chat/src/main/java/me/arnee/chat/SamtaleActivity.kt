@@ -41,6 +41,7 @@ class SamtaleActivity : Side() {
     private lateinit var info: Button
     private lateinit var trackerBoks: LinearLayout
     private lateinit var tracker: EditText
+    private lateinit var fritekst: EditText
     private lateinit var status: TextView
     private var skriver = false
     private var stopp = false
@@ -115,6 +116,9 @@ class SamtaleActivity : Side() {
         }
         n.sett("storyArcInstruction", neste.text.toString())
         if (n.tracker || n.felt("currentTrackedInfo").isNotEmpty() || tracker.text.isNotEmpty()) n.sett("currentTrackedInfo", tracker.text.toString())
+        val mine = fritekst.text.toString()
+        val fane = n.faner().firstOrNull { it.tekst("title") == MINE }
+        if (fane != null) n.settInnhold(fane, MINE, mine) else if (mine.isNotBlank()) n.settInnhold(n.nyFane(MINE), MINE, mine)
     }
 
     private fun lagreNa() {
@@ -244,9 +248,15 @@ class SamtaleActivity : Side() {
             addView(ui.button(k, "Lag mal") { lagMal() }, bred())
         }
         innhold.addView(trackerBoks)
+        fritekst = Deler.felt(k, "Mine notater: det du vil at modellen alltid skal vite. Appen endrer aldri dette.", true).apply {
+            setText(n.faner().firstOrNull { it.tekst("title") == MINE }?.tekst("content").orEmpty())
+            minLines = 3
+            addTextChangedListener(endret)
+        }
+        innhold.addView(fritekst)
         if (Lager.adresse(k).isEmpty() || Lager.modell(k).isEmpty()) status.text = "Koble til PC-en under Innstillinger først."
         val storrelse = Lager.tekst(k)
-        listOf(historie, felt, neste, tracker).forEach { it.textSize = storrelse }
+        listOf(historie, felt, neste, tracker, fritekst).forEach { it.textSize = storrelse }
         visLengde()
         visTracker()
         nederst()
@@ -634,3 +644,5 @@ class Historiefelt(k: android.content.Context) : EditText(k) {
 
     override fun requestRectangleOnScreen(rectangle: android.graphics.Rect?, immediate: Boolean) = if (stille) false else super.requestRectangleOnScreen(rectangle, immediate)
 }
+
+private const val MINE = "Mine notater"

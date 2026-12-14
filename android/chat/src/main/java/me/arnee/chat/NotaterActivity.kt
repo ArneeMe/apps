@@ -31,7 +31,10 @@ class NotaterActivity : Side() {
 
     private fun ta() {
         val n = s ?: return
-        felter.forEach { (fane, tittel, tekst) -> n.settInnhold(fane, tittel.text.toString().trim().ifEmpty { "Uten navn" }, tekst.text.toString()) }
+        felter.forEach { (fane, tittel, tekst) ->
+            val navn = tittel.text.toString().trim().ifEmpty { "Uten navn" }
+            n.settInnhold(fane, navn, n.festNye(navn, fane.tekst("content"), tekst.text.toString()))
+        }
     }
 
     private fun vis() {
@@ -43,7 +46,7 @@ class NotaterActivity : Side() {
         felter.clear()
         innhold.removeAllViews()
         innhold.addView(Deler.tittel(k, "Notater"))
-        innhold.addView(ui.text(k, "Alle fanene i notatboka til samtalen. Modellen leser dine egne notater med hver tur. ${Samtale.NOTATER.joinToString(", ")} fører appen selv, og linjer som starter med * endres aldri.", WaddleTokens.TEXT_SM, muted = true))
+        innhold.addView(ui.text(k, "Alle fanene i notatboka til samtalen. Modellen leser dine egne notater med hver tur. ${Samtale.NOTATER.joinToString(", ")} fører appen selv. Det du skriver eller endrer der, får * foran og blir aldri endret eller slettet av appen.", WaddleTokens.TEXT_SM, muted = true))
         n.faner().forEach { fane ->
             val auto = fane.tekst("title") in Samtale.NOTATER
             val tittel = Deler.felt(k, "Navn på fanen").apply {
