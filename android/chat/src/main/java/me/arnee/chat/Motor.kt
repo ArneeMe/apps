@@ -51,7 +51,7 @@ object Motor {
         if (s.tracker) bolk("Tracked info", s.felt("currentTrackedInfo"))
         bolk("The reader's own notes", s.egneNotater().take(3_000))
         if (notater) {
-            bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(12).joinToString("\n"))
+            bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(25).joinToString("\n"))
             bolk("People in this scene", kort(s.notat("Personer"), nylig))
             bolk("Places and things in this scene", kort(s.notat("Steder og ting"), nylig))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
@@ -114,9 +114,9 @@ object Motor {
         val nytt = s.turerMellom(fra, til).takeLast(BIT + 4_000)
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
-            - Tidslinje: the big picture only, oldest first, each line starting with "- ". One line per chapter or turning point of the story (a new place, a goal reached or lost, a death, a betrayal, a big reveal), never single actions or conversations. At most 12 lines: when it grows past that, merge the oldest lines into broader ones.
+            - Tidslinje: the important things that happened, oldest first, each line starting with "- ". One line per event that matters later: turning points, discoveries, decisions, deaths, betrayals, promises, fights won or lost, changes in relationships. Give the key detail in the line (who, what, why), but skip small talk and everyday actions. At most 25 lines: when it grows past that, merge the oldest lines into short chapter summaries.
             - Personer: only people who still matter, one line each: "- Name: who they are, and how they relate to the reader". At most 8. Drop people who are gone or no longer matter.
-            - Steder og ting: only places and things that still matter for the story ahead, "- Name: what it is and why it matters", one short line each, at most 10 lines. Skip places that were only passed through and things that are used up or forgotten.
+            - Steder og ting: the important places and things only, at most 8. For a place: "- Name: what it looks and feels like, what is there, and why it matters", up to two lines. For a thing: one line on what it is, who has it and why it matters. Skip places that were only passed through and things that no longer matter.
             - Åpne tråder: only the few unresolved promises, mysteries and conflicts that drive the story now, each one short line starting with "- ". At most 5. Remove the ones that are resolved, stale or replaced.
             Recent small events do not belong in the notes: put a turning point in Tidslinje, and let everything else go. Keep the notes short and keep every fact that still matters, changing a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
             Answer with exactly these four headings and the notes under them, nothing else:
@@ -167,7 +167,7 @@ object Motor {
         for (navn in Samtale.NOTATER) {
             val ny = bolker[navn]?.toString()?.trim() ?: continue
             val faste = s.notat(navn).lines().filter { it.startsWith("* ") && !ny.contains(it) }
-            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(MAKS_NOTAT / 4))
+            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(if (navn == "Tidslinje") MAKS_NOTAT / 2 else MAKS_NOTAT / 3))
         }
         return true
     }
