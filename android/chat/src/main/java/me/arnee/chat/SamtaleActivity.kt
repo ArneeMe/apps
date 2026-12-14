@@ -71,7 +71,7 @@ class SamtaleActivity : Side() {
                 if (lest == null) return@runOnUiThread finish()
                 s = lest
                 bygg(lest)
-                varm()
+                if (Lager.bygg(this, lest)) noter(true) else varm()
             }
         }.start()
     }
@@ -86,6 +86,7 @@ class SamtaleActivity : Side() {
                 if (skriver || jobb) return@runOnUiThread
                 s = lest
                 tittel.text = lest.tittel
+                if (Lager.bygg(this, lest)) noter(true)
             }
         }.start()
     }
@@ -525,7 +526,7 @@ class SamtaleActivity : Side() {
                 nederst()
                 r.onSuccess {
                     status.text = ""
-                    noter(false)
+                    noter(Lager.bygg(this, n))
                 }
                 r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
             }
@@ -575,15 +576,21 @@ class SamtaleActivity : Side() {
         if (!Lager.notater(this)) return sporTracker()
         synk()
         val notert = Lager.notert(this, n)
-        val til = Motor.nesteNotat(n, notert, alle) ?: return sporTracker()
+        val til = Motor.nesteNotat(n, notert, alle) ?: run {
+            if (alle) Lager.settBygg(this, n, false)
+            return sporTracker()
+        }
         val meldinger = Motor.notatMeldinger(n, notert, til)
-        bakgrunn("Oppdaterer notater i bakgrunnen (tur $til av ${n.turer}) …", meldinger) { svar ->
+        bakgrunn((if (alle) "Lager notater på nytt" else "Oppdaterer notater i bakgrunnen") + " (tur $til av ${n.turer}) …", meldinger) { svar ->
             val ok = Motor.lesNotater(n, svar)
             if (ok) {
                 Lager.settNotert(this, n, til)
                 lagreNa()
             }
-            sporTracker()
+            if (ok && alle && til < n.turer) noter(true) else {
+                if (alle && til >= n.turer) Lager.settBygg(this, n, false)
+                sporTracker()
+            }
         }
     }
 

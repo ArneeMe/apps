@@ -80,6 +80,20 @@ class NotaterActivity : Side() {
             n.nyFane("Notater")
             vis()
         }, bred)
+        innhold.addView(ui.button(k, "Lag notater på nytt") {
+            AlertDialog.Builder(k)
+                .setMessage("Lage ${Samtale.NOTATER.joinToString(", ")} på nytt fra hele historien? Linjene du har skrevet selv, med * foran, blir stående. Det skjer i bakgrunnen mens samtalen er åpen.")
+                .setPositiveButton("Lag på nytt") { _, _ ->
+                    ta()
+                    Samtale.NOTATER.forEach { navn -> n.settNotat(navn, n.notat(navn).lines().filter { it.trim().startsWith("* ") }.joinToString("\n")) }
+                    Lager.settNotert(k, n, 0)
+                    Lager.settBygg(k, n, true)
+                    Lager.lagre(k, n)
+                    finish()
+                }
+                .setNegativeButton("Avbryt", null)
+                .show()
+        }, bred)
         innhold.addView(ui.button(k, "Lagre", primary = true) {
             ta()
             Lager.lagre(k, n)
