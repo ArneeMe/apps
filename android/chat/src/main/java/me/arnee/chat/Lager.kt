@@ -66,7 +66,35 @@ object Lager {
     fun slett(k: Context, id: String) {
         File(mappe(k), "$id.json").delete()
         File(mappe(k), "$id.kort.json").delete()
+        File(mappe(k), "$id.minner").delete()
         prefs(k).edit().remove("notert_$id").remove("lengde_$id").apply()
+    }
+
+    fun lesMinner(k: Context, id: String): MutableMap<String, FloatArray> {
+        val m = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+        runCatching {
+            java.io.DataInputStream(File(mappe(k), "$id.minner").inputStream().buffered()).use { inn ->
+                repeat(inn.readInt()) {
+                    val nokkel = inn.readUTF()
+                    m[nokkel] = FloatArray(inn.readInt()) { inn.readFloat() }
+                }
+            }
+        }
+        return m
+    }
+
+    fun lagreMinner(k: Context, id: String, m: Map<String, FloatArray>) {
+        val ny = File(mappe(k), "$id.minner.ny")
+        java.io.DataOutputStream(ny.outputStream().buffered()).use { ut ->
+            val alle = m.entries.toList()
+            ut.writeInt(alle.size)
+            for ((nokkel, v) in alle) {
+                ut.writeUTF(nokkel)
+                ut.writeInt(v.size)
+                v.forEach { ut.writeFloat(it) }
+            }
+        }
+        ny.renameTo(File(mappe(k), "$id.minner"))
     }
 
     fun nyId() = System.currentTimeMillis().toString(36) + (1..4).map { "abcdefghijklmnopqrstuvwxyz".random() }.joinToString("")

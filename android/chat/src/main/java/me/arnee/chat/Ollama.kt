@@ -25,6 +25,26 @@ object Ollama {
         return (svar["models"] as? J.Arr)?.liste.orEmpty().mapNotNull { (it as? J.Obj)?.tekst("name")?.ifEmpty { null } }.sorted()
     }
 
+    fun vektorer(adresse: String, modell: String, tekster: List<String>): List<FloatArray> {
+        val kropp = J.Obj()
+        kropp["model"] = J.Str(modell)
+        kropp["keep_alive"] = J.Str("30m")
+        kropp["options"] = J.Obj().apply { this["num_gpu"] = J.Num("0") }
+        kropp["input"] = J.Arr(tekster.map { J.Str(it) as J }.toMutableList())
+        val c = apne(adresse(adresse) + "/api/embed", 120_000)
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(Json.skriv(kropp, innrykk = false).toByteArray()) }
+        if (c.responseCode != 200) {
+            val feil = runCatching { c.errorStream?.bufferedReader()?.use { (Json.les(it.readText()) as J.Obj).tekst("error") } }.getOrNull()
+            throw IllegalStateException(feil?.ifEmpty { null } ?: "PC-en svarte ${c.responseCode}")
+        }
+        val svar = Json.les(c.inputStream.bufferedReader().use { it.readText() }) as J.Obj
+        c.disconnect()
+        return (svar["embeddings"] as J.Arr).liste.map { v -> (v as J.Arr).liste.map { (it as J.Num).raa.toFloat() }.toFloatArray() }
+    }
+
     fun gjentar(t: CharSequence): Boolean {
         if (t.length < 600) return false
         val hale = t.subSequence(t.length - 120, t.length).toString()

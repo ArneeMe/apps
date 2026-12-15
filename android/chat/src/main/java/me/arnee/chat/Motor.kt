@@ -1,7 +1,10 @@
 package me.arnee.chat
 
 object Motor {
-    private const val HISTORIKK = 28_000
+    private const val HISTORIKK = 22_000
+    const val SAMMENDRAGBIT = 8_000
+    private const val SAMMENDRAG_MAKS = 5_000
+    private const val MINNER = 3_500
     const val NOTAT_HVER = 6
     private const val MAKS_NOTAT = 6_000
 
@@ -25,13 +28,23 @@ object Motor {
         return system.toString()
     }
 
-    private fun historikk(deler: List<Del>): MutableList<Melding> {
+    private fun kutt(deler: List<Del>): Int {
         val total = deler.sumOf { it.tekst.length }
         val steg = HISTORIKK / 2
         val kutt = if (total <= HISTORIKK) 0 else ((total - HISTORIKK) / steg + 1) * steg
         var sum = 0
         var start = 0
         while (start < deler.size && sum < kutt) sum += deler[start++].tekst.length
+        return start
+    }
+
+    fun skjulte(s: Samtale): Int {
+        val deler = s.deler().filter { !it.skjult }
+        return deler.take(kutt(deler)).count { it.din }
+    }
+
+    private fun historikk(deler: List<Del>): MutableList<Melding> {
+        val start = kutt(deler)
         val ut = mutableListOf<Melding>()
         for (d in deler.drop(start)) {
             val rolle = if (d.din) "user" else "assistant"
@@ -64,7 +77,18 @@ object Motor {
         return listOf(Melding("system", system.toString())) + historikk
     }
 
-    fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = ""): List<Melding> {
+    private fun forlop(s: Samtale, deler: List<Del>): MutableList<Melding> {
+        val historikk = historikk(deler)
+        val skjulte = deler.take(kutt(deler)).count { it.din }
+        val tidligere = sammendrag(s).filter { it.fra <= skjulte }.joinToString("\n\n") { it.tekst }
+        if (tidligere.isEmpty()) return historikk
+        val inn = "Earlier in the story, before the part below (summaries, oldest first):\n\n$tidligere\n\n---\n\n"
+        if (historikk.firstOrNull()?.rolle == "user") historikk[0] = Melding("user", inn + historikk[0].tekst)
+        else historikk.add(0, Melding("user", inn + "(The story continues.)"))
+        return historikk
+    }
+
+    fun meldinger(s: Samtale, notater: Boolean, lengde: String = "", instruks: String = "", minner: List<String> = emptyList()): List<Melding> {
         if (!notater) return vanlig(s, lengde)
         val deler = s.deler().filter { !it.skjult }
         val notat = StringBuilder()
@@ -81,6 +105,8 @@ object Motor {
             bolk("Places and things", s.notat("Steder og ting").take(2_500))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
         }
+        var plass = MINNER
+        bolk("Earlier moments that may matter now (exact excerpts from the story)", minner.filter { plass > 0 }.map { it.take(plass).also { t -> plass -= t.length } }.joinToString("\n\n[…]\n\n"))
         bolk("Where the story should go", s.felt("storyArcInstruction"))
         bolk("What should happen in this reply", s.felt("whatHappensNext"))
         bolk("Length", when (lengde) {
@@ -90,7 +116,7 @@ object Motor {
             else -> ""
         })
         val ut = mutableListOf(Melding("system", fast(s, instruks)))
-        val historikk = historikk(deler)
+        val historikk = forlop(s, deler)
         val siste = historikk.indexOfLast { it.rolle == "user" }
         if (historikk.lastOrNull()?.rolle == "assistant") {
             if (siste >= 0 && notat.isNotEmpty()) historikk[siste] = historikk[siste].let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat) }
@@ -104,7 +130,7 @@ object Motor {
     }
 
     fun varmMeldinger(s: Samtale, instruks: String): List<Melding> {
-        val historikk = historikk(s.deler().filter { !it.skjult })
+        val historikk = forlop(s, s.deler().filter { !it.skjult })
         historikk.add(Melding("user", "(Wait.)"))
         return listOf(Melding("system", fast(s, instruks))) + historikk
     }
@@ -112,19 +138,124 @@ object Motor {
     private const val BIT = 12_000
 
     fun nesteNotat(s: Samtale, notert: Int, alle: Boolean): Int? {
-        val deler = s.deler()
-        val turer = deler.count { it.din }
+        val turer = s.turer
         if (turer - notert < (if (alle) 1 else NOTAT_HVER)) return null
+        return ferdigBit(s, notert, BIT) ?: turer
+    }
+
+    private fun ferdigBit(s: Samtale, notert: Int, bit: Int): Int? {
+        val deler = s.deler()
         var handlinger = 0
         var lengde = 0
         for (d in deler) {
             if (d.din) {
-                if (handlinger >= notert && lengde > BIT) return handlinger
+                if (handlinger >= notert && lengde > bit) return handlinger
                 handlinger++
             }
             if ((handlinger > notert || notert == 0 && handlinger == 0) && !d.skjult) lengde += d.tekst.length
         }
-        return turer
+        return null
+    }
+
+    class Bit(val fra: Int, val til: Int, val tekst: String)
+
+    fun sammendrag(s: Samtale): List<Bit> {
+        val ut = mutableListOf<Bit>()
+        var fra = -1
+        var til = 0
+        val b = StringBuilder()
+        fun ferdig() {
+            if (fra >= 0 && b.isNotBlank()) ut.add(Bit(fra, til, b.toString().trim()))
+            b.setLength(0)
+        }
+        for (l in s.notat(Samtale.SAMMENDRAG).lines()) {
+            val m = Regex("^###\\s*(\\d+)\\s*-\\s*(\\d+)\\s*$").find(l.trim())
+            if (m != null) {
+                ferdig()
+                fra = m.groupValues[1].toInt()
+                til = m.groupValues[2].toInt()
+            } else b.append(l).append('\n')
+        }
+        ferdig()
+        return ut
+    }
+
+    fun settSammendrag(s: Samtale, biter: List<Bit>) =
+        s.settNotat(Samtale.SAMMENDRAG, biter.joinToString("\n\n") { "### ${it.fra}-${it.til}\n${it.tekst.trim()}" })
+
+    fun nesteSammendrag(s: Samtale): Pair<Int, Int>? {
+        val fra = sammendrag(s).lastOrNull()?.til ?: 0
+        val til = ferdigBit(s, fra, SAMMENDRAGBIT) ?: return null
+        return if (til > fra) fra to til else null
+    }
+
+    fun sammendragMeldinger(s: Samtale, fra: Int, til: Int): List<Melding> {
+        val for_ = sammendrag(s).lastOrNull()?.tekst.orEmpty()
+        return listOf(
+            Melding("system", "You summarize one part of a long story so the narrator can remember it later. Write a dense summary of what happens in this part, in order: events, decisions, discoveries, what people said that matters, the names of people and places, things gained or lost, promises and changes in relationships. Keep concrete details that may come back later, like names, numbers, descriptions and where things are. 100 to 200 words, past tense, in the language of the story. Answer with the summary only."),
+            Melding("user", "What came just before (for context only):\n\n${for_.ifBlank { "(this is the beginning)" }}\n\nPart to summarize:\n\n${s.turerMellom(fra, til).take(SAMMENDRAGBIT + 6_000)}"),
+        )
+    }
+
+    fun slaSammenMeldinger(s: Samtale): List<Melding>? {
+        val biter = sammendrag(s)
+        if (biter.size < 2 || biter.sumOf { it.tekst.length } <= SAMMENDRAG_MAKS) return null
+        val eldste = biter.take(4)
+        return listOf(
+            Melding("system", "You combine summaries of consecutive parts of a long story into one shorter summary of the whole stretch, oldest first. Keep what matters for the rest of the story: turning points, decisions, discoveries, who people are, where things are, promises and open conflicts. Drop small details. At most 250 words, past tense, in the language of the story. Answer with the summary only."),
+            Melding("user", eldste.joinToString("\n\n") { "Part ${it.fra}-${it.til}:\n${it.tekst}" }),
+        )
+    }
+
+    fun lesSlaSammen(s: Samtale, svar: String): Boolean {
+        val ny = rens(svar)
+        val biter = sammendrag(s)
+        if (ny.isEmpty() || biter.size < 2) return false
+        val eldste = biter.take(4)
+        settSammendrag(s, listOf(Bit(eldste.first().fra, eldste.last().til, ny)) + biter.drop(4))
+        return true
+    }
+
+    fun passasjer(s: Samtale): List<Pair<Int, String>> {
+        val ut = mutableListOf<Pair<Int, String>>()
+        var tur = 0
+        val b = StringBuilder()
+        fun ferdig() {
+            if (b.isNotBlank()) ut.add(tur to b.toString())
+            b.setLength(0)
+        }
+        for (d in s.deler()) {
+            if (d.skjult) continue
+            if (d.din) {
+                ferdig()
+                tur++
+            } else if (b.length > 1_200) ferdig()
+            if (b.isNotEmpty()) b.append("\n\n")
+            b.append(if (d.din) "> " else "").append(d.tekst)
+        }
+        ferdig()
+        return ut
+    }
+
+    fun nokkel(t: String) = "${t.hashCode()}_${t.length}"
+
+    fun velg(s: Samtale, vektorer: Map<String, FloatArray>, sporsmal: FloatArray, antall: Int = 4): List<String> {
+        val skjulte = skjulte(s)
+        return passasjer(s).filter { it.first < skjulte }.mapNotNull { (tur, t) -> vektorer[nokkel(t)]?.let { Triple(tur, t, likhet(it, sporsmal)) } }
+            .sortedByDescending { it.third }.take(antall).sortedBy { it.first }.map { it.second }
+    }
+
+    private fun likhet(a: FloatArray, b: FloatArray): Float {
+        if (a.size != b.size) return -1f
+        var ab = 0f
+        var aa = 0f
+        var bb = 0f
+        for (i in a.indices) {
+            ab += a[i] * b[i]
+            aa += a[i] * a[i]
+            bb += b[i] * b[i]
+        }
+        return if (aa == 0f || bb == 0f) -1f else ab / Math.sqrt((aa * bb).toDouble()).toFloat()
     }
 
     fun notatMeldinger(s: Samtale, fra: Int, til: Int): List<Melding> {

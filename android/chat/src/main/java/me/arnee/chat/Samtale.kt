@@ -9,7 +9,8 @@ class Samtale(val id: String, val rot: J.Obj) {
         val NOTATER = listOf("Tidslinje", "Hovedpersoner", "Bipersoner", "Steder og ting", "Åpne tråder")
         const val STATUS = "Status"
         const val GAMLE = "Personer"
-        val AUTO = listOf(STATUS) + NOTATER + GAMLE
+        const val SAMMENDRAG = "Sammendrag"
+        val AUTO = listOf(STATUS, SAMMENDRAG) + NOTATER + GAMLE
 
         fun ny(id: String, tittel: String, format: String?): Samtale {
             val tema = {

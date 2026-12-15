@@ -54,6 +54,9 @@ class SamtaleActivity : Side() {
     private var sisteStart = -1
     private var programmert = false
     private var hode = ""
+    @Volatile private var minner: MutableMap<String, FloatArray>? = null
+    private var minnes = false
+    private var utenMinner = false
     private lateinit var tidligere: Button
     private val lagre = Runnable { lagreNa() }
 
@@ -68,10 +71,13 @@ class SamtaleActivity : Side() {
         val id = intent.getStringExtra("id").orEmpty()
         Thread {
             val lest = Lager.les(this, id)
+            val m = Lager.lesMinner(this, id)
             runOnUiThread {
                 if (lest == null) return@runOnUiThread finish()
                 s = lest
+                minner = m
                 bygg(lest)
+                minnes()
                 if (Lager.oppsummert(this, lest) >= 0) oppsummer() else if (Lager.bygg(this, lest)) noter(true) else varm()
             }
         }.start()
@@ -470,7 +476,9 @@ class SamtaleActivity : Side() {
         }
         avbrytBakgrunn()
         val varme = if (nyttForsok) 1.0 else 0.8
-        val meldinger = Motor.meldinger(n, Lager.notater(this, n), Lager.lengde(this, n), Lager.instruks(this))
+        val notater = Lager.notater(this, n)
+        val lengdeValg = Lager.lengde(this, n)
+        val instruks = Lager.instruks(this)
         skriver = true
         stopp = false
         send.text = "Stopp"
@@ -498,6 +506,7 @@ class SamtaleActivity : Side() {
         val svar = StringBuilder()
         Thread {
             val r = runCatching {
+                val meldinger = Motor.meldinger(n, notater, lengdeValg, instruks, if (notater) finn(n, adresse) else emptyList())
                 Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }, { aktiv = it }, varme) { raa ->
                     var bit = raa
                     if (kort && stopp) bit = ""
@@ -541,6 +550,7 @@ class SamtaleActivity : Side() {
                 r.onSuccess {
                     status.text = ""
                     if (Lager.oppsummert(this, n) >= 0) oppsummer() else noter(Lager.bygg(this, n))
+                    minnes()
                 }
                 r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
             }
@@ -617,7 +627,7 @@ class SamtaleActivity : Side() {
         val notert = Lager.notert(this, n)
         val til = Motor.nesteNotat(n, notert, alle) ?: run {
             if (alle) Lager.settBygg(this, n, false)
-            return sporTracker()
+            return sammenfatt()
         }
         val meldinger = Motor.notatMeldinger(n, notert, til)
         bakgrunn((if (alle) "Lager notater på nytt" else "Oppdaterer notater i bakgrunnen") + " (tur $til av ${n.turer}) …", meldinger) { svar ->
@@ -628,9 +638,73 @@ class SamtaleActivity : Side() {
             }
             if (ok && alle && til < n.turer) noter(true) else {
                 if (alle && til >= n.turer) Lager.settBygg(this, n, false)
-                sporTracker()
+                sammenfatt()
             }
         }
+    }
+
+    private fun sammenfatt() {
+        val n = s ?: return
+        if (jobb) return
+        if (!Lager.notater(this, n)) return sporTracker()
+        synk()
+        val slaSammen = Motor.slaSammenMeldinger(n)
+        if (slaSammen != null) return bakgrunn("Slår sammen gamle sammendrag …", slaSammen) { svar ->
+            if (Motor.lesSlaSammen(n, svar)) {
+                lagreNa()
+                sammenfatt()
+            } else sporTracker()
+        }
+        val (fra, til) = Motor.nesteSammendrag(n) ?: return sporTracker()
+        bakgrunn("Lager sammendrag (tur $til av ${n.turer}) …", Motor.sammendragMeldinger(n, fra, til)) { svar ->
+            val ny = Motor.rens(svar)
+            if (ny.isEmpty()) return@bakgrunn sporTracker()
+            Motor.settSammendrag(n, Motor.sammendrag(n) + Motor.Bit(fra + 1, til, ny))
+            lagreNa()
+            sammenfatt()
+        }
+    }
+
+    private fun finn(n: Samtale, adresse: String): List<String> {
+        val m = minner ?: return emptyList()
+        if (m.isEmpty() || utenMinner || Motor.skjulte(n) == 0) return emptyList()
+        val nylig = n.deler().filter { !it.skjult }.takeLast(2).joinToString("\n\n") { it.tekst }.takeLast(1_500)
+        return runCatching { Motor.velg(n, m, Ollama.vektorer(adresse, MINNEMODELL, listOf("search_query: $nylig")).first()) }.getOrDefault(emptyList())
+    }
+
+    private fun minnes() {
+        val n = s ?: return
+        val m = minner ?: return
+        if (minnes || utenMinner || !Lager.notater(this, n)) return
+        val adresse = Lager.adresse(this)
+        if (adresse.isEmpty()) return
+        synk()
+        val alle = Motor.passasjer(n).dropLast(2).map { it.second }
+        val behold = alle.map { Motor.nokkel(it) }.toSet()
+        val nye = alle.filter { Motor.nokkel(it) !in m }.distinct()
+        if (nye.isEmpty() && behold.containsAll(m.keys)) return
+        minnes = true
+        val id = n.id
+        Thread {
+            val r = runCatching {
+                for (bolk in nye.chunked(16)) {
+                    if (isDestroyed) break
+                    val v = Ollama.vektorer(adresse, MINNEMODELL, bolk.map { "search_document: $it" })
+                    bolk.zip(v).forEach { (t, x) -> m[Motor.nokkel(t)] = x }
+                }
+            }
+            m.keys.retainAll(behold)
+            runCatching { Lager.lagreMinner(this, id, m) }
+            runOnUiThread {
+                minnes = false
+                r.onFailure {
+                    if (it.message.orEmpty().contains("not found")) {
+                        utenMinner = true
+                        if (status.text.isEmpty()) status.text = "Kjør «ollama pull $MINNEMODELL» på PC-en, så finner appen igjen gamle deler av historien."
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun sporTracker() {
@@ -691,3 +765,4 @@ class Historiefelt(k: android.content.Context) : EditText(k) {
 }
 
 private const val MINE = "Mine notater"
+private const val MINNEMODELL = "nomic-embed-text"

@@ -146,4 +146,32 @@ class SamtaleTest {
         assertFalse(m.any { it.tekst.contains("Bruk mye dialog") || it.tekst.contains("Notes for this reply") })
         assertEquals("Takk, Mira", m.last().tekst)
     }
+
+    @Test
+    fun sammendragDekkerDetSomFallerUtAvHistorikken() {
+        val s = samtale()
+        s.tekst = ""
+        repeat(60) { s.leggTil("Gjør ting $it"); s.svar("Svar nummer $it. " + "x".repeat(800)) }
+        assertEquals(0 to 10, Motor.nesteSammendrag(s))
+        Motor.settSammendrag(s, listOf(Motor.Bit(1, 10, "Mira ga deg kartet.")))
+        assertEquals(10 to 20, Motor.nesteSammendrag(s))
+        assertTrue(Motor.skjulte(s) > 10)
+        val m = Motor.meldinger(s, true)
+        assertTrue(m[1].tekst.startsWith("Earlier in the story"))
+        assertTrue(m[1].tekst.contains("Mira ga deg kartet."))
+        Motor.settSammendrag(s, (0 until 5).map { Motor.Bit(it * 9 + 1, it * 9 + 9, "y".repeat(1_200)) })
+        assertTrue(Motor.slaSammenMeldinger(s) != null)
+        assertTrue(Motor.lesSlaSammen(s, "Kort."))
+        assertEquals(listOf(1 to 36, 37 to 45), Motor.sammendrag(s).map { it.fra to it.til })
+    }
+
+    @Test
+    fun gamleAvsnittVelgesEtterLikhet() {
+        val s = samtale()
+        s.tekst = ""
+        repeat(60) { s.leggTil("Gjør ting $it"); s.svar("Svar nummer $it. " + "x".repeat(800)) }
+        val p = Motor.passasjer(s)
+        val v = p.associate { Motor.nokkel(it.second) to floatArrayOf(if (it.first == 3) 1f else 0f, 1f) }
+        assertTrue(Motor.velg(s, v, floatArrayOf(1f, 0f), 1).single().contains("Gjør ting 2"))
+    }
 }
