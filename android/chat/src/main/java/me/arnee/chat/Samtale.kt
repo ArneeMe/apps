@@ -6,9 +6,10 @@ class Samtale(val id: String, val rot: J.Obj) {
     companion object {
         const val PLASS = "<tracked_info_placeholder>"
         const val EGEN = "@@@custom"
-        val NOTATER = listOf("Tidslinje", "Personer", "Steder og ting", "Åpne tråder")
+        val NOTATER = listOf("Tidslinje", "Hovedpersoner", "Bipersoner", "Steder og ting", "Åpne tråder")
         const val STATUS = "Status"
-        val AUTO = listOf(STATUS) + NOTATER
+        const val GAMLE = "Personer"
+        val AUTO = listOf(STATUS) + NOTATER + GAMLE
 
         fun ny(id: String, tittel: String, format: String?): Samtale {
             val tema = {

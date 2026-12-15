@@ -76,7 +76,8 @@ object Motor {
         bolk("The reader's own notes (always true, never contradict them)", s.egneNotater().take(6_000))
         if (notater) {
             bolk("Timeline so far", s.notat("Tidslinje").lines().filter { it.isNotBlank() }.takeLast(25).joinToString("\n"))
-            bolk("People", s.notat("Personer").take(2_500))
+            bolk("Main characters", s.notat("Hovedpersoner").take(2_500))
+            bolk("Side characters", (s.notat("Bipersoner") + "\n" + s.notat(Samtale.GAMLE)).trim().take(2_000))
             bolk("Places and things", s.notat("Steder og ting").take(2_500))
             bolk("Open threads", s.notat("Åpne tråder").take(1_500))
         }
@@ -131,17 +132,21 @@ object Motor {
         val system = """
             You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
             - Tidslinje: the important things that happened, oldest first, each line starting with "- ". One line per event that matters later: turning points, discoveries, decisions, deaths, betrayals, promises, fights won or lost, changes in relationships. Give the key detail in the line (who, what, why), but skip small talk and everyday actions. At most 25 lines: when it grows past that, merge the oldest lines into short chapter summaries.
-            - Personer: the people who matter, "- Name: who they are, what they want, how they relate to the reader, and where they are now", up to two lines each, at most 12. Drop people who are gone for good.
+            - Hovedpersoner: the few main characters the story is about besides the reader, at most 4. For each: "- Name: who they are, what they want, how they relate to the reader, and where they are now", up to four lines.
+            - Bipersoner: everyone else who still matters, at most 15, one short line each: "- Name: who they are". Move someone to Hovedpersoner if they become central, and drop people who are gone for good or no longer matter.
             - Steder og ting: the important places and things only, at most 8. For a place: "- Name: what it looks and feels like, what is there, and why it matters", up to two lines. For a thing: one line on what it is, who has it and why it matters. Skip places that were only passed through and things that no longer matter.
             - Åpne tråder: unresolved promises, mysteries and conflicts that still matter, one short line each starting with "- ", at most 8. Remove the ones that are resolved.
             Recent small events do not belong in the notes: put a turning point in Tidslinje, and let everything else go. Keep the notes short and keep every fact that still matters, changing a fact only when the story changed it. Never change or remove lines that start with "* ". Not too much, not too little: short lines, only what matters later. Write in the language of the story.
-            Answer with exactly these four headings and the notes under them, nothing else:
+            Answer with exactly these five headings and the notes under them, nothing else:
             ## Tidslinje
-            ## Personer
+            ## Hovedpersoner
+            ## Bipersoner
             ## Steder og ting
             ## Åpne tråder
         """.trimIndent()
-        val na = Samtale.NOTATER.joinToString("\n\n") { "## $it\n" + s.notat(it).trim() }
+        val gamle = s.notat(Samtale.GAMLE).trim()
+        val na = Samtale.NOTATER.joinToString("\n\n") { "## $it\n" + s.notat(it).trim() } +
+            if (gamle.isEmpty()) "" else "\n\n## Personer (old list: sort these into Hovedpersoner and Bipersoner)\n$gamle"
         return listOf(
             Melding("system", system),
             Melding("user", "Current notes:\n\n$na\n\nNew part of the story:\n\n$nytt"),
@@ -191,6 +196,12 @@ object Motor {
             gjeldende?.append(l)?.append('\n')
         }
         if (bolker.size < 2) return false
+        val gamle = s.notat(Samtale.GAMLE)
+        if (gamle.isNotBlank()) {
+            val faste = gamle.lines().filter { it.trim().startsWith("* ") }
+            if (faste.isNotEmpty()) bolker.getOrPut("Bipersoner") { StringBuilder() }.append('\n').append(faste.joinToString("\n"))
+            s.faner().firstOrNull { it.tekst("title") == Samtale.GAMLE }?.let { s.slettFane(it) }
+        }
         for (navn in Samtale.NOTATER) {
             val ny = bolker[navn]?.toString()?.trim() ?: continue
             val faste = s.notat(navn).lines().filter { it.startsWith("* ") && !ny.contains(it) }

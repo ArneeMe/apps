@@ -58,11 +58,11 @@ class SamtaleTest {
     @Test
     fun notaterLagresIFanerOgKanUtelates() {
         val s = samtale()
-        val svar = "## Tidslinje\n- Fikk kart og nøkkel av Mira\n## Personer\n- Mira: gul jakke, hjelper deg\n## Steder og ting\n- Fyret: stengt, dør på baksiden\n## Åpne tråder\n- Hva er i fyret?"
+        val svar = "## Tidslinje\n- Fikk kart og nøkkel av Mira\n## Hovedpersoner\n- Mira: gul jakke, hjelper deg\n## Bipersoner\n- Ola: fergemann\n## Steder og ting\n- Fyret: stengt, dør på baksiden\n## Åpne tråder\n- Hva er i fyret?"
         assertTrue(Motor.lesNotater(s, svar))
-        assertEquals("- Mira: gul jakke, hjelper deg", s.notat("Personer"))
+        assertEquals("- Mira: gul jakke, hjelper deg", s.notat("Hovedpersoner"))
         val med = Json.les(s.eksport(true)) as J.Obj
-        assertEquals(5, ((med["notebook"] as J.Obj)["tabs"] as J.Arr).liste.size)
+        assertEquals(6, ((med["notebook"] as J.Obj)["tabs"] as J.Arr).liste.size)
         val uten = s.eksport(false)
         assertFalse(uten.contains("Tidslinje"))
         assertEquals(fil(), uten)
@@ -71,15 +71,16 @@ class SamtaleTest {
     @Test
     fun festeLinjerOverlever() {
         val s = samtale()
-        s.settNotat("Personer", "* Mira: søsteren din")
-        Motor.lesNotater(s, "## Tidslinje\n- Noe skjedde\n## Personer\n- Ola: fergemann")
-        assertTrue(s.notat("Personer").startsWith("* Mira: søsteren din"))
+        s.settNotat("Personer", "* Mira: søsteren din\n- Ola: fergemann")
+        Motor.lesNotater(s, "## Tidslinje\n- Noe skjedde\n## Hovedpersoner\n- Ola: fergemann")
+        assertTrue(s.notat("Bipersoner").contains("* Mira: søsteren din"))
+        assertEquals("", s.notat("Personer"))
     }
 
     @Test
     fun meldingeneHarOppsettOgRelevanteNotater() {
         val s = samtale()
-        s.settNotat("Personer", "- Mira: gul jakke\n- Ola: fergemann")
+        s.settNotat("Hovedpersoner", "- Mira: gul jakke\n- Ola: fergemann")
         val m = Motor.meldinger(s, true)
         assertEquals("system", m[0].rolle)
         assertTrue(m[0].tekst.contains("Kort, maks tre setninger"))
