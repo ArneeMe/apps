@@ -19,8 +19,15 @@ object Lager {
 
     fun notat(context: Context, navn: String) = File(mappe(context), navn)
 
-    fun tittel(fil: File): String =
-        fil.readText().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "Tomt notat"
+    private val titler = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+
+    fun tittel(fil: File): String {
+        val endret = "${fil.lastModified()}:${fil.length()}"
+        titler[fil.path]?.takeIf { it.first == endret }?.let { return it.second }
+        val tittel = fil.bufferedReader().useLines { l -> l.map { it.trim() }.firstOrNull { it.isNotEmpty() } } ?: "Tomt notat"
+        titler[fil.path] = endret to tittel
+        return tittel
+    }
 
     fun oppgaver(context: Context): List<Oppgave> {
         val fil = oppgaveFil(context)
