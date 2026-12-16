@@ -26,7 +26,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `stille/`: Ikke forstyrr med tidsplan per ukedag og unntak for favoritter eller kontakter. Hurtigknapp.
   - `tall/` (heter Tallspill): tallrunden fra Countdown. Trekker tall og mål med 30 sekunder på klokka, og viser opptil ti løsninger, de korteste først. `Losning.kt` prøver alle veier og har tester i `src/test`.
   - `pass/`: les pass over NFC (PACE med BAC som reserve), sjekk signaturen, lag testpass, og ta imot ZKPassport-forespørsler fra nettsider over broen. Se ZKP under.
-  - `digipost/`: send brev i Digipost eller på papir, med vedlegg, faktura, lenke eller avtale. Samtaler med svar fra innboksen, historikk med status og hendelser. Se Digipost under.
+  - `digipost/`: send brev i Digipost eller på papir, med vedlegg, faktura, lenke eller avtale. Samtaler med svar fra innboksen, historikk med status og hendelser. Se Digipost under. Statusoppdatering, sending til flere og Digipost-sjekk av kunder går fire om gangen, og Samtaler og Kunder leser filene én gang per visning.
   - `attester/`: mobilen som admin for attester.no. Se Attester under.
   - `tur/`: løp og turer med kart og GPS, uten konto og uten opplasting. Se Tur under. Turer og ruter leses og tolkes i bakgrunnen, og Varmekart husker de forenklede sporene i `varmekart.json`, så bare nye eller endrede GPX-filer leses på nytt.
   - `flo/`: været på Rykkinn og i Haraldseidvågen fra MET, tidevann i vågen fra Kartverket (`vannstand.kartverket.no`, høyde fra sjøkartnull), og sol opp og ned regnet ut på telefonen. Stedene slås opp i Kartverkets stedsnavn første gang og huskes. Har en widget med begge stedene.

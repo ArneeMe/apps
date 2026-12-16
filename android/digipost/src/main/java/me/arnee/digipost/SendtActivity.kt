@@ -5,6 +5,8 @@ import android.content.Intent
 import java.text.DateFormat
 import java.time.OffsetDateTime
 import java.util.Date
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
@@ -32,16 +34,20 @@ class SendtActivity : Activity() {
         vis()
         Thread {
             val liste = Lager.historikk(this)
+            val arbeidere = Executors.newFixedThreadPool(4)
+            val hentHendelser = arbeidere.submit(Callable { runCatching { Digipost.hendelser(o, 90) } })
+            val statuser = liste.filter { it.test == test }.map { s -> s to arbeidere.submit(Callable { runCatching { Digipost.status(o, s.dokument) } }) }
+            arbeidere.shutdown()
             var feil = 0
-            liste.filter { it.test == test }.forEach { s ->
-                runCatching { Digipost.status(o, s.dokument) }.onSuccess {
+            statuser.forEach { (s, svar) ->
+                svar.get().onSuccess {
                     s.status = it.status
                     s.kanal = it.kanal
                     s.levert = it.levert
                     s.lest = it.lest
                 }.onFailure { feil++ }
             }
-            runCatching { Digipost.hendelser(o, 90) }.onSuccess { hendelser ->
+            hentHendelser.get().onSuccess { hendelser ->
                 val per = hendelser.groupBy { it.dokument }
                 liste.filter { it.test == test }.forEach { s -> per[s.dokument]?.let { h -> s.hendelser = h.sortedBy { it.tid }.map { it.type }.distinct().joinToString(",") } }
             }.onFailure { feil++ }

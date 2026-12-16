@@ -15,17 +15,19 @@ object Samtaler {
 
     fun millis(tid: String) = runCatching { OffsetDateTime.parse(tid).toInstant().toEpochMilli() }.getOrDefault(0L)
 
-    fun alle(k: Context): Map<String, List<Hendelsesrad>> {
-        val test = Lager.test(k)
-        val sendt = Lager.historikk(k).filter { it.test == test }.map { Hendelsesrad(it.sendt, it.emne, true, it, null) to it.mottaker }
-        val mottatt = Lager.innboks(k).map { Hendelsesrad(millis(it.tid), it.emne, false, null, it) to it.avsender }
+    fun alle(k: Context) = alle(Lager.test(k), Lager.historikk(k), Lager.innboks(k))
+
+    fun alle(test: Boolean, historikk: List<Sending>, innboks: List<Innkommende>): Map<String, List<Hendelsesrad>> {
+        val sendt = historikk.filter { it.test == test }.map { Hendelsesrad(it.sendt, it.emne, true, it, null) to it.mottaker }
+        val mottatt = innboks.map { Hendelsesrad(millis(it.tid), it.emne, false, null, it) to it.avsender }
         return (sendt + mottatt).groupBy({ nokkel(it.second) }, { it.first }).mapValues { (_, v) -> v.sortedBy { it.tid } }
     }
 
-    fun navn(k: Context, nokkel: String): String {
-        val test = Lager.test(k)
-        return Lager.historikk(k).lastOrNull { it.test == test && nokkel(it.mottaker) == nokkel }?.mottaker
-            ?: Lager.innboks(k).firstOrNull { nokkel(it.avsender) == nokkel }?.avsender ?: nokkel
+    fun navn(k: Context, nokkel: String) = navn(nokkel, Lager.test(k), Lager.historikk(k), Lager.innboks(k))
+
+    fun navn(nokkel: String, test: Boolean, historikk: List<Sending>, innboks: List<Innkommende>): String {
+        return historikk.lastOrNull { it.test == test && nokkel(it.mottaker) == nokkel }?.mottaker
+            ?: innboks.firstOrNull { nokkel(it.avsender) == nokkel }?.avsender ?: nokkel
     }
 
     fun hent(k: Context): Int = nye(k).size
@@ -69,7 +71,10 @@ class SamtalerActivity : Activity() {
         val ui = WaddleUi
         val k = this
         val lest = Lager.lest(k)
-        val samtaler = Samtaler.alle(k).entries.sortedByDescending { it.value.last().tid }
+        val test = Lager.test(k)
+        val historikk = Lager.historikk(k)
+        val innboks = Lager.innboks(k)
+        val samtaler = Samtaler.alle(test, historikk, innboks).entries.sortedByDescending { it.value.last().tid }
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Samtaler"))
             if (Lager.test(k)) addView(ui.text(k, "Testmiljø.", bold = true))
@@ -82,7 +87,7 @@ class SamtalerActivity : Activity() {
                     val siste = rader.last()
                     val nye = rader.count { it.innkommende != null && it.innkommende.id !in lest }
                     val detalj = (if (nye > 0) "$nye nye · " else "") + (if (siste.egen) "Du: " else "") + siste.emne + " · " + Ui.tid(siste.tid)
-                    addView(Deler.klikkbar(ui.listRow(k, Samtaler.navn(k, nokkel), detalj, iconName = if (nye > 0) "mail" else "user")) {
+                    addView(Deler.klikkbar(ui.listRow(k, Samtaler.navn(nokkel, test, historikk, innboks), detalj, iconName = if (nye > 0) "mail" else "user")) {
                         startActivity(Intent(k, SamtaleActivity::class.java).putExtra("nokkel", nokkel))
                     })
                 }

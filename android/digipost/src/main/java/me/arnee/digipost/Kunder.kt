@@ -86,7 +86,7 @@ object Kunder {
 
     fun slett(k: Context, id: String) = lagre(k, alle(k).filter { it.id != id })
 
-    fun grupper(k: Context) = alle(k).map { it.gruppe.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    fun grupper(liste: List<Kunde>) = liste.map { it.gruppe.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
 
     fun flett(mal: String, felt: Map<String, String>) =
         Regex("\\{([^{}]+)\\}").replace(mal) { felt[it.groupValues[1].trim().lowercase()] ?: it.value }

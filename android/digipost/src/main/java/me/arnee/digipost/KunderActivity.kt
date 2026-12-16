@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
@@ -48,9 +50,9 @@ class KunderActivity : Activity() {
         vis()
     }
 
-    private fun synlige(): List<Kunde> {
+    private fun synlige(alle: List<Kunde>): List<Kunde> {
         val s = sok.trim().lowercase()
-        return Kunder.alle(this).filter { c ->
+        return alle.filter { c ->
             (s.isEmpty() || listOf(c.navn, c.nummer, c.digipost, c.sted, c.gruppe, c.epost, c.telefon).any { it.lowercase().contains(s) }) &&
                 when (filter) {
                     "ALLE" -> true
@@ -68,8 +70,8 @@ class KunderActivity : Activity() {
         status = "Sjekker ${liste.size} kunder."
         vis()
         Thread {
-            var feil = 0
-            liste.forEach { c -> runCatching { Kunder.sjekk(o, c) }.onFailure { feil++ } }
+            val arbeidere = Executors.newFixedThreadPool(4)
+            val feil = liste.map { c -> arbeidere.submit(Callable { runCatching { Kunder.sjekk(o, c) } }) }.also { arbeidere.shutdown() }.count { it.get().isFailure }
             val alle = Kunder.alle(this).map { g -> liste.firstOrNull { it.id == g.id } ?: g }
             Kunder.lagre(this, alle)
             runOnUiThread {
@@ -92,7 +94,8 @@ class KunderActivity : Activity() {
     private fun vis() {
         val ui = WaddleUi
         val k = this
-        val liste = synlige()
+        val alle = Kunder.alle(k)
+        val liste = synlige(alle)
         val lik = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Kunder"))
@@ -112,7 +115,7 @@ class KunderActivity : Activity() {
                         true
                     }
                 })
-                val filtre = listOf("ALLE", "DIGIPOST", "PAPIR", "UKJENT") + Kunder.grupper(k)
+                val filtre = listOf("ALLE", "DIGIPOST", "PAPIR", "UKJENT") + Kunder.grupper(alle)
                 addView(Ui.bytt(k, "Vis", filternavn(filter)) {
                     filter = Ui.neste(filtre, filter)
                     vis()
@@ -164,7 +167,7 @@ class KunderActivity : Activity() {
             })
             (if (opptatt) "Venter på Digipost." else status)?.let { addView(ui.text(k, it, muted = true)) }
             addView(ui.box(k).apply {
-                if (liste.isEmpty()) addView(ui.text(k, if (Kunder.alle(k).isEmpty()) "Ingen kunder ennå. Legg til en, eller importer en CSV-fil." else "Ingen treff.", muted = true))
+                if (liste.isEmpty()) addView(ui.text(k, if (alle.isEmpty()) "Ingen kunder ennå. Legg til en, eller importer en CSV-fil." else "Ingen treff.", muted = true))
                 liste.forEachIndexed { i, c ->
                     if (i > 0) addView(ui.divider(k))
                     val detalj = listOf(c.statusTekst(), c.sted, c.gruppe).filter { it.isNotBlank() }.joinToString(" · ")

@@ -12,6 +12,8 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import java.time.OffsetDateTime
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
@@ -251,7 +253,8 @@ class MainActivity : Activity() {
         val dato = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"))
         bekreft = false
         bakgrunn { o ->
-            val svar = alle.map { r ->
+            val arbeidere = Executors.newFixedThreadPool(4)
+            val svar = alle.map { r -> arbeidere.submit(Callable {
                 val papiret = when {
                     papir == "AV" -> null
                     r === m || papir == "BARE" -> hovedpost.takeIf { !it.tom() }
@@ -269,13 +272,15 @@ class MainActivity : Activity() {
                     epost = Kunder.flett(epost, f), epostTekst = Kunder.flett(epostTekst, f),
                 )
                 runCatching { Digipost.send(o, r.adresse, tittelR, filerR, v) }.map { levering ->
-                    if (husk) Lager.settHistorikk(this, Lager.historikk(this) + Sending(
-                        levering.dokument, test, System.currentTimeMillis(), r.navn, r.adresse, tittelR, filerR.size,
-                        levering.status, levering.kanal, "", "", v.leveres?.toString() ?: "", deling = data is Deling,
-                    ))
+                    if (husk) synchronized(arbeidere) {
+                        Lager.settHistorikk(this, Lager.historikk(this) + Sending(
+                            levering.dokument, test, System.currentTimeMillis(), r.navn, r.adresse, tittelR, filerR.size,
+                            levering.status, levering.kanal, "", "", v.leveres?.toString() ?: "", deling = data is Deling,
+                        ))
+                    }
                     "${r.navn}: ${if (v.leveres != null) "leveres ${Ui.tid(v.leveres)}" else Ui.status(levering.status).lowercase()}${if (levering.kanal.isNotEmpty()) " via ${Ui.kanal(levering.kanal)}" else ""}"
                 }.getOrElse { "${r.navn}: feilet. ${if (it is Feil) it.message else "Fikk ikke kontakt."}" }
-            }
+            }) }.also { arbeidere.shutdown() }.map { it.get() }
             val feilet = svar.count { it.contains(": feilet.") }
             if (tom && feilet == 0) runOnUiThread {
                 dokumenter.clear()
