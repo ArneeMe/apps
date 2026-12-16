@@ -66,6 +66,23 @@ object Katalog {
         }
     }
 
+    private fun fil(context: Context) = java.io.File(context.filesDir, "apper.json")
+
+    fun lagre(context: Context, apper: List<App>) = runCatching {
+        val liste = JSONArray()
+        apper.forEach { liste.put(JSONObject().put("navn", it.navn).put("pakke", it.pakke).put("om", it.om).put("versjon", it.versjon).put("apk", it.apk).put("adb", JSONArray(it.adb))) }
+        fil(context).writeText(liste.toString())
+    }
+
+    fun lagret(context: Context): List<App>? = runCatching {
+        val liste = JSONArray(fil(context).readText())
+        (0 until liste.length()).map {
+            val a = liste.getJSONObject(it)
+            val adb = a.getJSONArray("adb")
+            App(a.getString("navn"), a.getString("pakke"), a.getString("om"), a.getLong("versjon"), a.getString("apk"), (0 until adb.length()).map { i -> adb.getString(i) })
+        }
+    }.getOrNull()
+
     fun installert(context: Context, pakke: String): Long? = try {
         val info = context.packageManager.getPackageInfo(pakke, 0)
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()

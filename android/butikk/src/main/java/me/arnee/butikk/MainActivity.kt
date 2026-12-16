@@ -27,7 +27,14 @@ class MainActivity : Activity() {
     private fun last() {
         vis()
         Thread {
+            if (apper == null) Katalog.lagret(this)?.let { lagret ->
+                runOnUiThread {
+                    if (apper == null) apper = lagret
+                    vis()
+                }
+            }
             val resultat = runCatching { Katalog.hent() }
+            resultat.onSuccess { Katalog.lagre(this, it) }
             runOnUiThread {
                 resultat.onSuccess {
                     apper = it
