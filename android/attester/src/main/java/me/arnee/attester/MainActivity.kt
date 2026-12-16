@@ -79,9 +79,9 @@ class MainActivity : Activity() {
 
     private fun hentInnsendinger(o: Org) {
         val liste = Api.innsendinger(this, o.slug)
-        liste.map { it.mal }.distinct().filter { it !in maler }.forEach { id ->
-            runCatching { Api.mal(o.slug, id) }.onSuccess { m -> runOnUiThread { maler[id] = m } }
-        }
+        liste.map { it.mal }.distinct().filter { it !in maler }.map { id ->
+            Thread { runCatching { Api.mal(o.slug, id) }.onSuccess { m -> runOnUiThread { maler[id] = m } } }.apply { start() }
+        }.forEach { it.join() }
         runOnUiThread {
             innsendinger = liste
             valgt = valgt?.let { v -> liste.firstOrNull { it.id == v.id } }
