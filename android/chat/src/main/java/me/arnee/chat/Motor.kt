@@ -9,6 +9,15 @@ object Motor {
     private const val MAKS_NOTAT = 6_000
     private val MAKS_LINJER = mapOf("Tidslinje" to 25, "Bipersoner" to 15, "Steder og ting" to 16, "Åpne tråder" to 8)
     private const val KORT = 300
+    private const val PLAN = "\n\nBefore the reply, write a short private plan inside <plan></plan>, in two or three short lines: what the reader meant, who is present right now, and what happens next. The reader never sees it. Then write the reply itself, following the notes above."
+
+    fun utenPlan(t: String): String {
+        val s = t.trimStart()
+        if (s.isEmpty() || "<plan>".startsWith(s, ignoreCase = true)) return ""
+        if (!s.startsWith("<plan>", ignoreCase = true)) return s
+        val e = s.indexOf("</plan>", ignoreCase = true)
+        return if (e < 0) "" else s.substring(e + 7).trimStart()
+    }
 
     fun kortSlutt(alt: String): Pair<Int, Boolean> {
         var i = alt.indexOf("\n\n")
@@ -138,7 +147,7 @@ object Motor {
         }
         if (historikk.isEmpty()) historikk.add(Melding("user", "(Begin the story.)"))
         val handling = deler.lastOrNull()?.takeIf { it.din }?.tekst
-        if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat + if (handling != null) "\n\n## What the reader just wrote (respond to this)\n$handling" else "") }
+        if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat + (if (handling != null) "\n\n## What the reader just wrote (respond to this)\n$handling" else "") + PLAN) }
         return ut + historikk
     }
 

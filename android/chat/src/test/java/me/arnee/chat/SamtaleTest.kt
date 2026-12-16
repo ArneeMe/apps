@@ -188,7 +188,7 @@ class SamtaleTest {
     fun handlingenGjentasEtterNotatene() {
         val s = samtale()
         s.leggTil("Jeg åpner døra")
-        assertTrue(Motor.meldinger(s, true).last().tekst.endsWith("respond to this)\nJeg åpner døra"))
+        assertTrue(Motor.meldinger(s, true).last().tekst.contains("respond to this)\nJeg åpner døra\n\nBefore the reply"))
     }
 
     @Test
@@ -198,5 +198,13 @@ class SamtaleTest {
         assertTrue(s.notat("Tidslinje").startsWith("* Mira kom"))
         assertEquals(8, s.notat("Åpne tråder").lines().size)
         assertTrue(s.notat("Åpne tråder").endsWith("Tråd 10"))
+    }
+
+    @Test
+    fun planenVisesIkke() {
+        assertEquals("", Motor.utenPlan("<pl"))
+        assertEquals("", Motor.utenPlan("<plan>Hun mente"))
+        assertEquals("Hei", Motor.utenPlan("<plan>Hun mente noe</plan>\n\nHei"))
+        assertEquals("Hei", Motor.utenPlan("Hei"))
     }
 }

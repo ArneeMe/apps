@@ -475,7 +475,7 @@ class SamtaleActivity : Side() {
             return
         }
         avbrytBakgrunn()
-        val varme = if (nyttForsok) 1.0 else 0.8
+        val varme = if (nyttForsok) 0.9 else 0.65
         val notater = Lager.notater(this, n)
         val lengdeValg = Lager.lengde(this, n)
         val instruks = Lager.instruks(this)
@@ -508,17 +508,18 @@ class SamtaleActivity : Side() {
         Thread {
             val r = runCatching {
                 val meldinger = Motor.meldinger(n, notater, lengdeValg, instruks, if (notater) finn(n, adresse) else emptyList())
-                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 }, { aktiv = it }, varme) { raa ->
-                    var bit = raa
-                    if (kort && stopp) bit = ""
-                    else if (kort) {
-                        svar.append(raa)
-                        val alt = svar.toString().trimStart()
-                        val (slutt, ferdig) = Motor.kortSlutt(alt)
+                Ollama.skriv(adresse, modell, meldinger, { stopp }, when (Lager.lengde(this, n)) { "kort" -> 350; "middels" -> 700; "lang" -> 1400; else -> 1500 } + (if (notater) 200 else 0), { aktiv = it }, varme) { raa ->
+                    if (stopp) return@skriv
+                    svar.append(raa)
+                    val synlig = Motor.utenPlan(svar.toString())
+                    var slutt = synlig.length
+                    if (kort) {
+                        val (s, ferdig) = Motor.kortSlutt(synlig)
+                        slutt = s
                         if (ferdig) stopp = true
-                        bit = if (slutt > vist) alt.substring(vist, slutt).replace(Regex("\n{2,}"), "\n") else ""
-                        vist = maxOf(vist, slutt)
                     }
+                    val bit = if (slutt > vist) synlig.substring(vist, slutt).let { if (kort) it.replace(Regex("\n{2,}"), "\n") else it } else ""
+                    vist = maxOf(vist, slutt)
                     if (bit.isNotEmpty()) runOnUiThread {
                         venter.append(bit)
                         if (!planlagt) {
@@ -526,6 +527,10 @@ class SamtaleActivity : Side() {
                             handler.postDelayed(tom, 120)
                         }
                     }
+                }
+                if (vist == 0 && svar.isNotBlank()) {
+                    val rest = svar.toString().trim().replace(Regex("(?is)^<plan>.*?(</plan>|\n\n)"), "").trim()
+                    runOnUiThread { venter.append(rest) }
                 }
             }
             aktiv = null
