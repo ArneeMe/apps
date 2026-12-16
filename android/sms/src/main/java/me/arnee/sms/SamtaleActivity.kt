@@ -55,7 +55,7 @@ class SamtaleActivity : Activity() {
         val bredde = bredde()
         Lager.last({
             Lager.meldinger(app, id, gruppe).also { liste ->
-                liste.forEach { m -> m.bilder.forEach { Lager.bilde(app, it, bredde) } }
+                liste.takeLast(antall).forEach { m -> m.bilder.forEach { Lager.bilde(app, it, bredde) } }
                 liste.mapNotNull { it.fra }.forEach { Lager.navn(app, it) }
             }
         }) { ny ->
@@ -74,7 +74,7 @@ class SamtaleActivity : Activity() {
             traad = Lager.traad(this, fraLenke.first())
         }
         if (traad >= 0 && adresser.isEmpty()) {
-            adresser = (Lager.sisteSamtaler ?: Lager.samtaler(this)).firstOrNull { it.id == traad }?.adresser ?: emptyList()
+            adresser = (Lager.sisteSamtaler ?: Lager.lesListe(this))?.firstOrNull { it.id == traad }?.adresser ?: Lager.samtaler(this).firstOrNull { it.id == traad }?.adresser ?: emptyList()
         }
         utkast = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra("sms_body") ?: ""
     }
@@ -82,14 +82,14 @@ class SamtaleActivity : Activity() {
     override fun onResume() {
         super.onResume()
         contentResolver.registerContentObserver(Uri.parse("content://mms-sms/"), true, endringer)
+        vis()
+        last()
         if (traad >= 0) {
             val app = applicationContext
             val id = traad
             Lager.last({ Lager.lest(app, id) }) {}
             Varsel.fjern(this, traad)
         }
-        vis()
-        last()
     }
 
     override fun onPause() {
@@ -200,6 +200,7 @@ class SamtaleActivity : Activity() {
                     addView(ui.button(k, "Vis eldre") {
                         antall += 100
                         vis()
+                        last()
                     })
                 }
                 sim = Sim.valgt(k, traad, meldinger)

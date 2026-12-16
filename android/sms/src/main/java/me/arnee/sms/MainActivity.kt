@@ -42,7 +42,16 @@ class MainActivity : Activity() {
             if (ny == Lager.sisteSamtaler) return@last
             Lager.sisteSamtaler = ny
             vis()
+            Lager.last({ Lager.lagreListe(app, ny) }) {}
+            ny.take(3).filter { Lager.sisteMeldinger[it.id] == null }.forEach { s ->
+                Lager.last({ Lager.meldinger(app, s.id, s.adresser.size > 1) }) { m -> Lager.sisteMeldinger.putIfAbsent(s.id, m) }
+            }
         }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Lager.sisteSamtaler == null) Lager.sisteSamtaler = Lager.lesListe(this)
     }
 
     override fun onResume() {

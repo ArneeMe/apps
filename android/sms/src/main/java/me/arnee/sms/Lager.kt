@@ -86,9 +86,9 @@ object Lager {
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.BODY, Telephony.Sms.STATUS, Telephony.Sms.SUBSCRIPTION_ID),
-            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(traad.toString()), null,
+            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(traad.toString()), "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
-            while (c.moveToNext()) {
+            while (liste.size < MAKS && c.moveToNext()) {
                 val type = c.getInt(1)
                 liste += Melding(c.getLong(0), type != Telephony.Sms.MESSAGE_TYPE_INBOX, c.getString(2) ?: "", emptyList(), type == Telephony.Sms.MESSAGE_TYPE_FAILED, c.getInt(3) == Telephony.Sms.STATUS_COMPLETE, sim = c.getInt(4))
             }
@@ -98,8 +98,8 @@ object Lager {
         context.contentResolver.query(
             Telephony.Mms.CONTENT_URI,
             arrayOf(Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.SUBSCRIPTION_ID),
-            "${Telephony.Mms.THREAD_ID} = ?", arrayOf(traad.toString()), null,
-        )?.use { c -> while (c.moveToNext()) rader += Rad(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3)) }
+            "${Telephony.Mms.THREAD_ID} = ?", arrayOf(traad.toString()), "${Telephony.Mms.DATE} DESC",
+        )?.use { c -> while (rader.size < MAKS && c.moveToNext()) rader += Rad(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3)) }
         val tekster = mutableMapOf<Long, MutableList<String>>()
         val bildeliste = mutableMapOf<Long, MutableList<Uri>>()
         rader.map { it.id }.chunked(500).forEach { ider ->
@@ -123,8 +123,36 @@ object Lager {
             } else null
             liste += Melding(r.dato * 1000, r.boks != Telephony.Mms.MESSAGE_BOX_INBOX, tekster[r.id].orEmpty().joinToString("\n"), bildeliste[r.id].orEmpty(), r.boks == Telephony.Mms.MESSAGE_BOX_FAILED, fra = fra, sim = r.sim)
         }
-        return slaSammen(liste.sortedBy { it.tid }).takeLast(300)
+        return slaSammen(liste.sortedBy { it.tid }).takeLast(MAKS)
     }
+
+    private const val MAKS = 300
+
+    fun lagreListe(context: Context, liste: List<Samtale>) {
+        val a = org.json.JSONArray()
+        liste.take(200).forEach { s ->
+            a.put(org.json.JSONObject().apply {
+                put("id", s.id)
+                put("adresser", org.json.JSONArray(s.adresser))
+                put("navn", org.json.JSONArray(s.adresser.map { navn[it] ?: it }))
+                put("utdrag", s.utdrag.take(200))
+                put("tid", s.tid)
+                put("lest", s.lest)
+            })
+        }
+        runCatching { java.io.File(context.filesDir, "samtaler.json").writeText(a.toString()) }
+    }
+
+    fun lesListe(context: Context): List<Samtale>? = runCatching {
+        val a = org.json.JSONArray(java.io.File(context.filesDir, "samtaler.json").readText())
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            val adr = o.getJSONArray("adresser").let { x -> (0 until x.length()).map { x.getString(it) } }
+            val nv = o.getJSONArray("navn").let { x -> (0 until x.length()).map { x.getString(it) } }
+            adr.zip(nv).forEach { (ad, n) -> navn.putIfAbsent(ad, n) }
+            Samtale(o.getLong("id"), adr, o.getString("utdrag"), o.getLong("tid"), o.getBoolean("lest"))
+        }
+    }.getOrNull()
 
     private fun slaSammen(liste: List<Melding>): List<Melding> {
         val ut = mutableListOf<Melding>()
