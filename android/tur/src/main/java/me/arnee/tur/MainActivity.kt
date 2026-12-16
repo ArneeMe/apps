@@ -50,7 +50,15 @@ class MainActivity : Activity(), LocationListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Okt.last(this)
-        Rute.last(this)
+        Thread {
+            Rute.last(applicationContext)
+            handler.post {
+                if (isDestroyed) return@post
+                kart.rute = Rute.spor
+                igjen = posisjon?.let { Rute.igjen(Punkt(it.latitude, it.longitude)) }
+                oppdater()
+            }
+        }.start()
         type = if (Okt.pagar) Okt.type else Innst.type(this)
         bygg()
         if (savedInstanceState != null) {

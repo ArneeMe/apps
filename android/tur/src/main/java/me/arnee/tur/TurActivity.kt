@@ -18,11 +18,17 @@ class TurActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         fil = File(intent.getStringExtra("fil") ?: "")
-        val s = Turer.les(fil)
-        if (s == null) {
-            finish()
-            return
-        }
+        WaddleUi.screen(this, WaddleUi.column(this, WaddleTokens.SPACE_6))
+        Thread {
+            val s = Turer.les(fil)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (s == null) finish() else bygg(s, savedInstanceState == null)
+            }
+        }.start()
+    }
+
+    private fun bygg(s: Spor, forste: Boolean) {
         val ui = WaddleUi
         val k = this
         val kart = Kart(k).apply {
@@ -64,7 +70,7 @@ class TurActivity : Activity() {
                     .show()
             })
         })
-        if (savedInstanceState == null && intent.getBooleanExtra("ny", false)) {
+        if (forste && intent.getBooleanExtra("ny", false)) {
             Ruter.skjema(this, "Lagre som rute?", "", "") { n, m ->
                 val ok = Ruter.lagre(this, fil.readBytes(), n, m) != null
                 Toast.makeText(this, if (ok) "Lagret i Ruter" else "Fikk ikke lagret ruta.", Toast.LENGTH_SHORT).show()

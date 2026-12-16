@@ -17,15 +17,26 @@ class RuteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ruteId = intent.getStringExtra("id") ?: return finish()
+        WaddleUi.screen(this, WaddleUi.column(this, WaddleTokens.SPACE_6))
         vis()
     }
 
     private fun vis() {
+        val k = this
+        Thread {
+            val r = Ruter.alle(k).firstOrNull { it.id == ruteId }
+            val data = r?.let { runCatching { Ruter.fil(k, ruteId).readBytes() }.getOrNull() }
+            val spor = data?.let { Rute.les(it) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (r == null || data == null || spor == null) finish() else vis(r, data, spor)
+            }
+        }.start()
+    }
+
+    private fun vis(r: LagretRute, data: ByteArray, spor: Spor) {
         val ui = WaddleUi
         val k = this
-        val r = Ruter.alle(k).firstOrNull { it.id == ruteId } ?: return finish()
-        val data = Ruter.fil(k, ruteId).readBytes()
-        val spor = Rute.les(data) ?: return finish()
         val kart = Kart(k).apply {
             rute = spor
             vis(spor.punkter + spor.merker.map { Punkt(it.lat, it.lon) })

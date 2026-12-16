@@ -256,7 +256,9 @@ object Rute {
     private fun fil(k: Context) = File(k.filesDir, "rute.gpx")
 
     fun last(k: Context) {
-        if (spor == null && fil(k).exists()) sett(Turer.les(fil(k)))
+        if (spor != null || !fil(k).exists()) return
+        val s = Turer.les(fil(k))
+        synchronized(this) { if (spor == null) sett(s) }
     }
 
     fun les(data: ByteArray): Spor? {
@@ -268,7 +270,7 @@ object Rute {
         val ny = File(fil(k).path + ".ny")
         ny.writeBytes(data)
         ny.renameTo(fil(k))
-        sett(s)
+        synchronized(this) { sett(s) }
     }
 
     fun fjern(k: Context) {
