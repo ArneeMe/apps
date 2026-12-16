@@ -7,11 +7,23 @@ object Motor {
     private const val MINNER = 3_500
     const val NOTAT_HVER = 6
     private const val MAKS_NOTAT = 6_000
+    private val MAKS_LINJER = mapOf("Tidslinje" to 25, "Bipersoner" to 15, "Steder og ting" to 16, "Åpne tråder" to 8)
+    private const val KORT = 300
+
+    fun kortSlutt(alt: String): Pair<Int, Boolean> {
+        var i = alt.indexOf("\n\n")
+        while (i >= 0) {
+            if (i >= KORT && alt[i - 1] in ".!?\"”»…*)") return i to true
+            i = alt.indexOf("\n\n", i + 2)
+        }
+        return alt.trimEnd('\n').length to false
+    }
 
     private val GRUNN = """
         You are the narrator of an interactive story. The reader writes what they do or say. Continue the story from there: describe what happens next and how the world and the other characters respond.
         Write in second person ("you") and in the language the reader uses. Never decide the reader's next action or speak for them. Stop at a point where the reader can act.
         What the reader writes happens exactly as written, including how others look or feel when the reader says so. Never repeat or rephrase the reader's words, and never give the reader's idea to another character: the others react to it with their own thoughts, feelings and opinions, and may disagree.
+        The reader types fast on a phone, with typos, missing words and run-together sentences. Work out what they mean, not what they literally typed ("sicn" is "sick", "ywars" is "years"). "I ..." is what the reader does, and their words in quotes or plain speech are what they say.
         Move the story forward in every reply with something new. Do not reuse phrases, gestures or descriptions from your earlier replies (like the same look or the same opening), and keep names, places and facts exactly as they are in the story and the notes.
     """.trimIndent()
 
@@ -110,7 +122,7 @@ object Motor {
         bolk("Where the story should go", s.felt("storyArcInstruction"))
         bolk("What should happen in this reply", s.felt("whatHappensNext"))
         bolk("Length", when (lengde) {
-            "kort" -> "Exactly one paragraph of at most four sentences. Never write a second paragraph."
+            "kort" -> "Short: one paragraph of at most about 80 words. Lines of dialogue go inside that one paragraph."
             "middels" -> "About two paragraphs."
             "lang" -> "Three to five paragraphs."
             else -> ""
@@ -125,7 +137,8 @@ object Motor {
             return ut + historikk
         }
         if (historikk.isEmpty()) historikk.add(Melding("user", "(Begin the story.)"))
-        if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat) }
+        val handling = deler.lastOrNull()?.takeIf { it.din }?.tekst
+        if (notat.isNotEmpty()) historikk[historikk.size - 1] = historikk.last().let { Melding(it.rolle, it.tekst + "\n\n---\nNotes for this reply:" + notat + if (handling != null) "\n\n## What the reader just wrote (respond to this)\n$handling" else "") }
         return ut + historikk
     }
 
@@ -261,7 +274,8 @@ object Motor {
     fun notatMeldinger(s: Samtale, fra: Int, til: Int): List<Melding> {
         val nytt = s.turerMellom(fra, til).takeLast(BIT + 4_000)
         val system = """
-            You keep the notes for a long story so the narrator remembers what really happened. Update the notes with the new part of the story.
+            You keep the notes for a long story so the storyteller remembers what really happened. Update the notes with the new part of the story.
+            The reader is the main character, written as "you" in the story (their actions start with "> "). In the notes, call them by their name if the story gives one, otherwise "you". Never call them "the narrator", and never list them under Hovedpersoner or Bipersoner.
             - Tidslinje: the important things that happened, oldest first, each line starting with "- ". One line per event that matters later: turning points, discoveries, decisions, deaths, betrayals, promises, fights won or lost, changes in relationships. Give the key detail in the line (who, what, why), but skip small talk and everyday actions. At most 25 lines: when it grows past that, merge the oldest lines into short chapter summaries.
             - Hovedpersoner: the few main characters the story is about besides the reader, at most 4. For each: "- Name: who they are, what they want, how they relate to the reader, and where they are now", up to four lines.
             - Bipersoner: everyone else who still matters, at most 15, one short line each: "- Name: who they are". Move someone to Hovedpersoner if they become central, and drop people who are gone for good or no longer matter.
@@ -334,9 +348,14 @@ object Motor {
             s.faner().firstOrNull { it.tekst("title") == Samtale.GAMLE }?.let { s.slettFane(it) }
         }
         for (navn in Samtale.NOTATER) {
-            val ny = bolker[navn]?.toString()?.trim() ?: continue
+            val linjer = bolker[navn]?.toString()?.trim()?.lines()?.map { it.replace(Regex("^\\s*[-•]\\s*\\*\\s+"), "* ") } ?: continue
+            val ny = linjer.joinToString("\n")
             val faste = s.notat(navn).lines().filter { it.startsWith("* ") && !ny.contains(it) }
-            s.settNotat(navn, (faste + ny.lines()).joinToString("\n").trim().take(if (navn == "Tidslinje") MAKS_NOTAT / 2 else MAKS_NOTAT / 3))
+            val vanlige = linjer.filter { it.isNotBlank() && !it.startsWith("* ") }
+            val maks = MAKS_LINJER[navn] ?: vanlige.size
+            val beholdt = if (navn == "Tidslinje" || navn == "Åpne tråder") vanlige.takeLast(maks) else vanlige.take(maks)
+            val alle = faste + linjer.filter { it.startsWith("* ") || it in beholdt }
+            s.settNotat(navn, alle.joinToString("\n").trim().take(if (navn == "Tidslinje") MAKS_NOTAT / 2 else MAKS_NOTAT / 3))
         }
         return true
     }

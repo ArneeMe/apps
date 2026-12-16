@@ -504,6 +504,7 @@ class SamtaleActivity : Side() {
         }
         val kort = Lager.lengde(this, n) == "kort" && Lager.notater(this, n)
         val svar = StringBuilder()
+        var vist = 0
         Thread {
             val r = runCatching {
                 val meldinger = Motor.meldinger(n, notater, lengdeValg, instruks, if (notater) finn(n, adresse) else emptyList())
@@ -511,14 +512,12 @@ class SamtaleActivity : Side() {
                     var bit = raa
                     if (kort && stopp) bit = ""
                     else if (kort) {
-                        val for_ = svar.toString().trimStart()
                         svar.append(raa)
                         val alt = svar.toString().trimStart()
-                        val brudd = alt.indexOf("\n\n")
-                        if (brudd > 0) {
-                            stopp = true
-                            bit = if (brudd >= for_.length) alt.substring(for_.length, brudd) else ""
-                        }
+                        val (slutt, ferdig) = Motor.kortSlutt(alt)
+                        if (ferdig) stopp = true
+                        bit = if (slutt > vist) alt.substring(vist, slutt).replace(Regex("\n{2,}"), "\n") else ""
+                        vist = maxOf(vist, slutt)
                     }
                     if (bit.isNotEmpty()) runOnUiThread {
                         venter.append(bit)

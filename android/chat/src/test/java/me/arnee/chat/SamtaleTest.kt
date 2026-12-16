@@ -135,7 +135,7 @@ class SamtaleTest {
     @Test
     fun lengdeOgFastInstruksSendesMed() {
         val m = Motor.meldinger(samtale(), true, "kort", "Bruk mye dialog")
-        assertTrue(m.last().tekst.contains("Exactly one paragraph"))
+        assertTrue(m.last().tekst.contains("one paragraph of at most about 80 words"))
         assertTrue(m[0].tekst.contains("Bruk mye dialog"))
     }
 
@@ -173,5 +173,30 @@ class SamtaleTest {
         val p = Motor.passasjer(s)
         val v = p.associate { Motor.nokkel(it.second) to floatArrayOf(if (it.first == 3) 1f else 0f, 1f) }
         assertTrue(Motor.velg(s, v, floatArrayOf(1f, 0f), 1).single().contains("Gjør ting 2"))
+    }
+
+    @Test
+    fun kortSvarKuttesIkkeEtterEnReplikk() {
+        val replikk = "\"Hei,\" sier hun.\n\n\"Hva skjer?\""
+        assertEquals(replikk.length to false, Motor.kortSlutt(replikk))
+        val langt = "Hun ser på deg. ".repeat(25).trim() + "\n\nNeste avsnitt"
+        assertEquals(langt.indexOf("\n\n") to true, Motor.kortSlutt(langt))
+        assertEquals(5 to false, Motor.kortSlutt("Hei.\n\n".let { "x" + it }))
+    }
+
+    @Test
+    fun handlingenGjentasEtterNotatene() {
+        val s = samtale()
+        s.leggTil("Jeg åpner døra")
+        assertTrue(Motor.meldinger(s, true).last().tekst.endsWith("respond to this)\nJeg åpner døra"))
+    }
+
+    @Test
+    fun festeLinjerMedStrekBeholdes() {
+        val s = samtale()
+        Motor.lesNotater(s, "## Tidslinje\n- * Mira kom\n- Noe skjedde\n## Åpne tråder\n" + (1..10).joinToString("\n") { "- Tråd $it" })
+        assertTrue(s.notat("Tidslinje").startsWith("* Mira kom"))
+        assertEquals(8, s.notat("Åpne tråder").lines().size)
+        assertTrue(s.notat("Åpne tråder").endsWith("Tråd 10"))
     }
 }
