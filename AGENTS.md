@@ -20,7 +20,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `sovn/`: søvntimer. Stopper media og låser skjermen, 40 minutter som standard. Hurtigknapp.
   - `notater/`: notater og oppgaver som ren tekst i appens filer. Kan synke begge veier med en valgt mappe, for eksempel en Syncthing-mappe. Nyeste fil vinner, og slettinger følger med. Titler leses fra første linje og huskes til filen endres.
   - `avganger/`: neste avganger fra egne stopp, fra Entur sitt åpne API.
-  - `utklipp/`: tekst og utklipp mellom telefon og PC. Se Utklipp under.
+  - `utklipp/`: tekst og utklipp mellom telefon og PC. Se Utklipp under. Nøkkelen og meldingene huskes i minnet, og historikken leses i bakgrunnen.
   - `sms/` (heter Meldinger): SMS- og MMS-app som kan være standard. `Pdu.kt` leser og bygger MMS-pakkene og har tester i `src/test`. `Mms.kt` henter, lagrer og sender gjennom Androids MMS-tjeneste, som selv kjenner operatørens oppsett. Lista lagres i `samtaler.json` med navn, så den vises med en gang ved oppstart, og de tre øverste samtalene hentes på forhånd. En samtale leser bare de 300 nyeste meldingene og laster bare bildene som vises.
   - `vaer/`: været for egne steder fra MET Norge, med stedssøk fra Kartverket.
   - `stille/`: Ikke forstyrr med tidsplan per ukedag og unntak for favoritter eller kontakter. Hurtigknapp.

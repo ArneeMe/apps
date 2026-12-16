@@ -40,12 +40,17 @@ object Postkasse {
 
     private fun adresse(context: Context) = kobling(context).substringBefore("#")
 
+    @Volatile
+    private var nokler: Pair<String, SecretKeySpec>? = null
+
     private fun nokkel(context: Context): SecretKeySpec {
-        val passord = kobling(context).substringAfter("#")
+        val kobling = kobling(context)
+        nokler?.takeIf { it.first == kobling }?.let { return it.second }
+        val passord = kobling.substringAfter("#")
         val salt = adresse(context).substringAfterLast("/").toByteArray()
         val fabrikk = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         val bytes = fabrikk.generateSecret(PBEKeySpec(passord.toCharArray(), salt, 100_000, 256)).encoded
-        return SecretKeySpec(bytes, "AES")
+        return SecretKeySpec(bytes, "AES").also { nokler = kobling to it }
     }
 
     private fun krypter(context: Context, tekst: String): String {
@@ -64,19 +69,27 @@ object Postkasse {
 
     private fun logg(context: Context) = File(context.filesDir, "meldinger.jsonl")
 
+    @Volatile
+    private var lest: List<Melding>? = null
+
+    @Synchronized
     fun meldinger(context: Context): List<Melding> {
+        lest?.let { return it }
         val fil = logg(context)
         if (!fil.exists()) return emptyList()
         return fil.readLines().filter { it.isNotBlank() }.map {
             val o = JSONObject(it)
             Melding(o.getString("id"), o.getLong("tid"), o.getString("fra"), o.getString("tekst"))
-        }
+        }.also { lest = it }
     }
 
+    @Synchronized
     private fun lagre(context: Context, melding: Melding) {
-        if (meldinger(context).any { it.id == melding.id }) return
+        val liste = meldinger(context)
+        if (liste.any { it.id == melding.id }) return
         val o = JSONObject().put("id", melding.id).put("tid", melding.tid).put("fra", melding.fra).put("tekst", melding.tekst)
         logg(context).appendText(o.toString() + "\n")
+        lest = liste + melding
     }
 
     fun send(context: Context, tekst: String) {

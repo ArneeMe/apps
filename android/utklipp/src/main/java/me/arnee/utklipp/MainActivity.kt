@@ -16,6 +16,7 @@ class MainActivity : Activity() {
     private var utkast = ""
     private var visOppsett = false
     private var status: String? = null
+    private var meldinger: List<Melding>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,9 +31,17 @@ class MainActivity : Activity() {
 
     private fun bakgrunn(jobb: () -> Unit) {
         Thread {
+            if (meldinger == null) runCatching { Postkasse.meldinger(this) }.onSuccess { lagret ->
+                runOnUiThread {
+                    meldinger = lagret
+                    vis()
+                }
+            }
             val resultat = runCatching(jobb)
+            val nye = runCatching { Postkasse.meldinger(this) }.getOrNull()
             runOnUiThread {
                 status = if (resultat.isFailure) "Fikk ikke kontakt med postkassen. Sjekk nettet og prøv igjen." else null
+                if (nye != null) meldinger = nye
                 vis()
             }
         }.start()
@@ -60,9 +69,9 @@ class MainActivity : Activity() {
             addView(Deler.tittel(k, "Utklipp"))
             status?.let { addView(ui.text(k, it, muted = true)) }
             addView(ui.box(k).apply {
-                val meldinger = Postkasse.meldinger(k).takeLast(50).reversed()
-                if (meldinger.isEmpty()) addView(ui.text(k, "Ingen meldinger ennå.", muted = true))
-                meldinger.forEachIndexed { i, m ->
+                val liste = meldinger?.takeLast(50)?.reversed()
+                if (liste?.isEmpty() == true) addView(ui.text(k, "Ingen meldinger ennå.", muted = true))
+                liste?.forEachIndexed { i, m ->
                     if (i > 0) addView(ui.divider(k))
                     addView(Deler.klikkbar(ui.listRow(k, m.tekst, "${m.fra}, ${format.format(Date(m.tid))}")) {
                         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("melding", m.tekst))
