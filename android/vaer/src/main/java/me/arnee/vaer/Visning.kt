@@ -9,6 +9,54 @@ import me.arnee.design.WaddleUi
 object Visning {
     val varsler = java.util.concurrent.ConcurrentHashMap<String, Varsel>()
     val feil: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private var lest = false
+
+    private fun fil(context: Context) = java.io.File(context.filesDir, "varsler.json")
+
+    @Synchronized
+    fun lesLagret(context: Context): Boolean {
+        if (lest) return false
+        lest = true
+        val o = runCatching { org.json.JSONObject(fil(context).readText()) }.getOrNull() ?: return false
+        val na = System.currentTimeMillis()
+        val iDag = java.time.LocalDate.now()
+        var nye = false
+        o.keys().forEach { navn ->
+            runCatching {
+                val v = o.getJSONObject(navn)
+                val timer = v.getJSONArray("timer")
+                val dager = v.getJSONArray("dager")
+                Varsel(
+                    v.getLong("hentet"),
+                    v.getLong("utloper"),
+                    (0 until timer.length()).map { timer.getJSONArray(it) }
+                        .map { t -> Time(t.getLong(0), t.getInt(1), t.getDouble(2), t.getDouble(3), t.getDouble(4), t.getString(5)) }
+                        .filter { it.tid + 3_600_000 > na },
+                    (0 until dager.length()).map { dager.getJSONArray(it) }
+                        .map { d -> Dag(java.time.LocalDate.ofEpochDay(d.getLong(0)), d.getDouble(1), d.getDouble(2), d.getDouble(3), d.getString(4)) }
+                        .filter { it.dato.isAfter(iDag) },
+                )
+            }.onSuccess { if (varsler.putIfAbsent(navn, it) == null) nye = true }
+        }
+        return nye
+    }
+
+    @Synchronized
+    fun lagreVarsler(context: Context) {
+        val o = org.json.JSONObject()
+        varsler.forEach { (navn, v) ->
+            o.put(navn, org.json.JSONObject()
+                .put("hentet", v.hentet)
+                .put("utloper", v.utloper)
+                .put("timer", org.json.JSONArray(v.timer.map { org.json.JSONArray(listOf(it.tid, it.time, it.temp, it.vind, it.nedbor, it.symbol)) }))
+                .put("dager", org.json.JSONArray(v.dager.map { org.json.JSONArray(listOf(it.dato.toEpochDay(), it.min, it.maks, it.nedbor, it.symbol)) })))
+        }
+        runCatching {
+            val ny = java.io.File(context.filesDir, "varsler.json.ny")
+            ny.writeText(o.toString())
+            ny.renameTo(fil(context))
+        }
+    }
 
     fun steder(context: Context): List<Sted> {
         val lagret = context.getSharedPreferences("vaer", Context.MODE_PRIVATE).getString("steder", null) ?: "Oslo|59.9139|10.7522\nBergen|60.3913|5.3221"

@@ -27,8 +27,12 @@ class KlaerWidget : AppWidgetProvider() {
 
         private fun oppdater(context: Context, manager: AppWidgetManager, ider: IntArray) {
             val sted = Visning.steder(context).firstOrNull() ?: return
+            Visning.lesLagret(context)
             val v = Visning.varsler[sted.navn]?.takeIf { it.utloper > System.currentTimeMillis() }
-                ?: runCatching { Met.varsel(sted) }.getOrNull()?.also { Visning.varsler[sted.navn] = it }
+                ?: runCatching { Met.varsel(sted) }.getOrNull()?.also {
+                    Visning.varsler[sted.navn] = it
+                    Visning.lagreVarsler(context)
+                }
             val p = v?.let { Klaer.beregn(it) }
             val visning = RemoteViews(context.packageName, R.layout.widget_klaer)
             val apne = PendingIntent.getActivity(

@@ -26,11 +26,13 @@ class StedActivity : Activity() {
     override fun onResume() {
         super.onResume()
         vis()
-        val sted = Visning.steder(this).firstOrNull { it.navn == navn } ?: return
-        val v = Visning.varsler[navn]
-        if (v == null || v.utloper < System.currentTimeMillis()) Thread {
-            runCatching { Met.varsel(sted) }.onSuccess {
+        Thread {
+            if (Visning.lesLagret(this)) runOnUiThread { vis() }
+            val sted = Visning.steder(this).firstOrNull { it.navn == navn } ?: return@Thread
+            val v = Visning.varsler[navn]
+            if (v == null || v.utloper < System.currentTimeMillis()) runCatching { Met.varsel(sted) }.onSuccess {
                 Visning.varsler[navn] = it
+                Visning.lagreVarsler(this)
                 runOnUiThread { vis() }
             }
         }.start()

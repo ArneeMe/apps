@@ -20,21 +20,27 @@ class MainActivity : Activity() {
 
     private fun oppdater(tving: Boolean) {
         vis()
-        Visning.steder(this).forEach { s ->
-            val gammelt = Visning.varsler[s.navn]
-            if (!tving && gammelt != null && gammelt.utloper > System.currentTimeMillis()) return@forEach
-            Thread {
-                val resultat = runCatching { Met.varsel(s) }
-                runOnUiThread {
+        Thread {
+            if (Visning.lesLagret(this)) runOnUiThread { vis() }
+            Visning.steder(this).forEach { s ->
+                val gammelt = Visning.varsler[s.navn]
+                if (!tving && gammelt != null && gammelt.utloper > System.currentTimeMillis()) return@forEach
+                Thread {
+                    val resultat = runCatching { Met.varsel(s) }
                     resultat.onSuccess {
                         Visning.varsler[s.navn] = it
-                        Visning.feil.remove(s.navn)
-                        KlaerWidget.oppdaterAlle(this)
-                    }.onFailure { Visning.feil.add(s.navn) }
-                    vis()
-                }
-            }.start()
-        }
+                        Visning.lagreVarsler(this)
+                    }
+                    runOnUiThread {
+                        resultat.onSuccess {
+                            Visning.feil.remove(s.navn)
+                            KlaerWidget.oppdaterAlle(this)
+                        }.onFailure { Visning.feil.add(s.navn) }
+                        vis()
+                    }
+                }.start()
+            }
+        }.start()
     }
 
     private fun vis() {
