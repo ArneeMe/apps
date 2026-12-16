@@ -11,17 +11,18 @@ object Losning {
         val funnet = HashMap<String, Svar>()
         var best = Int.MAX_VALUE
 
-        fun se(verdi: Int, steg: List<String>) {
+        fun se(verdi: Int, lag: () -> List<String>) {
             val avstand = abs(verdi - mal)
             if (avstand > best) return
             if (avstand < best) {
                 best = avstand
                 funnet.clear()
             }
+            val steg = lag()
             funnet.getOrPut(steg.sorted().joinToString("|")) { Svar(verdi, steg) }
         }
 
-        fun sok(verdier: List<Int>, steg: List<List<String>>) {
+        fun sok(verdier: List<Int>, steg: List<() -> List<String>>) {
             for (i in verdier.indices) for (j in i + 1 until verdier.size) {
                 val a = maxOf(verdier[i], verdier[j])
                 val b = minOf(verdier[i], verdier[j])
@@ -30,7 +31,7 @@ object Losning {
                 val rest = verdier.filterIndexed { k, _ -> k != i && k != j }
                 val restSteg = steg.filterIndexed { k, _ -> k != i && k != j }
                 fun prov(r: Int, tegn: String) {
-                    val s = sa + sb + "$a $tegn $b = $r"
+                    val s = { sa() + sb() + "$a $tegn $b = $r" }
                     se(r, s)
                     if (rest.isNotEmpty()) sok(rest + r, restSteg + listOf(s))
                 }
@@ -41,8 +42,8 @@ object Losning {
             }
         }
 
-        tall.forEach { se(it, emptyList()) }
-        sok(tall, tall.map { emptyList<String>() })
+        tall.forEach { se(it) { emptyList() } }
+        sok(tall, tall.map { { emptyList<String>() } })
         val svar = funnet.values.sortedWith(compareBy({ it.steg.size }, { it.steg.joinToString() }))
         return Resultat(best, svar.size, svar.take(maks))
     }
