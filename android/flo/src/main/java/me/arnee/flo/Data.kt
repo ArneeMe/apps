@@ -34,7 +34,7 @@ object Data {
     private const val AGENT = "arneeme-flo/1.0 https://github.com/ArneeMe/apps"
     private val sone = ZoneId.systemDefault()
     val steder = listOf(Sted("Rykkinn", false), Sted("Haraldseidvågen", true))
-    private val siste = HashMap<String, Pair<Long, Oversikt>>()
+    private val siste = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Oversikt>>()
 
     private fun hent(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -61,14 +61,71 @@ object Data {
         p.edit().putString(s.sok + ".navn", s.navn).putFloat(s.sok + ".lat", s.lat.toFloat()).putFloat(s.sok + ".lon", s.lon.toFloat()).apply()
     }
 
-    @Synchronized
-    fun oversikt(k: Context, s: Sted, tving: Boolean = false): Oversikt {
+    fun oversikt(k: Context, s: Sted, tving: Boolean = false): Oversikt = synchronized(s) {
         siste[s.sok]?.let { (utloper, o) -> if (!tving && utloper > System.currentTimeMillis()) return o }
         finn(k, s)
         val idag = LocalDate.now(sone)
-        val o = Oversikt(s, vaer(s), if (s.tidevann) tidevann(s) else emptyList(), sol(idag, s.lat, s.lon), sol(idag.plusDays(1), s.lat, s.lon))
+        val vann = if (s.tidevann) java.util.concurrent.FutureTask { tidevann(s) }.also { Thread(it).start() } else null
+        val timer = vaer(s)
+        val tide = try {
+            vann?.get() ?: emptyList()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw e.cause ?: e
+        }
+        val o = Oversikt(s, timer, tide, sol(idag, s.lat, s.lon), sol(idag.plusDays(1), s.lat, s.lon))
         siste[s.sok] = System.currentTimeMillis() + 20 * 60_000 to o
-        return o
+        lagre(k)
+        o
+    }
+
+    private fun fil(k: Context) = java.io.File(k.filesDir, "oversikt.json")
+
+    @Synchronized
+    private fun lagre(k: Context) {
+        val ut = runCatching { JSONObject(fil(k).readText()) }.getOrDefault(JSONObject())
+        siste.values.forEach { (_, o) ->
+            ut.put(o.sted.sok, JSONObject()
+                .put("navn", o.sted.navn)
+                .put("lat", o.sted.lat)
+                .put("lon", o.sted.lon)
+                .put("timer", org.json.JSONArray(o.timer.map { org.json.JSONArray(listOf(it.tid.toInstant().toEpochMilli(), it.temp, it.vind, it.nedbor, it.symbol)) }))
+                .put("vann", org.json.JSONArray(o.vann.map { org.json.JSONArray(listOf(it.tid.toInstant().toEpochMilli(), it.cm, it.flo)) })))
+        }
+        runCatching {
+            val ny = java.io.File(k.filesDir, "oversikt.json.ny")
+            ny.writeText(ut.toString())
+            ny.renameTo(fil(k))
+        }
+    }
+
+    fun lagret(k: Context): Map<String, Oversikt> {
+        val inn = runCatching { JSONObject(fil(k).readText()) }.getOrNull() ?: return emptyMap()
+        val na = System.currentTimeMillis()
+        val idag = LocalDate.now(sone)
+        fun tid(ms: Long) = Instant.ofEpochMilli(ms).atZone(sone)
+        return steder.mapNotNull { s ->
+            runCatching {
+                val o = inn.getJSONObject(s.sok)
+                synchronized(s) {
+                    if (s.lat.isNaN()) {
+                        s.navn = o.getString("navn")
+                        s.lat = o.getDouble("lat")
+                        s.lon = o.getDouble("lon")
+                    }
+                }
+                val timer = o.getJSONArray("timer")
+                val vann = o.getJSONArray("vann")
+                s.sok to Oversikt(
+                    s,
+                    (0 until timer.length()).map { timer.getJSONArray(it) }
+                        .filter { it.getLong(0) + 3_600_000 > na }
+                        .map { t -> Time(tid(t.getLong(0)), t.getDouble(1), t.getDouble(2), t.getDouble(3), t.getString(4)) },
+                    (0 until vann.length()).map { vann.getJSONArray(it) }.map { v -> Vann(tid(v.getLong(0)), v.getDouble(1), v.getBoolean(2)) },
+                    sol(idag, s.lat, s.lon),
+                    sol(idag.plusDays(1), s.lat, s.lon),
+                )
+            }.getOrNull()
+        }.toMap()
     }
 
     private fun vaer(s: Sted): List<Time> {

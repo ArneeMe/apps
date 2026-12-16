@@ -22,6 +22,13 @@ class MainActivity : Activity() {
 
     private fun hent(tving: Boolean) {
         vis()
+        if (oversikter.isEmpty()) Thread {
+            val lagret = Data.lagret(this)
+            runOnUiThread {
+                lagret.forEach { (sok, o) -> oversikter.putIfAbsent(sok, o) }
+                if (lagret.isNotEmpty()) vis()
+            }
+        }.start()
         Data.steder.forEach { s ->
             Thread {
                 val r = runCatching { Data.oversikt(this, s, tving) }
