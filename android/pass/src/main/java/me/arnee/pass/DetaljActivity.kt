@@ -7,19 +7,31 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class DetaljActivity : Activity() {
+    private var lagret: Lagret? = null
+    private var sjekk: Sjekk? = null
 
     override fun onResume() {
         super.onResume()
-        vis()
+        if (lagret != null) return vis()
+        Thread {
+            val l = Lommebok.hent(this, intent.getStringExtra("id") ?: "")
+            val s = l?.dokument?.sjekk()
+            runOnUiThread {
+                if (l == null || s == null) return@runOnUiThread finish()
+                lagret = l
+                sjekk = s
+                vis()
+            }
+        }.start()
     }
 
     private fun vis() {
         val ui = WaddleUi
         val k = this
-        val l = Lommebok.hent(k, intent.getStringExtra("id") ?: "") ?: return finish()
+        val l = lagret ?: return
+        val sjekk = sjekk ?: return
         val d = l.dokument
         val p = d.person
-        val sjekk = d.sjekk()
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, if (d.test) "Testpass" else "Pass"))
             addView(ui.box(k).apply {

@@ -20,6 +20,7 @@ class ForesporselActivity : Activity() {
     private var framdrift: String? = null
     private var skalSende = false
     private var start = 0L
+    private var alle: List<Lagret>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,6 +30,13 @@ class ForesporselActivity : Activity() {
             null
         }
         f?.let { koble(it) }
+        Thread {
+            val liste = Lommebok.alle(this)
+            runOnUiThread {
+                alle = liste
+                vis()
+            }
+        }.start()
         motor = BevisMotor(this, object : BevisMotor.Lytter {
             override fun klar(isolert: Boolean) {
                 if (!isolert) framdrift = "Bevismotoren kjører uten tråder, så det går tregere."
@@ -60,7 +68,7 @@ class ForesporselActivity : Activity() {
     private fun lag(id: String) {
         val forespørsel = f ?: return
         val m = motor ?: return
-        val l = Lommebok.hent(this, id) ?: return
+        val l = alle?.firstOrNull { it.id == id } ?: return
         bevis = null
         bevisFor = id
         start = System.currentTimeMillis()
@@ -193,14 +201,14 @@ class ForesporselActivity : Activity() {
                 linjer(forespørsel.sporring).forEach { addView(ui.text(k, it)) }
                 addView(ui.text(k, status, WaddleTokens.TEXT_SM, muted = true))
             })
-            val pass = Lommebok.alle(k).filter { it.dokument.test == forespørsel.test }
+            val pass = alle.orEmpty().filter { it.dokument.test == forespørsel.test }
             if (valgt == null && pass.size == 1 && !ferdig) {
                 valgt = pass[0].id
                 lag(pass[0].id)
             }
             addView(ui.box(k).apply {
                 addView(ui.text(k, if (pass.size == 1) "Pass" else if (forespørsel.test) "Velg testpass" else "Velg pass", WaddleTokens.TEXT_LG, bold = true))
-                if (pass.isEmpty()) addView(ui.text(k, if (forespørsel.test) "Du har ingen testpass. Lag et i Pass-appen." else "Du har ikke lest inn passet ditt ennå.", muted = true))
+                if (pass.isEmpty() && alle != null) addView(ui.text(k, if (forespørsel.test) "Du har ingen testpass. Lag et i Pass-appen." else "Du har ikke lest inn passet ditt ennå.", muted = true))
                 pass.forEach { l ->
                     val p = l.dokument.person
                     addView(Deler.klikkbar(ui.listRow(k, p.navn, "${p.nasjonalitet} · født ${Dato.vis(p.fodt, true)}", iconName = if (valgt == l.id) "check" else "membercard")) {

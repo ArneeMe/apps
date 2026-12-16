@@ -7,28 +7,36 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class MainActivity : Activity() {
+    private var pass: List<Lagret>? = null
 
     override fun onResume() {
         super.onResume()
         vis()
+        Thread {
+            val liste = Lommebok.alle(this)
+            runOnUiThread {
+                pass = liste
+                vis()
+            }
+        }.start()
     }
 
     private fun vis() {
         val ui = WaddleUi
         val k = this
-        val pass = Lommebok.alle(k)
+        val pass = pass
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Pass"))
             val lenke = getSystemService(android.content.ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(k)?.toString()?.trim()?.takeIf { it.contains("zkpassport") && it.contains("?") }
-            addView(ui.button(k, "Skann QR-kode", primary = lenke == null && pass.isNotEmpty()) { startActivity(Intent(k, SkannActivity::class.java)) }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(ui.button(k, "Skann QR-kode", primary = lenke == null && pass?.isNotEmpty() == true) { startActivity(Intent(k, SkannActivity::class.java)) }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
             if (lenke != null) {
                 addView(ui.button(k, "Åpne forespørsel fra utklipp", primary = true) {
                     startActivity(Intent(k, ForesporselActivity::class.java).putExtra("lenke", lenke))
                 })
             }
-            if (pass.isEmpty()) {
+            if (pass?.isEmpty() == true) {
                 addView(ui.text(k, "Ingen pass ennå.", muted = true))
-            } else {
+            } else if (pass != null) {
                 addView(ui.box(k).apply {
                     pass.forEachIndexed { i, l ->
                         if (i > 0) addView(ui.divider(k))
@@ -41,7 +49,7 @@ class MainActivity : Activity() {
                 })
             }
             addView(ui.row(k).apply {
-                addView(ui.button(k, "Les pass", primary = lenke == null && pass.isEmpty()) { startActivity(Intent(k, LesActivity::class.java)) })
+                addView(ui.button(k, "Les pass", primary = lenke == null && pass?.isEmpty() == true) { startActivity(Intent(k, LesActivity::class.java)) })
                 addView(ui.button(k, "Lag testpass") { startActivity(Intent(k, TestpassActivity::class.java)) })
             })
         }
