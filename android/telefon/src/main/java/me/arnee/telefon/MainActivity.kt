@@ -80,11 +80,15 @@ class MainActivity : Activity() {
         vis()
         Thread {
             val l = runCatching { Data.logg(this) }.getOrDefault(emptyList())
-            val k = runCatching { Data.kontakter(this) }.getOrDefault(emptyList())
+            l.filter { it.navn == null }.forEach { Data.navn(this, it.nummer) }
             runOnUiThread {
                 logg = l
+                if (fane == "logg") vis()
+            }
+            val k = runCatching { Data.kontakter(this) }.getOrDefault(emptyList())
+            runOnUiThread {
                 kontakter = k
-                if (fane == "kontakter") fyllTreff() else if (fane == "logg") vis()
+                if (fane == "kontakter") fyllTreff()
             }
         }.start()
     }
