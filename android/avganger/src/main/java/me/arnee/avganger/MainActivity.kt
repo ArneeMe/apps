@@ -2,14 +2,21 @@ package me.arnee.avganger
 
 import android.app.Activity
 import android.content.Context
+import android.os.Bundle
 import android.widget.LinearLayout
+import java.io.File
+import java.util.concurrent.Executors
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val avganger = mutableMapOf<String, List<Avgang>>()
     private val feil = mutableSetOf<String>()
+    private val fraLager = mutableSetOf<String>()
+    private val skriver = Executors.newSingleThreadExecutor()
     private var treff: List<Stopp> = emptyList()
     private var sokTekst = ""
     private var redigerer = false
@@ -21,6 +28,44 @@ class MainActivity : Activity() {
 
     private fun lagre(liste: List<Stopp>) {
         lager().edit().putString("stopp", liste.joinToString("\n") { "${it.id}|${it.navn}" }).apply()
+    }
+
+    private fun fil() = File(filesDir, "avganger.json")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Thread {
+            val lest = runCatching {
+                val json = JSONObject(fil().readText())
+                val na = System.currentTimeMillis()
+                json.keys().asSequence().associateWith { id ->
+                    val liste = json.getJSONArray(id)
+                    (0 until liste.length()).map { liste.getJSONObject(it) }
+                        .map { Avgang(it.getString("linje"), it.getString("mot"), it.getLong("avreise"), it.getBoolean("sanntid")) }
+                        .filter { it.avreise >= na }
+                }.filterValues { it.isNotEmpty() }
+            }.getOrNull() ?: return@Thread
+            runOnUiThread {
+                lest.forEach { (id, liste) ->
+                    if (id !in avganger) {
+                        avganger[id] = liste
+                        fraLager.add(id)
+                    }
+                }
+                vis()
+            }
+        }.start()
+    }
+
+    private fun lagreAvganger() {
+        val kopi = avganger.toMap()
+        skriver.execute {
+            val json = JSONObject()
+            kopi.forEach { (id, liste) ->
+                json.put(id, JSONArray(liste.map { JSONObject().put("linje", it.linje).put("mot", it.mot).put("avreise", it.avreise).put("sanntid", it.sanntid) }))
+            }
+            runCatching { fil().writeText(json.toString()) }
+        }
     }
 
     override fun onResume() {
@@ -37,6 +82,8 @@ class MainActivity : Activity() {
                     resultat.onSuccess {
                         avganger[s.id] = it
                         feil.remove(s.id)
+                        fraLager.remove(s.id)
+                        lagreAvganger()
                     }.onFailure { feil.add(s.id) }
                     vis()
                 }
@@ -63,6 +110,7 @@ class MainActivity : Activity() {
                 addView(ui.box(k).apply {
                     addView(ui.text(k, s.navn, WaddleTokens.TEXT_LG, bold = true))
                     val liste = avganger[s.id]
+                    if (s.id in fraLager && s.id !in feil) addView(ui.text(k, "Oppdaterer", muted = true))
                     when {
                         s.id in feil -> addView(ui.text(k, "Fikk ikke hentet avganger. Sjekk nettet og trykk Oppdater.", muted = true))
                         liste == null -> addView(ui.text(k, "Henter", muted = true))

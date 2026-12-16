@@ -3,13 +3,14 @@ package me.arnee.avganger
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.time.Duration
 import java.time.OffsetDateTime
 import org.json.JSONObject
 
 class Stopp(val id: String, val navn: String)
 
-class Avgang(val linje: String, val mot: String, val minutter: Long, val sanntid: Boolean)
+class Avgang(val linje: String, val mot: String, val avreise: Long, val sanntid: Boolean) {
+    val minutter get() = (avreise - System.currentTimeMillis()) / 60_000
+}
 
 object Entur {
     private const val KLIENT = "arneeme-avganger"
@@ -41,13 +42,12 @@ object Entur {
         val sporring = """{ stopPlace(id: "$id") { estimatedCalls(numberOfDepartures: 8) { expectedDepartureTime realtime destinationDisplay { frontText } serviceJourney { line { publicCode } } } } }"""
         val svar = hent("https://api.entur.io/journey-planner/v3/graphql", JSONObject().put("query", sporring).toString())
         val kall = svar.getJSONObject("data").getJSONObject("stopPlace").getJSONArray("estimatedCalls")
-        val na = OffsetDateTime.now()
         return (0 until kall.length()).map {
             val k = kall.getJSONObject(it)
             Avgang(
                 k.getJSONObject("serviceJourney").getJSONObject("line").optString("publicCode", ""),
                 k.getJSONObject("destinationDisplay").optString("frontText", ""),
-                Duration.between(na, OffsetDateTime.parse(k.getString("expectedDepartureTime"))).toMinutes(),
+                OffsetDateTime.parse(k.getString("expectedDepartureTime")).toInstant().toEpochMilli(),
                 k.optBoolean("realtime", false),
             )
         }
