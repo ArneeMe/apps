@@ -18,7 +18,6 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `felles/`: designet (`me.arnee.design`, `res/` med `waddle_*`, `ic_*`, fontene og pingvinen), temaet `Waddle` og `me.arnee.felles.Deler` med tittel, glider, felt og klikkbar rad.
   - `verktoy/` (`me.arnee.verktoy`, heter Nattmodus): lysstyrke, temperatur og rødt filter, tidsplan og hurtigknapp. Pakkenavnet er beholdt så installasjon og adb-tilganger lever videre.
   - `sovn/`: søvntimer. Stopper media og låser skjermen, 40 minutter som standard. Hurtigknapp.
-  - `gratone/`: svart-hvit skjerm. Hurtigknapp.
   - `notater/`: notater og oppgaver som ren tekst i appens filer. Kan synke begge veier med en valgt mappe, for eksempel en Syncthing-mappe. Nyeste fil vinner, og slettinger følger med.
   - `avganger/`: neste avganger fra egne stopp, fra Entur sitt åpne API.
   - `utklipp/`: tekst og utklipp mellom telefon og PC. Se Utklipp under.
@@ -67,7 +66,6 @@ Noen apper trenger tilganger som bare kan gis med adb. Butikk viser kommandoene 
 ```bash
 adb shell pm grant me.arnee.verktoy android.permission.WRITE_SECURE_SETTINGS
 adb shell appops set me.arnee.verktoy SYSTEM_ALERT_WINDOW allow
-adb shell pm grant me.arnee.gratone android.permission.WRITE_SECURE_SETTINGS
 ```
 
 Søvntimer ber selv om å bli enhetsadministrator, så den kan låse skjermen.
