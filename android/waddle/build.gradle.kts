@@ -6,7 +6,7 @@ plugins {
 val nokkel = System.getenv("NOKKEL_FIL")
 val versjon = 100 + ((findProperty("versjon.waddle") as String?)?.toInt() ?: 0)
 val waddleos = file(System.getenv("WADDLEOS") ?: "../../waddleos")
-val cmake = listOf("phone/cpp", "phone/app/src/main/cpp").map { waddleos.resolve("$it/CMakeLists.txt") }.firstOrNull { it.exists() }
+val cmakeFil = listOf("phone/cpp", "phone/app/src/main/cpp").map { waddleos.resolve("$it/CMakeLists.txt") }.firstOrNull { it.exists() }
 
 android {
     namespace = "me.arnee.waddle"
@@ -22,10 +22,10 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
-    if (cmake != null) {
+    if (cmakeFil != null) {
         externalNativeBuild {
             cmake {
-                path = cmake
+                path = cmakeFil
                 version = "3.22.1"
             }
         }
