@@ -4,6 +4,8 @@ on:
   push:
     paths: ["android/**", "zkp/**", ".github/workflows/android.yml"]
   workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
 
 permissions:
   contents: write
@@ -23,6 +25,7 @@ jobs:
           repository: ArneeMe/waddleos
           ref: waddle
           path: waddleos
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -45,24 +48,33 @@ jobs:
         run: |
           echo "$NOKKEL_BASE64" | base64 -d > "$RUNNER_TEMP/apper.keystore"
           export NOKKEL_FIL="$RUNNER_TEMP/apper.keystore"
+          export WADDLEOS_TELLER=$(git -C ../waddleos rev-list --count HEAD -- phone/cpp src/services/mesh lib/WaddleMesh lib/monocypher)
           moduler=$(python3 -c "import json; print(' '.join(a['modul'] for a in json.load(open('apper.json')) if 'modul' in a))")
           args=""
           for m in $moduler; do
             ekstra=""; [ "$m" = pass ] && ekstra="../zkp"
-            args="$args -Pversjon.$m=$(git rev-list --count HEAD -- $m felles $ekstra)"
+            teller=$(git rev-list --count HEAD -- $m felles $ekstra)
+            [ "$m" = waddle ] && teller=$((teller + WADDLEOS_TELLER))
+            args="$args -Pversjon.$m=$teller"
           done
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease $args
+          lib=$(unzip -l waddle/build/outputs/apk/release/waddle-release.apk | grep -o "lib/arm64-v8a/libwaddle.so")
+          unzip -p waddle/build/outputs/apk/release/waddle-release.apk "$lib" | strings | grep -o "^Java_me_arnee_waddle_Mesh_[A-Za-z0-9]*" | sed "s/.*_Mesh_//" | sort -u > "$RUNNER_TEMP/c.txt"
+          grep -o "external fun [A-Za-z0-9]*" waddle/src/main/java/me/arnee/waddle/Mesh.kt | sed "s/external fun //" | sort -u > "$RUNNER_TEMP/kt.txt"
+          diff "$RUNNER_TEMP/c.txt" "$RUNNER_TEMP/kt.txt" || { echo "::error::Funksjonene i Mesh.kt passer ikke med C++-koden i waddleos (phone/cpp)."; exit 1; }
           mkdir -p ut
           python3 - <<'PY'
-          import json, shutil, subprocess
+          import json, os, shutil, subprocess
           apper = json.load(open("apper.json"))
           for a in apper:
               if "modul" not in a:
                   continue  # bygges et annet sted, se kilde
               m = a["modul"]
               stier = [m, "felles"] + (["../zkp"] if m == "pass" else [])
-              teller = subprocess.check_output(["git", "rev-list", "--count", "HEAD", "--", *stier], text=True).strip()
-              a["versjon"] = 100 + int(teller)
+              teller = int(subprocess.check_output(["git", "rev-list", "--count", "HEAD", "--", *stier], text=True).strip())
+              if m == "waddle":
+                  teller += int(os.environ["WADDLEOS_TELLER"])
+              a["versjon"] = 100 + teller
               a["apk"] = f"{m}.apk"
               shutil.copy(f"{m}/build/outputs/apk/release/{m}-release.apk", f"ut/{m}.apk")
           json.dump([a for a in apper if "modul" in a], open("ut/apper.json", "w"), ensure_ascii=False, indent=2)
