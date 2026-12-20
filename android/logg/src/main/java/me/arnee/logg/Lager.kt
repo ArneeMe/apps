@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import org.json.JSONObject
 
 object Lager {
     private fun prefs(k: Context) = k.getSharedPreferences("logg", Context.MODE_PRIVATE)
@@ -17,12 +18,28 @@ object Lager {
 
     fun ventende(k: Context): List<File> = venter(k).listFiles { f -> f.name.endsWith(".wav") }.orEmpty().sortedBy { it.name }
 
+    val felter = linkedMapOf(
+        "Tittel på dagen" to "En kort tittel som oppsummerer dagen, høyst seks ord.",
+        "Høydepunkt" to "Det beste eller viktigste som skjedde i dag, i én setning.",
+    )
+
     fun dag(k: Context, navn: String) = File(mappe(k), navn)
+
+    fun felter(k: Context, dag: String): Map<String, String> {
+        val fil = File(mappe(k), "$dag.json")
+        val o = runCatching { JSONObject(fil.readText()) }.getOrNull() ?: return emptyMap()
+        return felter.keys.associateWith { o.optString(it) }.filterValues { it.isNotBlank() }
+    }
+
+    fun settFelter(k: Context, dag: String, verdier: Map<String, String>?) {
+        val fil = File(mappe(k), "$dag.json")
+        if (verdier == null) fil.delete() else fil.writeText(JSONObject(verdier).toString())
+    }
 
     fun dager(k: Context): List<File> = mappe(k).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
 
     @Synchronized
-    fun skriv(k: Context, tid: Long, tekst: String, fortsett: Boolean = false) {
+    fun skriv(k: Context, tid: Long, tekst: String, fortsett: Boolean = false): String {
         val nar = Instant.ofEpochMilli(tid).atZone(ZoneId.systemDefault())
         val fil = File(mappe(k), "${nar.toLocalDate()}.txt")
         if (fortsett && prefs(k).getLong("sist", 0) == tid && fil.exists()) {
@@ -32,6 +49,7 @@ object Lager {
             fil.appendText("$klokka\n${tekst.trim()}\n\n")
         }
         prefs(k).edit().putLong("sist", tid).apply()
+        return nar.toLocalDate().toString()
     }
 
     fun adresse(k: Context) = prefs(k).getString("adresse", "").orEmpty()

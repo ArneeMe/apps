@@ -51,13 +51,30 @@ object Sender {
         val adresse = Lager.adresse(k)
         val nokkel = Lager.nokkel(k)
         if (adresse.isEmpty() || nokkel.isEmpty()) return "Sett opp PC-en først. Opptaket venter."
+        val dager = linkedSetOf<String>()
+        var feil: String? = null
         for (f in Lager.ventende(k).filter { it != Opptak.aktiv?.naa }) {
             val r = runCatching { Server.tekst(adresse, nokkel, f.readBytes()) }
-            val tekst = r.getOrNull() ?: return "Fikk ikke skrevet ned: ${r.exceptionOrNull()?.message}"
+            val tekst = r.getOrNull()
+            if (tekst == null) {
+                feil = "Fikk ikke skrevet ned: ${r.exceptionOrNull()?.message}"
+                break
+            }
             val deler = f.name.removeSuffix(".wav").split("-")
-            if (tekst.isNotBlank()) Lager.skriv(k, deler[0].toLong(), tekst, (deler.getOrNull(1)?.toInt() ?: 0) > 0)
+            if (tekst.isNotBlank()) dager += Lager.skriv(k, deler[0].toLong(), tekst, (deler.getOrNull(1)?.toInt() ?: 0) > 0)
             f.delete()
+            oppdater()
         }
-        return null
+        dager.forEach { fyll(k, it) }
+        return feil
+    }
+
+    fun fyll(k: Context, dag: String) {
+        val tekst = Lager.dag(k, "$dag.txt").takeIf { it.exists() }?.readText().orEmpty()
+        if (tekst.isBlank()) return Lager.settFelter(k, dag, null)
+        runCatching { Server.felter(Lager.adresse(k), Lager.nokkel(k), tekst, Lager.felter) }.onSuccess {
+            Lager.settFelter(k, dag, it)
+            oppdater()
+        }
     }
 }
