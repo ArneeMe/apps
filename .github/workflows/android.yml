@@ -4,8 +4,6 @@ on:
   push:
     paths: ["android/**", "zkp/**", ".github/workflows/android.yml"]
   workflow_dispatch:
-  schedule:
-    - cron: "23 */6 * * *"
 
 permissions:
   contents: write
