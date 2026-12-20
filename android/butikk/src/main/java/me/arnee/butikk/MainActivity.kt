@@ -121,6 +121,9 @@ class MainActivity : Activity() {
             }
             addView(ui.button(k, "Oppdater") { last() })
         }
+        val rot = findViewById<android.view.ViewGroup>(android.R.id.content)
+        val rullet = (rot.getChildAt(0) as? android.widget.ScrollView)?.scrollY ?: 0
         ui.screen(this, innhold)
+        (rot.getChildAt(0) as? android.widget.ScrollView)?.let { it.post { it.scrollTo(0, rullet) } }
     }
 }
