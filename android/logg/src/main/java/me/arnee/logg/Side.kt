@@ -4,11 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
-import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.view.WindowManager
 import android.widget.ScrollView
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
@@ -18,11 +16,6 @@ open class Side : Activity() {
 
     private object Teller {
         var synlige = 0
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onStart() {
