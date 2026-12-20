@@ -31,6 +31,7 @@ class DagActivity : Side() {
                 addView(ui.button(k, "Slett") {
                     slettet = true
                     fil.delete()
+                    Lager.settFelter(k, fil.name.removeSuffix(".txt"), null)
                     finish()
                 })
             })
@@ -42,6 +43,11 @@ class DagActivity : Side() {
         super.onPause()
         if (slettet) return
         val tekst = felt.text.toString()
-        if (tekst.isBlank()) fil.delete() else if (!fil.exists() || fil.readText() != tekst) fil.writeText(tekst)
+        val endret = if (fil.exists()) fil.readText() != tekst else tekst.isNotBlank()
+        if (!endret) return
+        if (tekst.isBlank()) fil.delete() else fil.writeText(tekst)
+        val app = applicationContext
+        val dag = fil.name.removeSuffix(".txt")
+        Thread { Sender.fyll(app, dag) }.start()
     }
 }

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,6 +18,8 @@ OPPSETT = Path(os.environ.get("LOGG_OPPSETT", Path.home() / ".config/logg"))
 PORT = int(os.environ.get("LOGG_PORT", "7778"))
 MAKS = 50 * 1024 * 1024
 SALT = b"arnee-logg"
+OLLAMA = os.environ.get("LOGG_OLLAMA", "http://127.0.0.1:11434")
+MODELL = os.environ.get("LOGG_MODELL", "")
 STOY = ("Loading audio file:", "Audio format:", "Processing ")
 brukt = {}
 las = threading.Lock()
@@ -40,16 +43,16 @@ def oppsett(passord=None):
     print(f"Lagret. Bruk samme passord i appen, og adressen {socket.gethostname()}:{PORT} eller PC-ens IP med :{PORT}.")
 
 
-def gyldig(nokkel, tid, signatur, sum):
+def gyldig(nokkel, tid, signatur, sum, hva):
     na = time.time()
-    if abs(na - tid) > 60 or tid in brukt:
+    if abs(na - tid) > 60 or signatur in brukt:
         return False
-    riktig = hmac.new(nokkel, f"logg:{tid}:{sum}".encode(), hashlib.sha256).hexdigest()
+    riktig = hmac.new(nokkel, f"{hva}:{tid}:{sum}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(riktig, signatur):
         return False
     for t in [t for t, nar in brukt.items() if na - nar > 120]:
         del brukt[t]
-    brukt[tid] = na
+    brukt[signatur] = na
     return True
 
 
@@ -62,6 +65,40 @@ def skriv_ned(lyd):
         linjer = r.stderr.strip().splitlines()
         raise RuntimeError(linjer[-1] if linjer else "voxtype feilet")
     return "\n".join(l for l in r.stdout.splitlines() if not l.startswith(STOY)).strip()
+
+
+
+def ollama(sti, kropp=None):
+    data = None if kropp is None else json.dumps(kropp).encode()
+    foresporsel = urllib.request.Request(OLLAMA + sti, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(foresporsel, timeout=300) as svar:
+        return json.loads(svar.read())
+
+
+def modell():
+    if MODELL:
+        return MODELL
+    navn = [m["name"] for m in ollama("/api/tags").get("models", []) if "embed" not in m["name"]]
+    if not navn:
+        raise RuntimeError("Ollama har ingen modeller. Last ned en med ollama pull, eller sett LOGG_MODELL.")
+    return navn[0]
+
+
+def fyll_ut(tekst, felter):
+    skjema = {"type": "object", "properties": {n: {"type": "string"} for n in felter}, "required": list(felter)}
+    liste = "\n".join(f"- {n}: {b}" for n, b in felter.items())
+    svar = ollama("/api/chat", {
+        "model": modell(),
+        "stream": False,
+        "format": skjema,
+        "options": {"temperature": 0.2},
+        "messages": [
+            {"role": "system", "content": "Du fyller ut felter for en dagbok på norsk bokmål. Bruk bare det som står i loggen. Svar med JSON."},
+            {"role": "user", "content": f"Felter:\n{liste}\n\nDagens logg:\n{tekst}"},
+        ],
+    })
+    data = json.loads(svar["message"]["content"])
+    return {n: str(data.get(n, "")).strip() for n in felter}
 
 
 class Svar(BaseHTTPRequestHandler):
@@ -79,7 +116,8 @@ class Svar(BaseHTTPRequestHandler):
         self.svar(404, {})
 
     def do_POST(self):
-        if self.path != "/tekst":
+        hva = {"/tekst": "logg", "/felter": "felter"}.get(self.path)
+        if hva is None:
             return self.svar(404, {})
         try:
             lengde = int(self.headers.get("Content-Length", 0))
@@ -91,9 +129,17 @@ class Svar(BaseHTTPRequestHandler):
             return self.svar(413, {"feil": "Opptaket er for stort"})
         lyd = self.rfile.read(lengde)
         nokkel = bytes.fromhex((OPPSETT / "nokkel").read_text().strip())
-        if not gyldig(nokkel, tid, signatur, hashlib.sha256(lyd).hexdigest()):
+        if not gyldig(nokkel, tid, signatur, hashlib.sha256(lyd).hexdigest(), hva):
             print(f"avvist fra {self.client_address[0]}", flush=True)
             return self.svar(403, {"feil": "Feil passord, eller klokka på telefonen går feil"})
+        if hva == "felter":
+            try:
+                kropp = json.loads(lyd)
+                felter = fyll_ut(str(kropp["tekst"]), {str(n): str(b) for n, b in kropp["felter"].items()})
+            except Exception as e:
+                print(f"fikk ikke fylt ut felter: {e}", flush=True)
+                return self.svar(500, {"feil": str(e)})
+            return self.svar(200, {"felter": felter})
         try:
             tekst = skriv_ned(lyd)
         except Exception as e:

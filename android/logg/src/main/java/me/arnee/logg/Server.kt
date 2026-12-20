@@ -32,23 +32,32 @@ object Server {
         JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("navn").ifEmpty { "PC-en" }
     }.getOrNull()
 
-    fun tekst(adresse: String, nokkel: String, lyd: ByteArray): String {
+    fun tekst(adresse: String, nokkel: String, lyd: ByteArray): String =
+        send(adresse, nokkel, "/tekst", "logg", lyd, "audio/wav").optString("tekst")
+
+    fun felter(adresse: String, nokkel: String, tekst: String, felter: Map<String, String>): Map<String, String> {
+        val kropp = JSONObject().put("tekst", tekst).put("felter", JSONObject(felter)).toString().toByteArray()
+        val svar = send(adresse, nokkel, "/felter", "felter", kropp, "application/json").getJSONObject("felter")
+        return felter.keys.associateWith { svar.optString(it) }
+    }
+
+    private fun send(adresse: String, nokkel: String, sti: String, hva: String, kropp: ByteArray, type: String): JSONObject {
         val tid = System.currentTimeMillis() / 1000
-        val sum = MessageDigest.getInstance("SHA-256").digest(lyd).joinToString("") { "%02x".format(it) }
+        val sum = MessageDigest.getInstance("SHA-256").digest(kropp).joinToString("") { "%02x".format(it) }
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(nokkel.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), "HmacSHA256")) }
-        val signatur = mac.doFinal("logg:$tid:$sum".toByteArray()).joinToString("") { "%02x".format(it) }
-        val c = apne(adresse(adresse) + "/tekst", 300_000)
+        val signatur = mac.doFinal("$hva:$tid:$sum".toByteArray()).joinToString("") { "%02x".format(it) }
+        val c = apne(adresse(adresse) + sti, 300_000)
         c.requestMethod = "POST"
         c.doOutput = true
-        c.setFixedLengthStreamingMode(lyd.size)
-        c.setRequestProperty("Content-Type", "audio/wav")
+        c.setFixedLengthStreamingMode(kropp.size)
+        c.setRequestProperty("Content-Type", type)
         c.setRequestProperty("X-Tid", tid.toString())
         c.setRequestProperty("X-Signatur", signatur)
-        c.outputStream.use { it.write(lyd) }
+        c.outputStream.use { it.write(kropp) }
         if (c.responseCode != 200) {
             val feil = runCatching { JSONObject(c.errorStream.bufferedReader().use { it.readText() }).optString("feil") }.getOrNull()
             throw IllegalStateException(feil?.ifEmpty { null } ?: "PC-en svarte ${c.responseCode}")
         }
-        return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("tekst")
+        return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
     }
 }

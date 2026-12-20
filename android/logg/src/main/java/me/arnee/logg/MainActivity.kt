@@ -89,15 +89,20 @@ class MainActivity : Side() {
             addView(ui.button(k, "Legg til") {
                 val tekst = tekstfelt.text.toString()
                 if (tekst.isBlank()) return@button
-                Lager.skriv(k, System.currentTimeMillis(), tekst)
+                val dag = Lager.skriv(k, System.currentTimeMillis(), tekst)
                 tekstfelt.setText("")
                 vis()
+                val app = applicationContext
+                Thread { Sender.fyll(app, dag) }.start()
             }, bred)
             Lager.dager(k).take(14).forEach { f ->
                 val navn = f.name
                 addView(Deler.verdi(k, navn.removeSuffix(".txt"), "Rediger") {
                     startActivity(Intent(k, DagActivity::class.java).putExtra("navn", navn))
                 })
+                Lager.felter(k, navn.removeSuffix(".txt")).forEach { (felt, verdi) ->
+                    addView(ui.text(k, "$felt: $verdi", muted = true))
+                }
                 addView(ui.text(k, f.readText().trim()))
             }
             addView(ui.text(k, "Oppsett", WaddleTokens.TEXT_LG, bold = true))
