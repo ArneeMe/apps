@@ -17,5 +17,5 @@
   {"modul": "chat", "navn": "Chat", "pakke": "me.arnee.chat", "ikon": "robot-face", "farge": "magenta", "om": "Skriv med en språkmodell på din egen PC. Samtalene ligger på telefonen, og appen husker det viktige i lange samtaler.", "adb": []},
   {"modul": "pc", "navn": "PC", "pakke": "me.arnee.pc", "ikon": "power", "farge": "bright-red", "om": "Slå av PC-en hjemme fra mobilen, med passord. PC-en må kjøre av.py.", "adb": []},
   {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
-  {"navn": "Waddle", "pakke": "me.arnee.waddle", "om": "Meldinger, kart og SOS med Waddle-gruppen. Fra ArneeMe/waddleos.", "kilde": "https://github.com/ArneeMe/waddleos/releases/download/waddle-latest/waddle-mobil", "adb": []}
+  {"modul": "waddle", "navn": "Waddle", "pakke": "me.arnee.waddle", "ikon": "message", "farge": "bright-magenta", "om": "Meldinger, kart og SOS med Waddle-gruppen.", "adb": []}
 ]
