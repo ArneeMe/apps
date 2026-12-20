@@ -17,6 +17,7 @@ OPPSETT = Path(os.environ.get("LOGG_OPPSETT", Path.home() / ".config/logg"))
 PORT = int(os.environ.get("LOGG_PORT", "7778"))
 MAKS = 50 * 1024 * 1024
 SALT = b"arnee-logg"
+STOY = ("Loading audio file:", "Audio format:", "Processing ")
 brukt = {}
 las = threading.Lock()
 
@@ -60,7 +61,7 @@ def skriv_ned(lyd):
     if r.returncode != 0:
         linjer = r.stderr.strip().splitlines()
         raise RuntimeError(linjer[-1] if linjer else "voxtype feilet")
-    return r.stdout.strip()
+    return "\n".join(l for l in r.stdout.splitlines() if not l.startswith(STOY)).strip()
 
 
 class Svar(BaseHTTPRequestHandler):
