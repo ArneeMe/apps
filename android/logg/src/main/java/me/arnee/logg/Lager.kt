@@ -22,10 +22,16 @@ object Lager {
     fun dager(k: Context): List<File> = mappe(k).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
 
     @Synchronized
-    fun skriv(k: Context, tid: Long, tekst: String) {
+    fun skriv(k: Context, tid: Long, tekst: String, fortsett: Boolean = false) {
         val nar = Instant.ofEpochMilli(tid).atZone(ZoneId.systemDefault())
-        val klokka = "%02d:%02d".format(nar.hour, nar.minute)
-        File(mappe(k), "${nar.toLocalDate()}.txt").appendText("$klokka\n${tekst.trim()}\n\n")
+        val fil = File(mappe(k), "${nar.toLocalDate()}.txt")
+        if (fortsett && prefs(k).getLong("sist", 0) == tid && fil.exists()) {
+            fil.writeText("${fil.readText().trimEnd()} ${tekst.trim()}\n\n")
+        } else {
+            val klokka = "%02d:%02d".format(nar.hour, nar.minute)
+            fil.appendText("$klokka\n${tekst.trim()}\n\n")
+        }
+        prefs(k).edit().putLong("sist", tid).apply()
     }
 
     fun adresse(k: Context) = prefs(k).getString("adresse", "").orEmpty()

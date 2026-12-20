@@ -7,14 +7,11 @@ import android.text.InputType
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import java.io.File
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class MainActivity : Side() {
-    private var opptak: Opptak? = null
-    private var sender = false
     private var sjekket = false
     private var navn: String? = null
     private var melding = ""
@@ -22,12 +19,13 @@ class MainActivity : Side() {
 
     override fun onResume() {
         super.onResume()
+        Sender.endret = { vis() }
         sjekk()
     }
 
-    override fun onStop() {
-        if (opptak != null) stopp()
-        super.onStop()
+    override fun onPause() {
+        Sender.endret = null
+        super.onPause()
     }
 
     private fun sjekk() {
@@ -46,14 +44,16 @@ class MainActivity : Side() {
     }
 
     private fun trykk() {
-        if (opptak != null) return stopp()
+        if (Opptak.aktiv != null) {
+            stopService(Intent(this, Tjeneste::class.java))
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
             return
         }
-        opptak = Opptak(File(Lager.venter(this), "${System.currentTimeMillis()}.wav")).also { it.start() }
-        melding = "Tar opp …"
-        vis()
+        melding = ""
+        startForegroundService(Intent(this, Tjeneste::class.java))
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -63,69 +63,26 @@ class MainActivity : Side() {
         vis()
     }
 
-    private fun stopp() {
-        val o = opptak ?: return
-        opptak = null
-        melding = "Lagrer …"
-        vis()
-        Thread {
-            o.stopp()
-            runOnUiThread { send() }
-        }.start()
-    }
-
-    private fun send() {
-        if (sender) return
-        val adresse = Lager.adresse(this)
-        val nokkel = Lager.nokkel(this)
-        if (adresse.isEmpty() || nokkel.isEmpty()) {
-            melding = "Sett opp PC-en først. Opptaket venter."
-            return vis()
-        }
-        val filer = Lager.ventende(this).filter { it != opptak?.fil }
-        if (filer.isEmpty()) return
-        sender = true
-        melding = "Skriver ned …"
-        vis()
-        val k = applicationContext
-        Thread {
-            var feil: String? = null
-            for (f in filer) {
-                val r = runCatching { Server.tekst(adresse, nokkel, f.readBytes()) }
-                val tekst = r.getOrNull()
-                if (tekst == null) {
-                    feil = r.exceptionOrNull()?.message
-                    break
-                }
-                if (tekst.isNotBlank()) Lager.skriv(k, f.name.removeSuffix(".wav").toLong(), tekst)
-                f.delete()
-            }
-            runOnUiThread {
-                sender = false
-                melding = feil?.let { "Fikk ikke skrevet ned: $it" } ?: ""
-                vis()
-            }
-        }.start()
-    }
-
     private fun vis() {
         val ui = WaddleUi
         val k = this
         val bred = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val adresse = Lager.adresse(k)
         val harNokkel = Lager.harNokkel(k)
-        val ventende = Lager.ventende(k).filter { it != opptak?.fil }
+        val tar = Opptak.aktiv != null
+        val ventende = Lager.ventende(k).filter { it != Opptak.aktiv?.naa }
+        val status = if (tar) "Tar opp …" else melding.ifEmpty { Sender.melding }
         val felt = Deler.felt(k, "192.168.1.50").apply { setText(adresse) }
         val passord = Deler.felt(k, if (harNokkel) "Passord lagret, skriv for å bytte" else "Passord").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         side(rulle(ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Logg"))
-            addView(ui.button(k, if (opptak != null) "Stopp" else "Ta opp", primary = true) { trykk() }, bred)
-            if (melding.isNotEmpty()) addView(ui.text(k, melding, muted = true))
-            if (ventende.isNotEmpty() && !sender && opptak == null) {
+            addView(ui.button(k, if (tar) "Stopp" else "Ta opp", primary = true) { trykk() }, bred)
+            if (status.isNotEmpty()) addView(ui.text(k, status, muted = true))
+            if (ventende.isNotEmpty() && !Sender.aktiv() && !tar) {
                 addView(ui.text(k, "${ventende.size} opptak venter.", muted = true))
-                addView(ui.button(k, "Prøv igjen") { send() }, bred)
+                addView(ui.button(k, "Prøv igjen") { Sender.send(applicationContext) }, bred)
             }
             val tekstfelt = (skriv ?: Deler.felt(k, "Skriv et innslag", flerlinje = true).also { skriv = it }).also { (it.parent as? ViewGroup)?.removeView(it) }
             addView(tekstfelt)
