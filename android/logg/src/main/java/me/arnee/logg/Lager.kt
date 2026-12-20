@@ -17,6 +17,8 @@ object Lager {
 
     fun ventende(k: Context): List<File> = venter(k).listFiles { f -> f.name.endsWith(".wav") }.orEmpty().sortedBy { it.name }
 
+    fun dag(k: Context, navn: String) = File(mappe(k), navn)
+
     fun dager(k: Context): List<File> = mappe(k).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
 
     @Synchronized

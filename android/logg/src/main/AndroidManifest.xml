@@ -21,6 +21,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".DagActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".LaasActivity"
             android:excludeFromRecents="true"
             android:exported="false"

@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.text.InputType
+import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import java.io.File
 import me.arnee.design.WaddleTokens
@@ -16,6 +18,7 @@ class MainActivity : Side() {
     private var sjekket = false
     private var navn: String? = null
     private var melding = ""
+    private var skriv: EditText? = null
 
     override fun onResume() {
         super.onResume()
@@ -124,9 +127,21 @@ class MainActivity : Side() {
                 addView(ui.text(k, "${ventende.size} opptak venter.", muted = true))
                 addView(ui.button(k, "Prøv igjen") { send() }, bred)
             }
+            val tekstfelt = (skriv ?: Deler.felt(k, "Skriv et innslag", flerlinje = true).also { skriv = it }).also { (it.parent as? ViewGroup)?.removeView(it) }
+            addView(tekstfelt)
+            addView(ui.button(k, "Legg til") {
+                val tekst = tekstfelt.text.toString()
+                if (tekst.isBlank()) return@button
+                Lager.skriv(k, System.currentTimeMillis(), tekst)
+                tekstfelt.setText("")
+                vis()
+            }, bred)
             Lager.dager(k).take(14).forEach { f ->
-                addView(ui.text(k, f.name.removeSuffix(".txt"), WaddleTokens.TEXT_LG, bold = true))
-                addView(ui.text(k, f.readText().trim()).apply { setTextIsSelectable(true) })
+                val navn = f.name
+                addView(Deler.verdi(k, navn.removeSuffix(".txt"), "Rediger") {
+                    startActivity(Intent(k, DagActivity::class.java).putExtra("navn", navn))
+                })
+                addView(ui.text(k, f.readText().trim()))
             }
             addView(ui.text(k, "Oppsett", WaddleTokens.TEXT_LG, bold = true))
             addView(ui.text(k, when {
