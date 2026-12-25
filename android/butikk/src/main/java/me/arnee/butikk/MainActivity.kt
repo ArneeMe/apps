@@ -1,6 +1,7 @@
 package me.arnee.butikk
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -13,6 +14,27 @@ class MainActivity : Activity() {
     private var feil: String? = null
     private val henter = mutableSetOf<String>()
     private val apne = mutableSetOf<String>()
+    private var visSkjulte = false
+    private val skjulte get() = getSharedPreferences("butikk", MODE_PRIVATE).getStringSet("skjulte", emptySet())!!
+
+    private fun skjul(pakke: String, skjult: Boolean) {
+        val ny = if (skjult) skjulte + pakke else skjulte - pakke
+        getSharedPreferences("butikk", MODE_PRIVATE).edit().putStringSet("skjulte", ny).apply()
+        vis()
+    }
+
+    private fun hjelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Om Butikk")
+            .setMessage(
+                "Her ligger Arnes egne apper. De bygges fra det åpne repoet ArneeMe/apps på GitHub.\n\n" +
+                    "Første gang du installerer, spør Android om Butikk får installere apper. Si ja, så går resten av seg selv.\n\n" +
+                    "Trykk på en app for å se hva den gjør. Apper du ikke vil ha, kan du skjule.\n\n" +
+                    "Noen apper viser adb-kommandoer. De gir ekstra tilganger og er valgfrie. De kjøres fra en PC med telefonen koblet til med USB og USB-feilsøking på."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,7 +101,7 @@ class MainActivity : Activity() {
         val ui = WaddleUi
         val k = this
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, "Butikk"))
+            addView(Deler.tittel(k, "Butikk", "info-box", "Hjelp") { hjelp() })
             if (!packageManager.canRequestPackageInstalls()) {
                 addView(ui.box(k).apply {
                     addView(ui.listRow(k, "Installering", "Butikk trenger lov til å installere apper.", iconName = "download"))
@@ -95,8 +117,11 @@ class MainActivity : Activity() {
                 else -> {
                     val antall = liste.count { (Katalog.installert(k, it.pakke) ?: Long.MAX_VALUE) < it.versjon && it.pakke !in henter }
                     if (antall > 0) addView(ui.button(k, "Oppdater alle ($antall)", primary = true) { oppdaterAlle(liste) })
+                    val skjult = skjulte
+                    val synlige = liste.filter { it.pakke !in skjult || Katalog.installert(k, it.pakke) != null }
+                    val gjemt = liste - synlige.toSet()
                     addView(ui.box(k).apply {
-                    liste.forEachIndexed { i, app ->
+                    (if (visSkjulte) liste else synlige).forEachIndexed { i, app ->
                         if (i > 0) addView(ui.divider(k))
                         val har = Katalog.installert(k, app.pakke)
                         val status = when {
@@ -112,11 +137,21 @@ class MainActivity : Activity() {
                         if (app.pakke !in henter && (har == null || har < app.versjon)) {
                             addView(ui.button(k, if (har == null) "Installer" else "Oppdater") { installer(app) })
                         }
+                        if (app.pakke in apne && har != null) packageManager.getLaunchIntentForPackage(app.pakke)?.let { start ->
+                            if (app.pakke != packageName) addView(ui.button(k, "Åpne") { startActivity(start) })
+                        }
+                        if (app.pakke in apne && har == null) {
+                            addView(ui.button(k, if (app.pakke in skjult) "Vis i lista" else "Skjul") { skjul(app.pakke, app.pakke !in skjult) })
+                        }
                         if (app.pakke in apne && har != null && app.adb.isNotEmpty()) {
-                            addView(ui.text(k, "Tilgang fra PC:\n" + app.adb.joinToString("\n"), WaddleTokens.TEXT_SM, muted = true).apply { setTextIsSelectable(true) })
+                            addView(ui.text(k, "Valgfritt. Gir ekstra tilganger, kjøres fra en PC med adb:\n" + app.adb.joinToString("\n"), WaddleTokens.TEXT_SM, muted = true).apply { setTextIsSelectable(true) })
                         }
                     }
                 })
+                    if (gjemt.isNotEmpty()) addView(Deler.klikkbar(ui.text(k, if (visSkjulte) "Ikke vis skjulte apper" else "Vis skjulte apper (${gjemt.size})", muted = true)) {
+                        visSkjulte = !visSkjulte
+                        vis()
+                    })
                 }
             }
             addView(ui.button(k, "Oppdater") { last() })
