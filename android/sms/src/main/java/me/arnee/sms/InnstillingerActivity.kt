@@ -77,7 +77,7 @@ class InnstillingerActivity : Activity() {
 
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Liste", WaddleTokens.TEXT_LG, bold = true))
-                addView(bryter("Bytt sveiperetning", "Til venstre arkiverer, til høyre sletter.", "bytt_sveip", Innstillinger.byttSveip(k)))
+                addView(bryter("Bytt sveiperetning", if (Innstillinger.byttSveip(k)) "Sveip til høyre for å slette, til venstre for å arkivere." else "Sveip til høyre for å arkivere, til venstre for å slette.", "bytt_sveip", Innstillinger.byttSveip(k)))
             })
 
             addView(ui.box(k).apply {
