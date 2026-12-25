@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         ui.screen(k, ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Telefon", "settings-cog", "Innstillinger") { startActivity(Intent(k, InnstillingerActivity::class.java)) })
             if (!Data.standard(k)) addView(ui.box(k).apply {
-                addView(ui.text(k, "Telefon er ikke standard telefonapp. Da kan den ringe ut, men ikke ta imot samtaler.", muted = true))
+                addView(ui.text(k, "Telefon er ikke standard telefonapp ennå. Den kan ringe ut, men samtaler inn går til den gamle appen. Trykk under og velg Telefon.", muted = true))
                 addView(ui.button(k, "Gjør til standard", primary = true) { gjorStandard() })
             })
             Samtaler.gjeldende()?.let {
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         val sifre = q.filter { it.isDigit() }
         val liste = kontakter.filter { q.isEmpty() || it.navn.lowercase().contains(q) || (sifre.isNotEmpty() && it.nummer.filter { c -> c.isDigit() }.contains(sifre)) }.take(150)
         if (liste.isEmpty()) {
-            boks.addView(ui.text(k, if (Data.har(k, android.Manifest.permission.READ_CONTACTS)) "Ingen kontakter." else "Telefon får ikke lese kontaktene.", muted = true))
+            boks.addView(ui.text(k, if (!Data.har(k, android.Manifest.permission.READ_CONTACTS)) "Telefon får ikke lese kontaktene." else if (q.isNotEmpty()) "Ingen treff." else "Ingen kontakter.", muted = true))
             return
         }
         liste.forEachIndexed { i, c ->

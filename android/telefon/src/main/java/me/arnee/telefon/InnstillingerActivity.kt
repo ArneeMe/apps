@@ -66,6 +66,8 @@ class InnstillingerActivity : Activity() {
                 })
             })
             addView(ui.text(k, "Ringetonen er den du har valgt i telefonens lydinnstillinger. Blokkerte numre gjelder for alle apper.", muted = true))
+            addView(ui.text(k, "Snarveier", WaddleTokens.TEXT_LG, bold = true))
+            addView(ui.text(k, "Hold inne 0 for +. Hold inne Slett for å tømme nummeret. Trykk Ring med tomt nummer for å hente det siste du ringte.", muted = true))
         })
     }
 }
