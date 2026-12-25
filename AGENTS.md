@@ -175,6 +175,7 @@ Gjenstår:
 - Tele-linsen vises når `supportAutoTrackStream` er på. Direktebildet er `Preview_01_autotrack` eller kanal 2, og opptakene søkes med `iLogicChannel`. `Kobling.kt` prøver strømmene i tur og orden og husker den som virket.
 - `Rtsp.kt` er RTSP over TCP med Digest, `Pakker.kt` setter sammen H.264 og H.265, og `Dekoder.kt` viser bildet med `MediaCodec`. Ingen lyd.
 - `Styring.kt` sender `Stop` når knappen slippes eller appen forlates, og prøver tre ganger. Alle kall til kameraet går i én kø i `Okt`, så `Stop` aldri går før starten.
+- «Snu bildet» under Oppsett snur bildet 180 grader i kameraet med `SetIsp`, så opptakene snus også.
 - Klipp lastes ned til `cacheDir` før de spilles, og slettes etterpå.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, zoom, lagring av posisjoner og nedlasting av klipp.

@@ -91,6 +91,15 @@ class ApiTest {
     }
 
     @Test
+    fun snurBildetOgBeholderResten() {
+        api.snu()
+        val isp = falsk.kall.last().getJSONObject("param").getJSONObject("Isp")
+        assertEquals(1, isp.getInt("rotation"))
+        assertEquals(1, isp.getInt("mirroring"))
+        assertEquals("Auto", isp.getString("dayNight"))
+    }
+
+    @Test
     fun posisjoner() {
         assertEquals(listOf(Punkt(0, "Port")), api.punkter())
         api.lagrePunkt("Hage")

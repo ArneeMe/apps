@@ -54,6 +54,13 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         kall("StartZoomFocus", JSONObject().put("ZoomFocus", kanal(0).put("op", "ZoomPos").put("pos", pos)))
     }
 
+    fun snu() {
+        val isp = kall("GetIsp", kanal(0)).getJSONObject("value").optJSONObject("Isp")
+        if (isp == null || !isp.has("rotation") || !isp.has("mirroring")) throw Feil.stottesIkke("å snu bildet")
+        listOf("rotation", "mirroring").forEach { isp.put(it, 1 - isp.getInt(it)) }
+        kall("SetIsp", JSONObject().put("Isp", isp))
+    }
+
     fun punkter(): List<Punkt> = allePunkter().filter { it.optInt("enable") == 1 }
         .map { Punkt(it.optInt("id"), it.optString("name")) }
 
@@ -243,6 +250,8 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             "StartZoomFocus" to "zoom",
             "GetPtzPreset" to "faste posisjoner",
             "SetPtzPreset" to "å lagre posisjoner",
+            "GetIsp" to "å snu bildet",
+            "SetIsp" to "å snu bildet",
             "Search" to "søk i opptak",
         )
     }

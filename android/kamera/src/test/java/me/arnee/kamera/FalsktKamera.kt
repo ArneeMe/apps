@@ -103,7 +103,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             "GetZoomFocus" -> JSONObject("""{"cmd":"$cmd","code":0,"value":{"ZoomFocus":{"channel":0,"zoom":{"pos":4},"focus":{"pos":1}}},"range":{"ZoomFocus":{"zoom":{"pos":{"min":0,"max":33}},"focus":{"pos":{"min":0,"max":223}}}}}""")
             "GetPtzPreset" -> ok("""{"PtzPreset":[{"channel":0,"enable":1,"id":0,"name":"Port"},{"channel":0,"enable":0,"id":1,"name":""}]}""")
             "GetHddInfo" -> ok("""{"HddInfo":[{"capacity":1000,"mount":1,"format":1,"size":10}]}""")
-            "PtzCtrl", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
+            "GetIsp" -> ok("""{"Isp":{"channel":0,"dayNight":"Auto","rotation":0,"mirroring":0}}""")
+            "PtzCtrl", "SetIsp", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
             "Search" -> if (p.getJSONObject("Search").getInt("onlyStatus") == 1) {
                 ok("""{"SearchResult":{"channel":0,"Status":[{"mon":12,"table":"0000000000000000000000010000001","year":2026}]}}""")
             } else {
