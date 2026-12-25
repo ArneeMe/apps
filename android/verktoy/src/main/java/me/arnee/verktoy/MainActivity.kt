@@ -1,6 +1,7 @@
 package me.arnee.verktoy
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
@@ -22,18 +23,33 @@ class MainActivity : Activity() {
     private fun vis() {
         val ui = WaddleUi
         val innhold = ui.column(this, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(this@MainActivity, "Nattmodus"))
+            addView(Deler.tittel(this@MainActivity, "Nattmodus", "info-box", "Hjelp") { hjelp() })
             addView(nattlys())
             addView(tidsplan())
         }
         ui.screen(this, innhold)
     }
 
+    private fun hjelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Slik virker det")
+            .setMessage(
+                "Nattmodus gjør skjermen mørkere, varmere og rødere enn telefonen selv kan.\n\n" +
+                    "Første gang trengs en tilgang som bare kan gis fra en PC:\n" +
+                    "1. Slå på USB-feilsøking under Utvikleralternativer.\n" +
+                    "2. Koble telefonen til PC-en og kjør\n${Nattlys.KOMMANDO}\n\n" +
+                    "Uten den får appen ikke endre lysstyrke og farger, og ingenting her virker. Etterpå ber appen om lov til å vise over andre apper, som trengs for det røde filteret.\n\n" +
+                    "Tidsplanen slår nattmodus på og av hver dag. Hurtigknappen Nattmodus legger du til ved å redigere hurtiginnstillingene."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun nattlys() = WaddleUi.box(this).apply {
         val ui = WaddleUi
         val kontekst = this@MainActivity
         if (!Nattlys.tilgang(kontekst)) {
-            addView(ui.listRow(kontekst, "Nattmodus", "Trenger tilgang. Kjør fra PC:", iconName = "moon"))
+            addView(ui.listRow(kontekst, "Nattmodus", "Trenger en tilgang som bare kan gis fra PC. Uten den virker ingenting. Kjør med telefonen koblet til:", iconName = "moon"))
             addView(ui.text(kontekst, Nattlys.KOMMANDO, WaddleTokens.TEXT_SM, muted = true).apply { setTextIsSelectable(true) })
             return@apply
         }
