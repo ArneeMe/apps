@@ -27,6 +27,12 @@ class Direkte(
     @Volatile
     private var rtsp: Rtsp? = null
 
+    @Volatile
+    private var feilet = 0
+
+    @Volatile
+    private var harVist = false
+
     private val slutt = CountDownLatch(1)
 
     private val trad = Thread { kjor() }
@@ -35,14 +41,15 @@ class Direkte(
 
     fun stopp() {
         stoppet = true
-        rtsp?.close()
+        rtsp?.avslutt()
         slutt.countDown()
+        trad.join(400)
+        rtsp?.close()
         trad.join()
     }
 
     private fun kjor() {
         var stier = kandidater
-        var feilet = 0
         while (!stoppet) {
             try {
                 val sti = Kobling.finn(stier, ::ny, { stoppet }) ?: return
@@ -50,7 +57,7 @@ class Direkte(
                 spill(sti) { feilet = 0 }
             } catch (e: Throwable) {
                 if (stoppet) return
-                if ((e as? Feil)?.type != Feil.Type.KONTAKT || stier.size > 1 || ++feilet > 5) {
+                if ((e as? Feil)?.type != Feil.Type.KONTAKT || stier.size > 1 || ++feilet > (if (harVist) 5 else 2)) {
                     mottaker.feil(this, e)
                     return
                 }
@@ -63,17 +70,14 @@ class Direkte(
     }
 
     private fun spill(sti: String, forste: () -> Unit) {
-        val dekoder = Dekoder(flate, { b, h -> mottaker.storrelse(this, b, h) }, { stoppet })
-        var vist = false
+        val vist = {
+            harVist = true
+            forste()
+            mottaker.spiller(this, sti)
+        }
+        val dekoder = Dekoder(flate, { b, h -> mottaker.storrelse(this, b, h) }, vist, { stoppet })
         try {
-            rtsp!!.les { bilde ->
-                dekoder.ta(bilde)
-                if (!vist) {
-                    vist = true
-                    forste()
-                    mottaker.spiller(this, sti)
-                }
-            }
+            rtsp!!.les(dekoder::ta)
         } finally {
             dekoder.lukk()
         }
