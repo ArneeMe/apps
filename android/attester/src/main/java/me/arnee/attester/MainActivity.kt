@@ -111,6 +111,10 @@ class MainActivity : Activity() {
             orger == null -> {
                 innhold.addView(Attest.merke(k, "attester.no"))
                 innhold.addView(Attest.dempet(k, if (jobber) "Henter" else "Fikk ikke hentet organisasjonene."))
+                if (!jobber) innhold.addView(Attest.kolonne(k).apply {
+                    addView(Attest.knapp(k, "Prøv igjen", primaer = true) { hentAlt() })
+                    addView(Attest.knapp(k, "Logg ut") { loggUt() })
+                })
             }
             o == null || velgOrg -> organisasjoner(innhold)
             valgt != null -> detalj(innhold, o, valgt!!)
@@ -125,7 +129,7 @@ class MainActivity : Activity() {
         innhold.addView(Attest.kolonne(k, AttestTokens.AVSTAND_2).apply {
             addView(Attest.merke(k, "attester.no"))
             addView(Attest.overskrift(k, "Logg inn", AttestTokens.TEKST_TITTEL))
-            addView(Attest.tekst(k, "Bruk samme konto som på nettsiden.", AttestTokens.TEKST_INGRESS, AttestTokens.DEMPET))
+            addView(Attest.tekst(k, "For deg som er admin for en organisasjon på attester.no. Her ser du innsendinger og sletter data. Attestene utstedes på nettsiden. Bruk samme konto som der.", AttestTokens.TEKST_INGRESS, AttestTokens.DEMPET))
         })
         val epost = Attest.epost(k).apply { setText(Api.epost(k)) }
         val passord = Attest.passord(k)
