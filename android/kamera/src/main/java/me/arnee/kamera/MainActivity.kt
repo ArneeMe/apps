@@ -6,15 +6,22 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
-import me.arnee.design.WaddleTokens
-import me.arnee.design.WaddleUi
-import me.arnee.felles.Deler
 
 class MainActivity : Side(), Direkte.Mottaker {
     private lateinit var skjerm: Skjerm
     private lateinit var status: TextView
+    private lateinit var igjen: TextView
+    private lateinit var direkteMerke: TextView
+    private lateinit var fullKnapp: ImageView
+    private lateinit var overlegg: FrameLayout
+    private lateinit var topp: LinearLayout
+    private lateinit var under: ScrollView
     private lateinit var knapper: LinearLayout
     private lateinit var styring: Styring
     private var direkte: Direkte? = null
@@ -38,16 +45,72 @@ class MainActivity : Side(), Direkte.Mottaker {
             },
             { e -> runOnUiThread { melding(Feil.tekst(e)) } },
         )
+        bygg()
+        folgRotasjon()
+    }
+
+    private fun bygg() {
+        val pad = Video.dp(this, VideoTokens.VANLIG)
+        val lite = Video.dp(this, VideoTokens.LITE)
         skjerm = Skjerm(this, ::spill, ::stans)
-        status = WaddleUi.text(this, "", muted = true)
-        knapper = WaddleUi.column(this, WaddleTokens.SPACE_6)
-        WaddleUi.screen(this, WaddleUi.column(this, WaddleTokens.SPACE_4).apply {
-            addView(Deler.tittel(this@MainActivity, "Kamera", "gear", "Sett opp") { startActivity(Intent(this@MainActivity, OppsettActivity::class.java)) })
-            addView(skjerm, bred.apply { gravity = Gravity.CENTER_HORIZONTAL })
+        direkteMerke = Video.tekst(this, "● DIREKTE", VideoTokens.LITEN_TEKST, fet = true).apply {
+            setTextColor(VideoTokens.DIREKTE)
+            background = Video.flate(context, VideoTokens.SLOR, VideoTokens.LITE)
+            setPadding(lite, lite / 2, lite, lite / 2)
+            visibility = View.GONE
+        }
+        status = Video.tekst(this, "").apply { gravity = Gravity.CENTER }
+        igjen = Video.knapp(this, "Prøv igjen", true) {
+            Okt.api(this).provIgjen()
+            koble()
+        }
+        fullKnapp = Video.ikon(this, R.drawable.v_fullskjerm, "Fullskjerm", bunn = VideoTokens.SLOR) { byttFull() }
+        overlegg = FrameLayout(this)
+        val hel = FrameLayout.LayoutParams.MATCH_PARENT
+        val passe = FrameLayout.LayoutParams.WRAP_CONTENT
+        fun plass(hvor: Int) = FrameLayout.LayoutParams(passe, passe, hvor).apply { setMargins(lite, lite, lite, lite) }
+        skjerm.addView(Video.kolonne(this, VideoTokens.LITE).apply {
+            gravity = Gravity.CENTER
+            setPadding(pad * 2, 0, pad * 2, 0)
             addView(status)
-            addView(knapper, bred)
+            addView(igjen)
+        }, FrameLayout.LayoutParams(hel, passe, Gravity.CENTER))
+        skjerm.addView(overlegg, FrameLayout.LayoutParams(hel, hel))
+        skjerm.addView(direkteMerke, plass(Gravity.TOP or Gravity.START))
+        skjerm.addView(fullKnapp, plass(Gravity.BOTTOM or Gravity.END).apply {
+            width = Video.dp(this@MainActivity, VideoTokens.KNAPP)
+            height = width
+        })
+        topp = Video.rad(this).apply {
+            setPadding(pad, 0, lite / 2, 0)
+            addView(Video.tekst(context, "Kamera", VideoTokens.STOR_TEKST, fet = true), LinearLayout.LayoutParams(0, passe, 1f))
+            addView(Video.ikon(context, R.drawable.v_oppsett, "Oppsett") { apneOppsett() })
+        }
+        knapper = Video.kolonne(this, VideoTokens.VANLIG).apply { setPadding(pad, pad, pad, pad) }
+        under = ScrollView(this).apply { addView(knapper) }
+        vis(Video.kolonne(this).apply {
+            addView(topp, Video.bred())
+            addView(skjerm, Video.bred())
+            addView(under, LinearLayout.LayoutParams(hel, 0, 1f))
         })
     }
+
+    override fun visFull(pa: Boolean) {
+        styring.stopp()
+        topp.visibility = if (pa) View.GONE else View.VISIBLE
+        under.visibility = topp.visibility
+        skjerm.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, if (pa) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT)
+        fullKnapp.setImageResource(if (pa) R.drawable.v_liten else R.drawable.v_fullskjerm)
+        fullKnapp.contentDescription = if (pa) "Ut av fullskjerm" else "Fullskjerm"
+        overlegg.removeAllViews()
+        val k = Okt.kamera
+        if (pa && k != null) overlegg.addView(styrepanel(k), FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.BOTTOM).apply {
+            val m = Video.dp(this@MainActivity, VideoTokens.STOR)
+            setMargins(m, m, m, m)
+        })
+    }
+
+    private fun apneOppsett() = startActivity(Intent(this, OppsettActivity::class.java))
 
     override fun onSaveInstanceState(ut: Bundle) {
         super.onSaveInstanceState(ut)
@@ -77,15 +140,13 @@ class MainActivity : Side(), Direkte.Mottaker {
         val denne = ++runde
         stans()
         if (Okt.adresse(this) == null) {
-            skjerm.visibility = View.GONE
             melding("Skriv inn adressen til kameraet, brukeren og passordet.")
             knapper.removeAllViews()
-            knapper.addView(WaddleUi.button(this, "Sett opp", primary = true) { startActivity(Intent(this, OppsettActivity::class.java)) }, bred)
+            knapper.addView(Video.knapp(this, "Sett opp", true) { apneOppsett() }, Video.bred())
             return
         }
-        skjerm.visibility = View.VISIBLE
         melding("Kobler til …")
-        vis()
+        visKnapper()
         hent({
             val k = Okt.hentKamera(this)
             k to if (k.evner.punkter) runCatching { Okt.api(this).punkter() }.getOrDefault(emptyList()) else emptyList()
@@ -95,7 +156,7 @@ class MainActivity : Side(), Direkte.Mottaker {
                 punkter = p
                 zoom = k.zoom?.naa ?: 0
                 if (linse !in k.linser()) linse = Linse.VID
-                vis()
+                visKnapper()
                 spill()
             }.onFailure(::visFeil)
         }
@@ -122,24 +183,29 @@ class MainActivity : Side(), Direkte.Mottaker {
     private fun stans() {
         direkte?.stopp()
         direkte = null
+        direkteMerke.visibility = View.GONE
     }
 
     private fun bytt(nyLinse: Linse, nyHoy: Boolean) {
         linse = nyLinse
         hoy = nyHoy
         stans()
-        vis()
+        visKnapper()
         spill()
     }
 
     override fun spiller(d: Direkte, sti: String) = fra(d) {
         Okt.stier["$linse$hoy"] = sti
         melding("")
+        direkteMerke.visibility = View.VISIBLE
     }
 
     override fun storrelse(d: Direkte, bredde: Int, hoyde: Int) = fra(d) { skjerm.forhold(bredde, hoyde) }
 
-    override fun kobler(d: Direkte) = fra(d) { melding("Mistet bildet. Kobler til igjen …") }
+    override fun kobler(d: Direkte) = fra(d) {
+        direkteMerke.visibility = View.GONE
+        melding("Mistet bildet. Kobler til igjen …")
+    }
 
     override fun feil(d: Direkte, e: Throwable) = fra(d) {
         direkte = null
@@ -152,53 +218,60 @@ class MainActivity : Side(), Direkte.Mottaker {
     private fun melding(tekst: String) {
         status.text = tekst
         status.visibility = if (tekst.isEmpty()) View.GONE else View.VISIBLE
+        igjen.visibility = View.GONE
     }
 
     private fun visFeil(e: Throwable) {
+        direkteMerke.visibility = View.GONE
         melding(Feil.tekst(e))
-        vis(true)
+        igjen.visibility = View.VISIBLE
     }
 
-    private fun vis(feilet: Boolean = false) {
-        val ui = WaddleUi
+    private fun visKnapper() {
         knapper.removeAllViews()
-        if (feilet) knapper.addView(ui.button(this, "Prøv igjen", primary = true) {
-            Okt.api(this).provIgjen()
-            koble()
-        }, bred)
+        if (full) visFull(true)
         val k = Okt.kamera ?: return
-        val e = k.evner
-        knapper.addView(ui.column(this).apply {
-            if (k.linser().size > 1) addView(valg(k.linser().map { it.navn }, linse.ordinal) { bytt(Linse.entries[it], hoy) }, bred)
-            addView(valg(listOf("Lav", "Høy"), if (hoy) 1 else 0) { bytt(linse, it == 1) }, bred)
-        }, bred)
-        if (e.dreie) knapper.addView(ui.column(this).apply {
-            if (e.vippe) addView(styr("Opp", "Up"), bred)
-            addView(ui.row(this@MainActivity).apply {
-                addView(styr("Venstre", "Left"), fyll)
-                addView(styr("Høyre", "Right"), fyll)
-            }, bred)
-            if (e.vippe) addView(styr("Ned", "Down"), bred)
-        }, bred)
-        val omrade = k.zoom
-        if (e.zoomKnapp || omrade != null) knapper.addView(ui.row(this).apply {
-            if (e.zoomKnapp) {
-                addView(styr("Zoom ut", "ZoomDec"), fyll)
-                addView(styr("Zoom inn", "ZoomInc"), fyll)
-            } else if (omrade != null) {
-                addView(ui.button(this@MainActivity, "Zoom ut") { zoom(omrade, -1) }, fyll)
-                addView(ui.button(this@MainActivity, "Zoom inn") { zoom(omrade, 1) }, fyll)
-            }
-        }, bred)
-        if (e.punkter) knapper.addView(ui.column(this).apply {
-            addView(ui.text(this@MainActivity, "Posisjoner", WaddleTokens.TEXT_LG, bold = true))
-            punkter.forEach { p -> addView(ui.button(this@MainActivity, p.navn.ifEmpty { "Posisjon ${p.id}" }) { gaTil(p) }, bred) }
-            addView(ui.button(this@MainActivity, "Lagre posisjon") { nyttPunkt() }, bred)
-        }, bred)
-        if (e.opptak) knapper.addView(ui.button(this, "Se opptak") { startActivity(Intent(this, OpptakActivity::class.java)) }, bred)
+        if (k.evner.opptak) knapper.addView(Video.knapp(this, "Historikk", true) {
+            startActivity(Intent(this, HistorikkActivity::class.java).putExtra("linse", linse.ordinal))
+        }, Video.bred())
+        if (k.linser().size > 1) knapper.addView(Video.valg(this, k.linser().map { it.navn }, linse.ordinal) { bytt(Linse.entries[it], hoy) }, Video.bred())
+        knapper.addView(Video.valg(this, listOf("Lav", "Høy"), if (hoy) 1 else 0) { bytt(linse, it == 1) }, Video.bred())
+        knapper.addView(styrepanel(k), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        if (!k.evner.punkter) return
+        knapper.addView(Video.tekst(this, "Posisjoner", fet = true))
+        knapper.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(Video.rad(context).apply {
+                val luft = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = Video.dp(context, VideoTokens.LITE) }
+                punkter.forEach { p -> addView(Video.knapp(context, p.navn.ifEmpty { "Posisjon ${p.id}" }) { gaTil(p) }, luft) }
+                addView(Video.knapp(context, "Lagre posisjon") { nyttPunkt() }, luft)
+            })
+        }, Video.bred())
     }
 
-    private fun styr(navn: String, op: String) = hold(navn, { styring.start(op) }, { styring.slipp(op) })
+    private fun styrepanel(k: Kamera) = Video.rad(this).apply {
+        val e = k.evner
+        val bunn = if (full) VideoTokens.SLOR else VideoTokens.FLATE
+        val side = Video.dp(context, VideoTokens.KNAPP + VideoTokens.LITE)
+        if (e.dreie) addView(FrameLayout(context).apply {
+            background = Video.flate(context, bunn, 3 * VideoTokens.KNAPP)
+            fun pil(bilde: Int, navn: String, op: String, hvor: Int) =
+                addView(hold(Video.ikon(context, bilde, navn, VideoTokens.KNAPP + VideoTokens.LITE) {}, { styring.start(op) }, { styring.slipp(op) }), FrameLayout.LayoutParams(side, side, hvor))
+            if (e.vippe) pil(R.drawable.v_opp, "Opp", "Up", Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            pil(R.drawable.v_venstre, "Venstre", "Left", Gravity.START or Gravity.CENTER_VERTICAL)
+            pil(R.drawable.v_hoyre, "Høyre", "Right", Gravity.END or Gravity.CENTER_VERTICAL)
+            if (e.vippe) pil(R.drawable.v_ned, "Ned", "Down", Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        }, LinearLayout.LayoutParams(side * 3, side * 3))
+        val omrade = k.zoom
+        if (e.zoomKnapp || omrade != null) addView(Video.kolonne(context).apply {
+            background = Video.flate(context, bunn, VideoTokens.KNAPP)
+            listOf(Triple(R.drawable.v_pluss, "Zoom inn", 1), Triple(R.drawable.v_minus, "Zoom ut", -1)).forEach { (bilde, navn, retning) ->
+                val v = Video.ikon(context, bilde, navn, VideoTokens.KNAPP + VideoTokens.LITE) { if (omrade != null) zoom(omrade, retning) }
+                val op = if (retning > 0) "ZoomInc" else "ZoomDec"
+                addView(if (e.zoomKnapp) hold(v, { styring.start(op) }, { styring.slipp(op) }) else v)
+            }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = Video.dp(context, VideoTokens.STOR) })
+    }
 
     private fun zoom(omrade: Zoom, retning: Int) {
         zoom = (zoom + retning * maxOf(1, (omrade.maks - omrade.min) / 10)).coerceIn(omrade.min, omrade.maks)
@@ -209,7 +282,7 @@ class MainActivity : Side(), Direkte.Mottaker {
     private fun gaTil(p: Punkt) = hent({ Okt.api(this).ptz("ToPos", punkt = p.id) }) { r -> r.onFailure { melding(Feil.tekst(it)) } }
 
     private fun nyttPunkt() {
-        val felt = Deler.felt(this, "Navn")
+        val felt = Video.felt(this, "Navn")
         AlertDialog.Builder(this)
             .setTitle("Lagre posisjon")
             .setView(felt)
@@ -221,7 +294,7 @@ class MainActivity : Side(), Direkte.Mottaker {
                 }) { r ->
                     r.onSuccess {
                         punkter = it
-                        vis()
+                        visKnapper()
                     }.onFailure { melding(Feil.tekst(it)) }
                 }
             }

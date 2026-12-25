@@ -9,7 +9,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Kamera"
         android:networkSecurityConfig="@xml/nett"
-        android:theme="@style/Waddle">
+        android:theme="@style/Video">
 
         <activity
             android:name=".MainActivity"
@@ -25,10 +25,7 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".OpptakActivity"
-            android:exported="false" />
-        <activity
-            android:name=".SpillActivity"
+            android:name=".HistorikkActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false" />
     </application>

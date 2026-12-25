@@ -3,48 +3,47 @@ package me.arnee.kamera
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
-import android.widget.Button
+import android.widget.ScrollView
 import android.widget.TextView
-import me.arnee.design.WaddleTokens
-import me.arnee.design.WaddleUi
-import me.arnee.felles.Deler
 
 class OppsettActivity : Side() {
     private lateinit var status: TextView
-    private lateinit var snu: Button
+    private lateinit var snu: TextView
     private var runde = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val ui = WaddleUi
         val harPassord = Okt.passord(this).isNotEmpty()
-        val adresse = Deler.felt(this, "192.168.1.60").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        val adresse = Video.felt(this, "192.168.1.60", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI).apply {
             setText(Okt.adresse(context)?.toString().orEmpty())
         }
-        val bruker = Deler.felt(this, "Bruker").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        val bruker = Video.felt(this, "Bruker", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).apply {
             setText(Okt.bruker(context))
         }
-        val passord = Deler.felt(this, if (harPassord) "Passord lagret, skriv for å bytte" else "Passord").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        status = ui.text(this, "", muted = true)
-        snu = ui.button(this, "Snu bildet") { snuBildet() }.apply { visibility = View.GONE }
-        ui.screen(this, ui.column(this, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(this@OppsettActivity, "Oppsett"))
-            addView(ui.text(context, "Den lokale adressen til kameraet. Utenfra må VPN være på. HTTP og RTSP må være på i kameraet, men aldri åpne mot internett.", muted = true))
-            addView(adresse, bred)
-            addView(bruker, bred)
-            addView(passord, bred)
-            addView(ui.text(context, "Passordet lagres bare i appen på denne telefonen. Det sendes ukryptert på det lokale nettet.", muted = true))
-            addView(ui.button(context, "Lagre", primary = true) {
-                lagre(adresse.text.toString(), bruker.text.toString().trim(), passord.text.toString())
-            }, bred)
-            addView(status)
-            addView(snu, bred)
+        val passord = Video.felt(this, if (harPassord) "Lagret, skriv for å bytte" else "Passord", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        status = Video.tekst(this, "", svak = true)
+        snu = Video.knapp(this, "Snu bildet") { snuBildet() }.apply { visibility = View.GONE }
+        val pad = Video.dp(this, VideoTokens.VANLIG)
+        vis(ScrollView(this).apply {
+            addView(Video.kolonne(context, VideoTokens.LITE).apply {
+                setPadding(pad, 0, pad, pad)
+                addView(Video.rad(context).apply {
+                    addView(Video.ikon(context, R.drawable.v_lukk, "Tilbake") { finish() })
+                    addView(Video.tekst(context, "Oppsett", VideoTokens.STOR_TEKST, fet = true))
+                })
+                addView(Video.tekst(context, "Utenfra må VPN være på. HTTP og RTSP må være på i kameraet, men aldri åpne mot internett.", svak = true))
+                listOf("Lokal adresse" to adresse, "Bruker" to bruker, "Passord" to passord).forEach { (navn, felt) ->
+                    addView(Video.tekst(context, navn, VideoTokens.LITEN_TEKST, svak = true).apply { setPadding(0, pad / 2, 0, 0) })
+                    addView(felt, Video.bred())
+                }
+                addView(Video.tekst(context, "Passordet lagres bare i appen på denne telefonen. Det sendes ukryptert på det lokale nettet.", VideoTokens.LITEN_TEKST, svak = true).apply { setPadding(0, 0, 0, pad) })
+                addView(Video.knapp(context, "Lagre", true) {
+                    lagre(adresse.text.toString(), bruker.text.toString().trim(), passord.text.toString())
+                }, Video.bred())
+                addView(status)
+                addView(snu, Video.bred())
+            })
         })
-        Deler.tastatur(this)
         Okt.kamera?.let(::visKamera)
     }
 

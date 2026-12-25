@@ -2,16 +2,18 @@ package me.arnee.kamera
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import java.util.concurrent.Executor
-import me.arnee.design.WaddleUi
 
 open class Side : Activity() {
-    val bred get() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-    val fyll get() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    var full = false
+        private set
 
     override fun onStart() {
         super.onStart()
@@ -25,26 +27,80 @@ open class Side : Activity() {
 
     fun <T> hent(gjor: () -> T, ko: Executor = Okt.ko, svar: (Result<T>) -> Unit) = Okt.kjor(ko, gjor) { if (!isDestroyed) svar(it) }
 
-    fun valg(navn: List<String>, valgt: Int, velg: (Int) -> Unit) = WaddleUi.row(this).apply {
-        navn.forEachIndexed { i, n ->
-            addView(WaddleUi.button(this@Side, n, primary = i == valgt) { if (i != valgt) velg(i) }.apply { isSelected = i == valgt }, fyll)
+    fun vis(rot: View) {
+        rot.setBackgroundColor(VideoTokens.BAK)
+        rot.setOnApplyWindowInsetsListener { v, insets ->
+            if (full) {
+                v.setPadding(0, 0, 0, 0)
+            } else if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
         }
+        setContentView(rot)
+        rot.requestApplyInsets()
+    }
+
+    open fun visFull(pa: Boolean) {}
+
+    fun byttFull() {
+        val pa = !full
+        settFull(pa)
+        requestedOrientation = if (pa) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    fun folgRotasjon() = settFull(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+
+    override fun onConfigurationChanged(ny: Configuration) {
+        super.onConfigurationChanged(ny)
+        settFull(ny.orientation == Configuration.ORIENTATION_LANDSCAPE)
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (full) byttFull() else super.onBackPressed()
+    }
+
+    private fun settFull(pa: Boolean) {
+        full = pa
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.run {
+                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (pa) hide(WindowInsets.Type.systemBars()) else show(WindowInsets.Type.systemBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or if (pa) {
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            } else {
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            }
+        }
+        visFull(pa)
+        window.decorView.requestApplyInsets()
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    fun hold(navn: String, ned: () -> Unit, opp: () -> Unit): Button = WaddleUi.button(this, navn) { v ->
-        ned()
-        v.postDelayed(opp, 300)
-    }.apply {
-        setOnTouchListener { v, e ->
+    fun <V : View> hold(v: V, ned: () -> Unit, opp: () -> Unit): V = v.apply {
+        setOnClickListener {
+            ned()
+            it.postDelayed(opp, 300)
+        }
+        setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.parent.requestDisallowInterceptTouchEvent(true)
-                    v.isPressed = true
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    isPressed = true
                     ned()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.isPressed = false
+                    isPressed = false
                     opp()
                 }
             }
