@@ -46,7 +46,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
 
 ## Regler
 
-- Farger, avstand og fonter kommer fra `WaddleTokens` og `WaddleUi`. Ingen hex eller rå tall i UI. Unntakene er Attester, som bruker `AttestTokens` og `Attest`, og Kamera, som bruker `VideoTokens` og `Video`.
+- Farger, avstand og fonter kommer fra `WaddleTokens` og `WaddleUi`. Ingen hex eller rå tall i UI. Unntaket er Attester, som bruker `AttestTokens` og `Attest`.
 - Oppdater designet med `~/Code/design/scripts/sync-app.sh android/felles`, og commit det som endrer seg.
 - Aldri tegn pingvinen selv. Én per skjerm. Skaler med hele tall uten utjevning.
 - UI-tekst er norsk, kort og tørr. Knapper er verb.
@@ -176,11 +176,15 @@ Gjenstår:
 - `Rtsp.kt` er RTSP over TCP med Digest, `Pakker.kt` setter sammen H.264 og H.265, og `Dekoder.kt` viser bildet med `MediaCodec`. Ingen lyd.
 - `Styring.kt` sender `Stop` når knappen slippes eller appen forlates, og prøver tre ganger. Alle kall til kameraet går i én kø i `Okt`, så `Stop` aldri går før starten.
 - «Snu bildet» under Oppsett snur bildet 180 grader i kameraet med `SetIsp`, så opptakene snus også.
-- Arne sa ja til at appen ikke følger `waddle`. Den ser ut som en videospiller: alltid mørk, bildet øverst i full bredde og kontroller oppå bildet. Pingvinen er bare på app-ikonet. Ikonene `v_*` er Material Icons (Apache 2.0).
+- Oppbygd som en videospiller med bildet øverst i full bredde og kontroller oppå, men med farger, font, ikoner og pingvin fra `waddle`. Kontrollene oppå bildet er alltid mørke (`Video.mork`). Ikonene `v_*` mangler i designsystemet: to er fra pixelarticons (MIT), resten er tegnet på samme rutenett.
+- Bildet zoomes med fingrene i `Skjerm`, på telefonen. Kameraets egen zoom brukes ikke. Telefonen på siden gir fullskjerm, også når rotasjonslåsen er på.
+- Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.
+- `Grense` leser `GetPtzCurPos` mens knappen holdes, og sier fra når kameraet ikke flytter seg mer.
 - Historikk: `Tidslinje` viser døgnet med klippene, og `Spiller` har spoling, 10 sekunder fram og tilbake, fart, forrige og neste, og fullskjerm. Neste klipp starter av seg selv.
+- Klipp hentes med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så seks sekunders stillhet etter data regnes som slutten.
 - `Kilde.kt` lar `MediaPlayer` lese klippet mens det lastes ned til `cacheDir`. Ligger indeksen sist i filen, starter klippet først når alt er hentet. Klippene slettes når Historikk lukkes.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
-- Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, zoom, lagring av posisjoner og nedlasting av klipp.
+- Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
 - Ikke laget: varsler, toveislyd, autosporing, opptak på telefonen, HTTPS og innebygd VPN.
 
 ## Ikke laget ennå

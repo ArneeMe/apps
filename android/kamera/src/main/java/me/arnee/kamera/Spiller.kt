@@ -3,6 +3,7 @@ package me.arnee.kamera
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.view.GestureDetector
 import android.view.Gravity
@@ -15,6 +16,8 @@ import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import java.time.format.DateTimeFormatter
+import me.arnee.design.WaddleTokens
+import me.arnee.felles.R as F
 
 @SuppressLint("ViewConstructor")
 class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(context) {
@@ -22,11 +25,13 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         fun nabo(steg: Int)
         fun fullskjerm()
         fun lukk()
+        fun hd()
+        fun provIgjen()
         fun posisjon(ms: Int)
         fun feil(e: Throwable?)
     }
 
-    private val skjerm = Skjerm(context, { flateKlar() }, { spiller?.setDisplay(null) })
+    private val skjerm = Skjerm(context, { flateKlar() }, { spiller?.setSurface(null) })
     private val slor = FrameLayout(context)
     private val klokke = Video.tekst(context, "", fet = true)
     private val melding = Video.tekst(context, "")
@@ -34,8 +39,10 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
     private val spill: ImageView
     private val fullKnapp: ImageView
     private val fartKnapp: TextView
-    private val naaTekst = Video.tekst(context, "0:00", VideoTokens.LITEN_TEKST)
-    private val totalt = Video.tekst(context, "0:00", VideoTokens.LITEN_TEKST)
+    private val hdKnapp = Video.flatKnapp(context, "HD", "HD, skarpere bilde") { hendelser.hd() }
+    private val igjen = Video.knapp(context, "Prøv igjen", true) { hendelser.provIgjen() }
+    private val naaTekst = Video.tekst(context, "0:00", WaddleTokens.TEXT_SM)
+    private val totalt = Video.tekst(context, "0:00", WaddleTokens.TEXT_SM)
     private val glider = SeekBar(context)
     private val midt = Video.rad(context)
     private val bunn = Video.kolonne(context)
@@ -50,34 +57,33 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
     private var gaar = false
     private var fart = 0
     private var ferdig = false
+    private var harBilde = false
+    private var startet = 0L
     private var sistMs = -1
     private var sistFlyttet = 0L
 
     init {
-        spill = Video.ikon(context, R.drawable.v_spill, "Spill av", VideoTokens.HOVEDKNAPP, VideoTokens.SLOR) { bytt() }
+        spill = Video.ikon(context, F.drawable.ic_play, "Spill av", Video.HOVEDKNAPP) { bytt() }
         fullKnapp = Video.ikon(context, R.drawable.v_fullskjerm, "Fullskjerm") { hendelser.fullskjerm() }
-        fartKnapp = Video.tekst(context, FARTER[0].second, fet = true).apply {
-            gravity = Gravity.CENTER
-            minWidth = Video.dp(context, VideoTokens.KNAPP)
-            minHeight = Video.dp(context, VideoTokens.KNAPP)
-            contentDescription = "Hastighet ${FARTER[0].second}"
-            setOnClickListener { nesteFart() }
-        }
+        fartKnapp = Video.flatKnapp(context, FARTER[0].second, "Hastighet ${FARTER[0].second}") { nesteFart() }
         addView(skjerm, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        slor.setBackgroundColor(VideoTokens.SLOR)
+        slor.setBackgroundColor(Video.SLOR)
         slor.addView(Video.rad(context).apply {
-            addView(Video.ikon(context, R.drawable.v_lukk, "Tilbake") { hendelser.lukk() })
+            addView(Video.ikon(context, F.drawable.ic_arrow_left, "Tilbake") { hendelser.lukk() })
             addView(klokke)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
         midt.addView(Video.ikon(context, R.drawable.v_forrige, "Forrige klipp") { hendelser.nabo(-1) })
-        midt.addView(Video.ikon(context, R.drawable.v_tilbake, "10 sekunder tilbake") { hopp(-10_000) })
-        midt.addView(spill, LinearLayout.LayoutParams(spill.layoutParams).apply { marginStart = Video.dp(context, VideoTokens.LITE); marginEnd = marginStart })
-        midt.addView(Video.ikon(context, R.drawable.v_fram, "10 sekunder fram") { hopp(10_000) })
+        midt.addView(Video.flatKnapp(context, "-10", "10 sekunder tilbake") { hopp(-10_000) })
+        midt.addView(spill, LinearLayout.LayoutParams(spill.layoutParams).apply { marginStart = Video.dp(context, WaddleTokens.SPACE_2); marginEnd = marginStart })
+        midt.addView(Video.flatKnapp(context, "+10", "10 sekunder fram") { hopp(10_000) })
         midt.addView(Video.ikon(context, R.drawable.v_neste, "Neste klipp") { hendelser.nabo(1) })
         slor.addView(midt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        glider.progressTintList = ColorStateList.valueOf(VideoTokens.AKSENT)
-        glider.thumbTintList = ColorStateList.valueOf(VideoTokens.AKSENT)
-        glider.secondaryProgressTintList = ColorStateList.valueOf(VideoTokens.TEKST)
+        glider.progressTintList = ColorStateList.valueOf(Video.farger(context).accent)
+        glider.thumb = GradientDrawable().apply {
+            setColor(Video.farger(context).text)
+            setSize(Video.dp(context, WaddleTokens.SPACE_3), Video.dp(context, WaddleTokens.SPACE_6))
+        }
+        glider.secondaryProgressTintList = ColorStateList.valueOf(Video.farger(context).text)
         glider.contentDescription = "Spol i klippet"
         glider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(b: SeekBar, ms: Int, fraBruker: Boolean) {
@@ -90,13 +96,14 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
 
             override fun onStopTrackingTouch(b: SeekBar) = visKontroller()
         })
-        val pad = Video.dp(context, VideoTokens.LITE)
+        val pad = Video.dp(context, WaddleTokens.SPACE_2)
         bunn.addView(Video.rad(context).apply {
             setPadding(pad, 0, 0, 0)
             addView(naaTekst)
-            addView(Video.tekst(context, " / ", VideoTokens.LITEN_TEKST))
+            addView(Video.tekst(context, " / ", WaddleTokens.TEXT_SM))
             addView(totalt)
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(hdKnapp)
             addView(fartKnapp)
             addView(fullKnapp)
         })
@@ -107,9 +114,10 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         melding.gravity = Gravity.CENTER
         melding.setPadding(pad * 4, 0, pad * 4, 0)
         addView(melding, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        laster.indeterminateTintList = ColorStateList.valueOf(VideoTokens.TEKST)
+        addView(igjen, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = pad * 2 })
+        laster.indeterminateTintList = ColorStateList.valueOf(Video.farger(context).text)
         laster.isClickable = false
-        val side = Video.dp(context, VideoTokens.HOVEDKNAPP + VideoTokens.VANLIG)
+        val side = Video.dp(context, Video.HOVEDKNAPP + WaddleTokens.SPACE_4)
         addView(laster, LayoutParams(side, side, Gravity.CENTER))
         trykk()
         tom("")
@@ -140,8 +148,13 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
                 return true
             }
         })
-        setOnTouchListener { _, e -> g.onTouchEvent(e) }
-        slor.setOnTouchListener { _, e -> g.onTouchEvent(e) }
+        val ta = OnTouchListener { _, e ->
+            if (klipp != null) skjerm.gest(e)
+            g.onTouchEvent(e)
+            true
+        }
+        setOnTouchListener(ta)
+        slor.setOnTouchListener(ta)
     }
 
     fun full(pa: Boolean) {
@@ -149,8 +162,15 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         fullKnapp.contentDescription = if (pa) "Ut av fullskjerm" else "Fullskjerm"
     }
 
+    fun hd(pa: Boolean) {
+        hdKnapp.setTextColor(if (pa) Video.farger(context).accent else Video.farger(context).text)
+        hdKnapp.isSelected = pa
+    }
+
     fun tom(tekst: String) {
         lukk()
+        skjerm.tom()
+        igjen.visibility = View.GONE
         klipp = null
         klokke.text = ""
         midt.visibility = View.GONE
@@ -163,12 +183,14 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
 
     fun apne(k: Klipp, nyKilde: Kilde, fra: Int, spill: Boolean) {
         lukk()
+        if (klipp != k) skjerm.tom()
+        igjen.visibility = View.GONE
         klipp = k
         kilde = nyKilde
         maal = fra
         gaar = spill
         melding.text = ""
-        melding.translationY = Video.dp(context, VideoTokens.HOVEDKNAPP).toFloat()
+        melding.translationY = Video.dp(context, Video.HOVEDKNAPP).toFloat()
         midt.visibility = View.INVISIBLE
         bunn.visibility = View.VISIBLE
         laster.visibility = View.VISIBLE
@@ -207,6 +229,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         laster.visibility = View.GONE
         slor.visibility = View.VISIBLE
         removeCallbacks(skjul)
+        igjen.visibility = View.VISIBLE
         melding.translationY = 0f
         melding.text = tekst
     }
@@ -215,17 +238,20 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
 
     private fun flateKlar() {
         val m = spiller
-        if (m != null) m.setDisplay(skjerm.holder) else start()
+        if (m != null) m.setSurface(skjerm.flate) else start()
     }
 
     private fun start() {
-        val holder = skjerm.holder ?: return
+        val flate = skjerm.flate ?: return
         val k = kilde ?: return
         if (spiller != null) return
         val m = MediaPlayer()
         spiller = m
-        m.setDisplay(holder)
-        m.setScreenOnWhilePlaying(true)
+        m.setSurface(flate)
+        m.setOnInfoListener { _, hva, _ ->
+            if (hva == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) harBilde = true
+            false
+        }
         m.setOnVideoSizeChangedListener { _, b, h -> skjerm.forhold(b, h) }
         m.setOnSeekCompleteListener {
             soker = false
@@ -235,6 +261,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         }
         m.setOnPreparedListener {
             klar = true
+            startet = System.currentTimeMillis()
             melding.text = ""
             if (m.duration > 0) glider.max = m.duration
             totalt.text = Dagslinje.tid(glider.max)
@@ -281,6 +308,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         soker = false
         neste = null
         ferdig = false
+        harBilde = false
     }
 
     private fun gaa() {
@@ -331,7 +359,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
     }
 
     private fun visKnapp() {
-        spill.setImageResource(if (gaar) R.drawable.v_pause else if (ferdig) R.drawable.v_omigjen else R.drawable.v_spill)
+        spill.setImageResource(if (gaar) F.drawable.ic_pause else if (ferdig) F.drawable.ic_reload else F.drawable.ic_play)
         spill.contentDescription = if (gaar) "Pause" else "Spill av"
     }
 
@@ -354,7 +382,12 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
             if (spiller == null) return
             if (!klar) {
                 val andel = kilde?.andel() ?: 0f
-                melding.text = if (andel in 0.01f..0.99f) "Laster ${(andel * 100).toInt()} %" else ""
+                val mottatt = kilde?.mottatt() ?: 0
+                melding.text = when {
+                    andel in 0.01f..0.99f -> "Laster ${(andel * 100).toInt()} %"
+                    andel == 0f && mottatt > 0 -> "Laster ${String.format(NORSK, "%.1f MB", mottatt / 1e6)}"
+                    else -> ""
+                }
                 postDelayed(this, 200)
                 return
             }
@@ -366,6 +399,8 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
             }
             val naa = System.currentTimeMillis()
             if (ms != sistMs || !gaar) sistFlyttet = naa
+            if (gaar && !harBilde && kilde?.ferdig == true && naa - startet > 6000) return hendelser.feil(null)
+            if (!gaar || kilde?.ferdig != true) startet = naa
             sistMs = ms
             laster.visibility = if (naa - sistFlyttet > 700) View.VISIBLE else View.GONE
             if (gaar || kilde?.ferdig == false) postDelayed(this, 200)

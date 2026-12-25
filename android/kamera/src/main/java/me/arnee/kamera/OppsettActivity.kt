@@ -5,6 +5,8 @@ import android.text.InputType
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
+import me.arnee.design.WaddleTokens
+import me.arnee.felles.Deler
 
 class OppsettActivity : Side() {
     private lateinit var status: TextView
@@ -23,20 +25,17 @@ class OppsettActivity : Side() {
         val passord = Video.felt(this, if (harPassord) "Lagret, skriv for å bytte" else "Passord", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         status = Video.tekst(this, "", svak = true)
         snu = Video.knapp(this, "Snu bildet") { snuBildet() }.apply { visibility = View.GONE }
-        val pad = Video.dp(this, VideoTokens.VANLIG)
+        val pad = Video.dp(this, WaddleTokens.SPACE_4)
         vis(ScrollView(this).apply {
-            addView(Video.kolonne(context, VideoTokens.LITE).apply {
+            addView(Video.kolonne(context, WaddleTokens.SPACE_2).apply {
                 setPadding(pad, 0, pad, pad)
-                addView(Video.rad(context).apply {
-                    addView(Video.ikon(context, R.drawable.v_lukk, "Tilbake") { finish() })
-                    addView(Video.tekst(context, "Oppsett", VideoTokens.STOR_TEKST, fet = true))
-                })
+                addView(Deler.tittel(this@OppsettActivity, "Oppsett", "close", "Lukk") { finish() }.apply { setPadding(0, pad / 2, 0, 0) })
                 addView(Video.tekst(context, "Utenfra må VPN være på. HTTP og RTSP må være på i kameraet, men aldri åpne mot internett.", svak = true))
                 listOf("Lokal adresse" to adresse, "Bruker" to bruker, "Passord" to passord).forEach { (navn, felt) ->
-                    addView(Video.tekst(context, navn, VideoTokens.LITEN_TEKST, svak = true).apply { setPadding(0, pad / 2, 0, 0) })
+                    addView(Video.tekst(context, navn, WaddleTokens.TEXT_SM, svak = true).apply { setPadding(0, pad / 2, 0, 0) })
                     addView(felt, Video.bred())
                 }
-                addView(Video.tekst(context, "Passordet lagres bare i appen på denne telefonen. Det sendes ukryptert på det lokale nettet.", VideoTokens.LITEN_TEKST, svak = true).apply { setPadding(0, 0, 0, pad) })
+                addView(Video.tekst(context, "Passordet lagres bare i appen på denne telefonen. Det sendes ukryptert på det lokale nettet.", WaddleTokens.TEXT_SM, svak = true).apply { setPadding(0, 0, 0, pad) })
                 addView(Video.knapp(context, "Lagre", true) {
                     lagre(adresse.text.toString(), bruker.text.toString().trim(), passord.text.toString())
                 }, Video.bred())
@@ -58,7 +57,7 @@ class OppsettActivity : Side() {
         snu.visibility = View.GONE
         val denne = ++runde
         hent({ Okt.hentKamera(this) }) { r ->
-            if (denne == runde) r.onSuccess(::visKamera).onFailure { status.text = Feil.tekst(it) }
+            if (denne == runde) r.onSuccess { finish() }.onFailure { status.text = Feil.tekst(it) }
         }
     }
 

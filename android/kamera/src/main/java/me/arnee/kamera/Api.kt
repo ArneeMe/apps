@@ -13,10 +13,28 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class Api(private val adresse: Adresse, private val bruker: String, private val passord: String) {
+class Henting {
+    @Volatile
+    var kobling: HttpURLConnection? = null
+
+    @Volatile
+    var avbrutt = false
+        private set
+
+    fun avbryt() {
+        avbrutt = true
+        val k = kobling ?: return
+        Thread { k.disconnect() }.start()
+    }
+}
+
+class Api(private val adresse: Adresse, private val bruker: String, private val passord: String, private val stille: Int = 6000) {
     private var token: String? = null
     private var utloper = 0L
     private var avvist = false
+
+    @Volatile
+    private var bareDownload = false
 
     fun kamera(): Kamera {
         val info = kall("GetDevInfo").getJSONObject("value").optJSONObject("DevInfo") ?: JSONObject()
@@ -39,7 +57,7 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             rtspPort = porter?.optInt("rtspPort", 554) ?: 554,
             rtspPa = porter?.optInt("rtspEnable", 1) != 0,
             stier = stier,
-            zoom = valgfritt { zoom(kall("GetZoomFocus", kanal(0), 1)) },
+            kjennerRetning = evner.dreie && valgfritt { retning() }?.let { it.pan != null || it.tilt != null } == true,
         )
     }
 
@@ -50,8 +68,10 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         kall("PtzCtrl", p)
     }
 
-    fun zoomTil(pos: Int) {
-        kall("StartZoomFocus", JSONObject().put("ZoomFocus", kanal(0).put("op", "ZoomPos").put("pos", pos)))
+    fun retning(): Retning {
+        val o = kall("GetPtzCurPos", JSONObject().put("PtzCurPos", kanal(0))).getJSONObject("value").getJSONObject("PtzCurPos")
+        fun tall(navn: String) = if (o.has(navn)) o.getInt(navn) else null
+        return Retning(tall("Ppos"), tall("Tpos"))
     }
 
     fun snu() {
@@ -85,36 +105,68 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     fun klipp(dag: LocalDate, linse: Linse, hoy: Boolean): List<Klipp> =
         Opptak.klipp(kall("Search", Opptak.sok(dag.atStartOfDay(), dag.atTime(23, 59, 59), linse, hoy, false)).getJSONObject("value"))
 
-    fun hent(navn: String, fil: File, avbrutt: () -> Boolean, framdrift: (Long, Long) -> Unit) {
-        val kilde = navn.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        for (forsok in 0..1) {
-            val c = apne("cmd=Download&source=$kilde&output=klipp.mp4&token=${logginn()}")
-            try {
-                nett {
-                    if (c.responseCode != 200) throw Feil.annet("Kameraet svarte med ${c.responseCode}.")
-                    if (c.contentType.orEmpty().startsWith("text/")) {
-                        val svar = JSONArray(c.inputStream.use(::tekst)).getJSONObject(0)
-                        if (forsok == 0 && kode(svar) == IKKE_INNLOGGET) glem() else throw feil(svar, "å hente opptak")
-                    } else {
-                        val lengde = c.contentLengthLong
-                        if (lengde > (fil.parentFile?.usableSpace ?: Long.MAX_VALUE)) throw Feil.annet("Det er ikke nok plass på telefonen til klippet.")
-                        lagre(c.inputStream, fil, lengde, avbrutt, framdrift)
+    fun hent(navn: String, fil: File, henting: Henting, framdrift: (Long, Long) -> Unit) {
+        var feil: Feil? = null
+        for (cmd in if (bareDownload) listOf("Download") else listOf("Playback", "Download")) {
+            for (forsok in 0..1) {
+                if (henting.avbrutt) return
+                try {
+                    if (hent(cmd, navn, fil, henting, framdrift)) {
+                        bareDownload = cmd == "Download"
                         return
                     }
+                } catch (e: Feil) {
+                    if (e.type == Feil.Type.PASSORD) throw e
+                    feil = e
+                    break
                 }
-            } finally {
-                c.disconnect()
+                glem()
             }
+        }
+        if (!henting.avbrutt) throw feil ?: Feil.annet("Kameraet sendte ikke klippet. Prøv igjen.")
+    }
+
+    private fun hent(cmd: String, navn: String, fil: File, henting: Henting, framdrift: (Long, Long) -> Unit): Boolean {
+        val kilde = navn.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val start = Regex("(\\d{8})_(\\d{6})").find(navn)?.let { "&start=${it.groupValues[1]}${it.groupValues[2]}" }.orEmpty()
+        val c = apne("cmd=$cmd&source=$kilde&output=klipp.mp4$start&token=${logginn()}")
+        henting.kobling = c
+        try {
+            return nett {
+                c.readTimeout = 15000
+                if (c.responseCode !in 200..299) throw Feil.annet("Kameraet svarte med ${c.responseCode} da klippet skulle hentes.")
+                val type = c.contentType.orEmpty().lowercase()
+                if (type.startsWith("text/") || type.contains("json")) {
+                    val svar = JSONArray(c.inputStream.use(::tekst)).getJSONObject(0)
+                    if (kode(svar) == IKKE_INNLOGGET) false else throw feil(svar, "å hente klipp")
+                } else if (type.contains("flv")) {
+                    throw Feil.stottesIkke("avspilling av dette klippet")
+                } else {
+                    val lengde = c.contentLengthLong
+                    if (lengde > (fil.parentFile?.usableSpace ?: Long.MAX_VALUE)) throw Feil.annet("Det er ikke nok plass på telefonen til klippet.")
+                    c.readTimeout = stille
+                    lagre(c.inputStream, fil, lengde, henting, framdrift)
+                    true
+                }
+            }
+        } finally {
+            henting.kobling = null
+            c.disconnect()
         }
     }
 
-    private fun lagre(inn: InputStream, fil: File, lengde: Long, avbrutt: () -> Boolean, framdrift: (Long, Long) -> Unit) {
+    private fun lagre(inn: InputStream, fil: File, lengde: Long, henting: Henting, framdrift: (Long, Long) -> Unit) {
         var lest = 0L
         fil.outputStream().use { ut ->
             val b = ByteArray(65536)
-            while (!avbrutt()) {
-                val n = inn.read(b)
-                if (n < 0 || avbrutt()) break
+            while (!henting.avbrutt) {
+                val n = try {
+                    inn.read(b)
+                } catch (e: IOException) {
+                    if (lest == 0L) throw e
+                    -1
+                }
+                if (n < 0 || henting.avbrutt) break
                 try {
                     ut.write(b, 0, n)
                 } catch (e: IOException) {
@@ -124,8 +176,7 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
                 framdrift(lest, lengde)
             }
         }
-        if (avbrutt()) return
-        if (lest == 0L || (lengde >= 0 && lest < lengde)) throw Feil.kontakt()
+        if (lest == 0L && !henting.avbrutt) throw Feil.annet("Kameraet sendte et tomt klipp. Prøv igjen.")
     }
 
     @Synchronized
@@ -217,12 +268,6 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         return (0 until liste.length()).map { liste.getJSONObject(it) }
     }
 
-    private fun zoom(svar: JSONObject): Zoom {
-        val naa = svar.getJSONObject("value").getJSONObject("ZoomFocus").getJSONObject("zoom").getInt("pos")
-        val omrade = svar.getJSONObject("range").getJSONObject("ZoomFocus").getJSONObject("zoom").getJSONObject("pos")
-        return Zoom(omrade.getInt("min"), omrade.getInt("max"), naa)
-    }
-
     private fun kanal(nr: Int) = JSONObject().put("channel", nr)
 
     private fun sti(url: String) = runCatching { URI(url).rawPath.trimStart('/') }.getOrNull()?.ifEmpty { null }
@@ -247,7 +292,6 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         const val IKKE_INNLOGGET = -6
         val NAVN = mapOf(
             "PtzCtrl" to "styring",
-            "StartZoomFocus" to "zoom",
             "GetPtzPreset" to "faste posisjoner",
             "SetPtzPreset" to "å lagre posisjoner",
             "GetIsp" to "å snu bildet",

@@ -10,6 +10,8 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import java.time.LocalDate
+import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
 
 @SuppressLint("ViewConstructor")
 class Tidslinje(context: Context, private val velg: (Int) -> Unit) : View(context) {
@@ -18,18 +20,20 @@ class Tidslinje(context: Context, private val velg: (Int) -> Unit) : View(contex
     private var naa = Dagslinje.DOGN / 2f
     private var perTime = Video.dp(context, 160).toFloat()
     private var drar = false
+    private val farger = WaddleUi.palette(context)
     private val strek = Paint().apply {
-        color = VideoTokens.KANT
+        color = farger.border
         strokeWidth = Video.dp(context, 1).toFloat()
     }
-    private val blokk = Paint().apply { color = VideoTokens.AKSENT }
+    private val blokk = Paint().apply { color = farger.accent }
     private val markor = Paint().apply {
-        color = VideoTokens.TEKST
+        color = farger.text
         strokeWidth = Video.dp(context, 2).toFloat()
     }
     private val skrift = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = VideoTokens.SVAK
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, VideoTokens.LITEN_TEKST, resources.displayMetrics)
+        color = farger.muted
+        typeface = WaddleUi.font(context)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, WaddleTokens.TEXT_SM, resources.displayMetrics)
         textAlign = Paint.Align.CENTER
     }
 
@@ -59,7 +63,7 @@ class Tidslinje(context: Context, private val velg: (Int) -> Unit) : View(contex
     })
 
     init {
-        setBackgroundColor(VideoTokens.FLATE)
+        setBackgroundColor(farger.surface)
         contentDescription = "Tidslinje. Klippene står også i lista under."
     }
 
@@ -104,7 +108,7 @@ class Tidslinje(context: Context, private val velg: (Int) -> Unit) : View(contex
             val til = maxOf(x(s + Dagslinje.lengde(k)), fra + minst)
             if (til >= 0 && fra <= width) c.drawRect(fra, topp, til, bunn, blokk)
         }
-        val steg = STEG.first { it / 3600f * perTime >= Video.dp(context, 56) || it == STEG.last() }
+        val steg = STEG.first { it / 3600f * perTime >= Video.dp(context, 64) || it == STEG.last() }
         for (s in 0..Dagslinje.DOGN step steg) {
             val x = x(s.toFloat())
             if (x < -perTime || x > width + perTime) continue

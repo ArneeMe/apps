@@ -8,8 +8,11 @@ import java.util.concurrent.Executors
 
 object Okt {
     val ko = Executors.newSingleThreadExecutor()
-    val nedlasting = Executors.newCachedThreadPool()
+    val nedlasting = Executors.newSingleThreadExecutor()
+    val sjekk = Executors.newSingleThreadExecutor()
     val stier = HashMap<String, String>()
+    var oppsett = 0
+        private set
     private val hoved = Handler(Looper.getMainLooper())
     private var synlige = 0
 
@@ -66,6 +69,7 @@ object Okt {
         loggut()
         api = null
         kamera = null
+        oppsett++
         stier.clear()
     }
 

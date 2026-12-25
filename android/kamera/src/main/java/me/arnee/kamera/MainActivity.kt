@@ -2,8 +2,10 @@ package me.arnee.kamera
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -12,11 +14,17 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
+import me.arnee.felles.Deler
+import me.arnee.felles.R as F
 
 class MainActivity : Side(), Direkte.Mottaker {
     private lateinit var skjerm: Skjerm
     private lateinit var status: TextView
     private lateinit var igjen: TextView
+    private lateinit var beskjed: TextView
+    private lateinit var hdKnapp: TextView
     private lateinit var direkteMerke: TextView
     private lateinit var fullKnapp: ImageView
     private lateinit var overlegg: FrameLayout
@@ -29,7 +37,8 @@ class MainActivity : Side(), Direkte.Mottaker {
     private var linse = Linse.VID
     private var hoy = false
     private var punkter = emptyList<Punkt>()
-    private var zoom = 0
+    private var oppsett = 0
+    private var grense: Grense? = null
     private var runde = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,30 +55,38 @@ class MainActivity : Side(), Direkte.Mottaker {
             { e -> runOnUiThread { melding(Feil.tekst(e)) } },
         )
         bygg()
+        folgTelefonen()
         folgRotasjon()
     }
 
     private fun bygg() {
-        val pad = Video.dp(this, VideoTokens.VANLIG)
-        val lite = Video.dp(this, VideoTokens.LITE)
+        val pad = Video.dp(this, WaddleTokens.SPACE_4)
+        val mork = Video.mork(this)
+        val lite = Video.dp(this, WaddleTokens.SPACE_2)
         skjerm = Skjerm(this, ::spill, ::stans)
-        direkteMerke = Video.tekst(this, "● DIREKTE", VideoTokens.LITEN_TEKST, fet = true).apply {
-            setTextColor(VideoTokens.DIREKTE)
-            background = Video.flate(context, VideoTokens.SLOR, VideoTokens.LITE)
-            setPadding(lite, lite / 2, lite, lite / 2)
+        direkteMerke = Video.merke(mork, "● DIREKTE").apply {
+            setTextColor(Video.farger(mork).accent)
             visibility = View.GONE
         }
-        status = Video.tekst(this, "").apply { gravity = Gravity.CENTER }
-        igjen = Video.knapp(this, "Prøv igjen", true) {
+        status = Video.tekst(mork, "").apply {
+            gravity = Gravity.CENTER
+            setBackgroundColor(Video.SLOR)
+            setPadding(lite, lite, lite, lite)
+        }
+        igjen = Video.knapp(mork, "Prøv igjen", true) {
             Okt.api(this).provIgjen()
             koble()
         }
-        fullKnapp = Video.ikon(this, R.drawable.v_fullskjerm, "Fullskjerm", bunn = VideoTokens.SLOR) { byttFull() }
+        fullKnapp = Video.ikon(mork, R.drawable.v_fullskjerm, "Fullskjerm", bunn = ColorDrawable(Video.SLOR)) { byttFull() }
+        hdKnapp = Video.knapp(mork, "HD") { bytt(linse, !hoy) }.apply { contentDescription = "HD, skarpere bilde" }
+        beskjed = Video.merke(mork, "").apply {
+            visibility = View.GONE
+        }
         overlegg = FrameLayout(this)
         val hel = FrameLayout.LayoutParams.MATCH_PARENT
         val passe = FrameLayout.LayoutParams.WRAP_CONTENT
         fun plass(hvor: Int) = FrameLayout.LayoutParams(passe, passe, hvor).apply { setMargins(lite, lite, lite, lite) }
-        skjerm.addView(Video.kolonne(this, VideoTokens.LITE).apply {
+        skjerm.addView(Video.kolonne(this, WaddleTokens.SPACE_2).apply {
             gravity = Gravity.CENTER
             setPadding(pad * 2, 0, pad * 2, 0)
             addView(status)
@@ -77,16 +94,14 @@ class MainActivity : Side(), Direkte.Mottaker {
         }, FrameLayout.LayoutParams(hel, passe, Gravity.CENTER))
         skjerm.addView(overlegg, FrameLayout.LayoutParams(hel, hel))
         skjerm.addView(direkteMerke, plass(Gravity.TOP or Gravity.START))
+        skjerm.addView(beskjed, plass(Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        skjerm.addView(hdKnapp, plass(Gravity.TOP or Gravity.END))
         skjerm.addView(fullKnapp, plass(Gravity.BOTTOM or Gravity.END).apply {
-            width = Video.dp(this@MainActivity, VideoTokens.KNAPP)
+            width = Video.dp(this@MainActivity, Video.KNAPP)
             height = width
         })
-        topp = Video.rad(this).apply {
-            setPadding(pad, 0, lite / 2, 0)
-            addView(Video.tekst(context, "Kamera", VideoTokens.STOR_TEKST, fet = true), LinearLayout.LayoutParams(0, passe, 1f))
-            addView(Video.ikon(context, R.drawable.v_oppsett, "Oppsett") { apneOppsett() })
-        }
-        knapper = Video.kolonne(this, VideoTokens.VANLIG).apply { setPadding(pad, pad, pad, pad) }
+        topp = Deler.tittel(this, "Kamera", "gear", "Oppsett") { apneOppsett() }.apply { setPadding(pad, lite, lite / 2, lite) }
+        knapper = Video.kolonne(this, WaddleTokens.SPACE_4).apply { setPadding(pad, pad, pad, pad) }
         under = ScrollView(this).apply { addView(knapper) }
         vis(Video.kolonne(this).apply {
             addView(topp, Video.bred())
@@ -105,7 +120,7 @@ class MainActivity : Side(), Direkte.Mottaker {
         overlegg.removeAllViews()
         val k = Okt.kamera
         if (pa && k != null) overlegg.addView(styrepanel(k), FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.BOTTOM).apply {
-            val m = Video.dp(this@MainActivity, VideoTokens.STOR)
+            val m = Video.dp(this@MainActivity, WaddleTokens.SPACE_6)
             setMargins(m, m, m, m)
         })
     }
@@ -124,7 +139,13 @@ class MainActivity : Side(), Direkte.Mottaker {
         koble()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (oppsett != Okt.oppsett) koble()
+    }
+
     override fun onPause() {
+        grense = null
         styring.stopp()
         super.onPause()
     }
@@ -138,6 +159,7 @@ class MainActivity : Side(), Direkte.Mottaker {
 
     private fun koble() {
         val denne = ++runde
+        oppsett = Okt.oppsett
         stans()
         if (Okt.adresse(this) == null) {
             melding("Skriv inn adressen til kameraet, brukeren og passordet.")
@@ -154,7 +176,6 @@ class MainActivity : Side(), Direkte.Mottaker {
             if (denne != runde) return@hent
             r.onSuccess { (k, p) ->
                 punkter = p
-                zoom = k.zoom?.naa ?: 0
                 if (linse !in k.linser()) linse = Linse.VID
                 visKnapper()
                 spill()
@@ -164,7 +185,7 @@ class MainActivity : Side(), Direkte.Mottaker {
 
     private fun spill() {
         val k = Okt.kamera ?: return
-        val flate = skjerm.holder?.surface ?: return
+        val flate = skjerm.flate ?: return
         if (!synlig || direkte != null) return
         if (!k.rtspPa) return visFeil(Feil.annet("RTSP er av i kameraet. Slå det på i nettinnstillingene til kameraet for å se video."))
         melding("Henter video …")
@@ -173,7 +194,7 @@ class MainActivity : Side(), Direkte.Mottaker {
         val kandidater = Okt.stier[nokkel]?.let(::listOf) ?: k.kandidater(linse, hoy)
         val denne = runde
         hent({ adresse.finn() }) { r ->
-            if (denne != runde || direkte != null || skjerm.holder?.surface !== flate || nokkel != "$linse$hoy") return@hent
+            if (denne != runde || direkte != null || skjerm.flate !== flate || nokkel != "$linse$hoy") return@hent
             r.onSuccess {
                 direkte = Direkte(it, k.rtspPort, Okt.bruker(this), Okt.passord(this), kandidater, flate, this).apply { start() }
             }.onFailure(::visFeil)
@@ -187,6 +208,7 @@ class MainActivity : Side(), Direkte.Mottaker {
     }
 
     private fun bytt(nyLinse: Linse, nyHoy: Boolean) {
+        if (linse != nyLinse) skjerm.tom()
         linse = nyLinse
         hoy = nyHoy
         stans()
@@ -230,54 +252,74 @@ class MainActivity : Side(), Direkte.Mottaker {
     private fun visKnapper() {
         knapper.removeAllViews()
         if (full) visFull(true)
+        Video.merk(hdKnapp, hoy)
+        hdKnapp.visibility = if (Okt.kamera == null) View.GONE else View.VISIBLE
         val k = Okt.kamera ?: return
-        if (k.evner.opptak) knapper.addView(Video.knapp(this, "Historikk", true) {
-            startActivity(Intent(this, HistorikkActivity::class.java).putExtra("linse", linse.ordinal))
-        }, Video.bred())
         if (k.linser().size > 1) knapper.addView(Video.valg(this, k.linser().map { it.navn }, linse.ordinal) { bytt(Linse.entries[it], hoy) }, Video.bred())
-        knapper.addView(Video.valg(this, listOf("Lav", "Høy"), if (hoy) 1 else 0) { bytt(linse, it == 1) }, Video.bred())
         knapper.addView(styrepanel(k), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        if (!k.evner.punkter) return
-        knapper.addView(Video.tekst(this, "Posisjoner", fet = true))
-        knapper.addView(HorizontalScrollView(this).apply {
+        if (k.evner.punkter) knapper.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(Video.rad(context).apply {
-                val luft = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = Video.dp(context, VideoTokens.LITE) }
+                val luft = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = Video.dp(context, WaddleTokens.SPACE_2) }
                 punkter.forEach { p -> addView(Video.knapp(context, p.navn.ifEmpty { "Posisjon ${p.id}" }) { gaTil(p) }, luft) }
-                addView(Video.knapp(context, "Lagre posisjon") { nyttPunkt() }, luft)
+                addView(Video.knapp(context, if (punkter.isEmpty()) "+ Lagre posisjon" else "+") { nyttPunkt() }.apply { contentDescription = "Lagre posisjon" }, luft)
             })
+        }, Video.bred())
+        if (k.evner.opptak) knapper.addView(Video.knapp(this, "Se opptak", true) {
+            startActivity(Intent(this, HistorikkActivity::class.java).putExtra("linse", linse.ordinal).putExtra("hoy", hoy))
         }, Video.bred())
     }
 
-    private fun styrepanel(k: Kamera) = Video.rad(this).apply {
+    private fun styrepanel(k: Kamera) = FrameLayout(this).apply {
         val e = k.evner
-        val bunn = if (full) VideoTokens.SLOR else VideoTokens.FLATE
-        val side = Video.dp(context, VideoTokens.KNAPP + VideoTokens.LITE)
-        if (e.dreie) addView(FrameLayout(context).apply {
-            background = Video.flate(context, bunn, 3 * VideoTokens.KNAPP)
-            fun pil(bilde: Int, navn: String, op: String, hvor: Int) =
-                addView(hold(Video.ikon(context, bilde, navn, VideoTokens.KNAPP + VideoTokens.LITE) {}, { styring.start(op) }, { styring.slipp(op) }), FrameLayout.LayoutParams(side, side, hvor))
-            if (e.vippe) pil(R.drawable.v_opp, "Opp", "Up", Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-            pil(R.drawable.v_venstre, "Venstre", "Left", Gravity.START or Gravity.CENTER_VERTICAL)
-            pil(R.drawable.v_hoyre, "Høyre", "Right", Gravity.END or Gravity.CENTER_VERTICAL)
-            if (e.vippe) pil(R.drawable.v_ned, "Ned", "Down", Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        }, LinearLayout.LayoutParams(side * 3, side * 3))
-        val omrade = k.zoom
-        if (e.zoomKnapp || omrade != null) addView(Video.kolonne(context).apply {
-            background = Video.flate(context, bunn, VideoTokens.KNAPP)
-            listOf(Triple(R.drawable.v_pluss, "Zoom inn", 1), Triple(R.drawable.v_minus, "Zoom ut", -1)).forEach { (bilde, navn, retning) ->
-                val v = Video.ikon(context, bilde, navn, VideoTokens.KNAPP + VideoTokens.LITE) { if (omrade != null) zoom(omrade, retning) }
-                val op = if (retning > 0) "ZoomInc" else "ZoomDec"
-                addView(if (e.zoomKnapp) hold(v, { styring.start(op) }, { styring.slipp(op) }) else v)
-            }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = Video.dp(context, VideoTokens.STOR) })
+        if (!e.dreie) return@apply
+        val c = if (full) Video.mork(this@MainActivity) else this@MainActivity
+        val p = Video.farger(c)
+        val side = Video.dp(c, Video.KNAPP)
+        fun pil(bilde: Int, navn: String, op: String, x: Int, y: Int) {
+            val v = Video.ikon(c, bilde, navn, bunn = WaddleUi.outline(c, if (full) Video.SLOR else p.surface, p.border)) {}
+            addView(hold(v, { drei(op) }, { slipp(op) }), FrameLayout.LayoutParams(side, side).apply {
+                leftMargin = x * side
+                topMargin = y * side
+            })
+        }
+        val midt = if (e.vippe) 1 else 0
+        if (e.vippe) pil(R.drawable.v_opp, "Opp", "Up", 1, 0)
+        pil(F.drawable.ic_chevron_left, "Venstre", "Left", 0, midt)
+        pil(F.drawable.ic_chevron_right, "Høyre", "Right", 2, midt)
+        if (e.vippe) pil(R.drawable.v_ned, "Ned", "Down", 1, 2)
     }
 
-    private fun zoom(omrade: Zoom, retning: Int) {
-        zoom = (zoom + retning * maxOf(1, (omrade.maks - omrade.min) / 10)).coerceIn(omrade.min, omrade.maks)
-        val pos = zoom
-        hent({ Okt.api(this).zoomTil(pos) }) { r -> r.onFailure { melding(Feil.tekst(it)) } }
+    private fun drei(op: String) {
+        styring.start(op)
+        val g = Grense(op)
+        grense = g
+        if (Okt.kamera?.kjennerRetning == true) skjerm.postDelayed({ sjekkGrense(g) }, 800)
     }
+
+    private fun slipp(op: String) {
+        grense = null
+        styring.slipp(op)
+    }
+
+    private fun sjekkGrense(g: Grense) {
+        if (grense !== g) return
+        hent({ Okt.api(this).retning() }, Okt.sjekk) { r ->
+            if (grense !== g) return@hent
+            if (r.getOrNull()?.let(g::naadd) == true) {
+                grense = null
+                skjerm.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                beskjed.text = g.tekst()
+                beskjed.visibility = View.VISIBLE
+                beskjed.removeCallbacks(skjulBeskjed)
+                beskjed.postDelayed(skjulBeskjed, 2000)
+            } else {
+                skjerm.postDelayed({ sjekkGrense(g) }, 400)
+            }
+        }
+    }
+
+    private val skjulBeskjed = Runnable { beskjed.visibility = View.GONE }
 
     private fun gaTil(p: Punkt) = hent({ Okt.api(this).ptz("ToPos", punkt = p.id) }) { r -> r.onFailure { melding(Feil.tekst(it)) } }
 
