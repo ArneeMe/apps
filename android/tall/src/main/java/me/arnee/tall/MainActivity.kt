@@ -1,6 +1,7 @@
 package me.arnee.tall
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,12 +37,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val k = this
+        store = getSharedPreferences("tall", MODE_PRIVATE).getInt("store", 1)
         felter = List(6) { tallfelt("") }
         malFelt = tallfelt("Mål")
         klokke = ui.text(k, "30", WaddleTokens.TEXT_XL, bold = true).apply { gravity = Gravity.CENTER }
         storeKnapper = (0..4).map { n ->
             ui.button(k, "$n") {
                 store = n
+                getSharedPreferences("tall", MODE_PRIVATE).edit().putInt("store", n).apply()
                 merkStore()
             }.apply {
                 minWidth = 0
@@ -50,7 +53,7 @@ class MainActivity : Activity() {
         }
         svar = ui.column(k, WaddleTokens.SPACE_6)
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, "Tallspill"))
+            addView(Deler.tittel(k, "Tallspill", "info-box", "Regler") { regler() })
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Store tall", muted = true))
                 addView(ui.row(k).apply {
@@ -76,6 +79,19 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         haandtak.removeCallbacks(tikk)
         super.onDestroy()
+    }
+
+    private fun regler() {
+        AlertDialog.Builder(this)
+            .setTitle("Regler")
+            .setMessage(
+                "Velg hvor mange store tall du vil ha (25, 50, 75 og 100) og trykk Trekk. Du får seks tall og et mål mellom 100 og 999. " +
+                    "På 30 sekunder skal du komme så nær målet som mulig med pluss, minus, gange og dele. " +
+                    "Hvert tall brukes høyst én gang, du trenger ikke bruke alle, og alle svar underveis må være hele tall over null.\n\n" +
+                    "Trykk Løs for å se de korteste løsningene. Du kan også skrive inn egne tall og mål."
+            )
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun tallfelt(hint: String) = Deler.felt(this, hint).apply {
