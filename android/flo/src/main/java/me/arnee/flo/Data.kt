@@ -128,7 +128,29 @@ object Data {
         }.toMap()
     }
 
+    private fun naa(s: Sted): Time? = runCatching {
+        val t = JSONObject(hent("https://api.met.no/weatherapi/nowcast/2.0/complete?lat=%.4f&lon=%.4f".format(Locale.ROOT, s.lat, s.lon)))
+            .getJSONObject("properties").getJSONArray("timeseries").getJSONObject(0)
+        val data = t.getJSONObject("data")
+        val d = data.getJSONObject("instant").getJSONObject("details")
+        Time(
+            OffsetDateTime.parse(t.getString("time")).atZoneSameInstant(sone),
+            d.getDouble("air_temperature"),
+            d.optDouble("wind_speed", 0.0),
+            d.optDouble("precipitation_rate", 0.0),
+            data.optJSONObject("next_1_hours")?.optJSONObject("summary")?.optString("symbol_code").orEmpty(),
+        )
+    }.getOrNull()
+
     private fun vaer(s: Sted): List<Time> {
+        val na = java.util.concurrent.FutureTask { naa(s) }.also { Thread(it).start() }
+        val timer = varsel(s)
+        val forst = na.get() ?: return timer
+        val forste = timer.firstOrNull() ?: return timer
+        return listOf(Time(forst.tid, forst.temp, forst.vind, forste.nedbor, forst.symbol.ifEmpty { forste.symbol })) + timer.drop(1)
+    }
+
+    private fun varsel(s: Sted): List<Time> {
         val svar = JSONObject(hent("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f".format(Locale.ROOT, s.lat, s.lon)))
         val serie = svar.getJSONObject("properties").getJSONArray("timeseries")
         return (0 until minOf(serie.length(), 30)).mapNotNull {
