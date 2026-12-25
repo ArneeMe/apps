@@ -1,6 +1,7 @@
 package me.arnee.stille
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.provider.Settings
@@ -34,10 +35,10 @@ class MainActivity : Activity() {
         val ui = WaddleUi
         val k = this
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, "Stille"))
+            addView(Deler.tittel(k, "Stille", "info-box", "Hjelp") { hjelp() })
             if (!Stille.tilgang(k)) {
                 addView(ui.box(k).apply {
-                    addView(ui.listRow(k, "Tilgang", "Stille trenger tilgang til Ikke forstyrr.", iconName = "volume-x"))
+                    addView(ui.listRow(k, "Tilgang", "Stille trenger lov til å slå Ikke forstyrr av og på. Trykk Gi tilgang, finn Stille i lista og slå den på.", iconName = "volume-x"))
                     addView(ui.button(k, "Gi tilgang", primary = true) {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                     })
@@ -68,7 +69,7 @@ class MainActivity : Activity() {
             })
             addView(ui.box(k).apply {
                 val plan = Stille.plan(k)
-                addView(ui.listRow(k, "Tidsplan", if (plan) "${Stille.tekst(Stille.start(k))} til ${Stille.tekst(Stille.slutt(k))}" else "Av", iconName = "clock"))
+                addView(ui.listRow(k, "Tidsplan", if (plan) "${Stille.tekst(Stille.start(k))} til ${Stille.tekst(Stille.slutt(k))}" else "Av. Velg Fra kl. eller Til kl. for å slå den på.", iconName = "clock"))
                 addView(ui.row(k).apply {
                     addView(ui.button(k, "Fra kl.") { velg(Stille.start(k)) { m -> Stille.lagre(k) { putInt("start", m); putBoolean("plan", true) } } })
                     addView(ui.button(k, "Til kl.") { velg(Stille.slutt(k)) { m -> Stille.lagre(k) { putInt("slutt", m); putBoolean("plan", true) } } })
@@ -95,5 +96,17 @@ class MainActivity : Activity() {
             })
         }
         ui.screen(this, innhold)
+    }
+
+    private fun hjelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Slik virker det")
+            .setMessage(
+                "Ikke forstyrr demper anrop, meldinger og varsler. Under Slipp gjennom velger du hva som kommer fram likevel. Favoritter er kontaktene du har stjernemerket.\n\n" +
+                    "Tidsplan: velg Fra kl. og Til kl., og trykk på dagene den skal gjelde. Fargede dager er med. Ikke forstyrr slås på ved starttiden og av ved sluttiden.\n\n" +
+                    "Hurtigknapp: dra ned fra toppen av skjermen to ganger, trykk på blyanten og dra Stille inn blant knappene."
+            )
+            .setPositiveButton("OK", null)
+            .show()
     }
 }
