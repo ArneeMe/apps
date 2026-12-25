@@ -30,7 +30,7 @@ class PairActivity : Activity() {
         val page = Ui.column(this, WaddleTokens.SPACE_4)
         page.addView(Ui.header(this, "Koble til T5-en"))
         page.addView(Ui.text(this, "Mobilen blir en ekstra enhet for deg: den leser og skriver det samme som T5-en, gjennom serveren hjemme."))
-        page.addView(Ui.text(this, "På T5-en: Filoverføring → Bli med i nettverk. Skriv inn adressen som står på skjermen.", muted = true))
+        page.addView(Ui.text(this, "1. Ha mobilen og T5-en på samme wifi hjemme.\n2. På T5-en: Filoverføring → Bli med i nettverk.\n3. Skriv inn adressen som står på T5-skjermen, og trykk Koble til.\n4. Sjekk at sifrene er like på begge skjermene, og trykk på koden på T5-en.", muted = true))
         address = Ui.field(this, "192.168.1.23").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
@@ -47,7 +47,7 @@ class PairActivity : Activity() {
 
     private fun pair() {
         val ip = address.text.toString().trim()
-        if (ip.isEmpty()) return
+        if (ip.isEmpty()) return say("Skriv inn adressen som står på T5-skjermen.")
         say("Kobler til …")
         Mesh.run {
             try {
@@ -62,7 +62,7 @@ class PairActivity : Activity() {
                 val code = answer.getString("code")
                 main.post { confirm(ip, code) }
             } catch (e: Exception) {
-                say("Fant ikke T5-en på $ip (${e.javaClass.simpleName})")
+                say("Fant ikke T5-en på $ip. Sjekk at begge er på samme wifi, og at T5-en står på Filoverføring.")
             }
         }
     }
@@ -94,7 +94,7 @@ class PairActivity : Activity() {
                 say("Henter nøklene …")
                 val error = Mesh.pairFinish(JSONObject(body).getString("box"))
                 if (error.isNotEmpty()) return@run say(error)
-                say("Koblet! Henter meldinger fra serveren …")
+                say("Koblet. Henter meldinger fra serveren …")
                 Server.sync()
                 main.post {
                     startActivity(Intent(this, MainActivity::class.java))
