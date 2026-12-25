@@ -12,6 +12,7 @@ class MainActivity : Activity() {
     private var treff: List<Sted> = emptyList()
     private var sokTekst = ""
     private var redigerer = false
+    private var sokStatus: String? = null
 
     override fun onResume() {
         super.onResume()
@@ -43,6 +44,25 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun sok() {
+        val tekst = sokTekst.trim()
+        if (tekst.isEmpty()) return
+        sokStatus = "Søker"
+        vis()
+        Thread {
+            val resultat = runCatching { Met.sok(tekst) }
+            runOnUiThread {
+                treff = resultat.getOrDefault(emptyList())
+                sokStatus = when {
+                    resultat.isFailure -> "Fikk ikke søkt. Sjekk nettet og prøv igjen."
+                    treff.isEmpty() -> "Fant ikke $tekst. Prøv et annet navn."
+                    else -> null
+                }
+                vis()
+            }
+        }.start()
+    }
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
@@ -50,9 +70,11 @@ class MainActivity : Activity() {
             addView(Deler.tittel(k, "Vær", if (redigerer) "check" else "pencil", if (redigerer) "Ferdig" else "Rediger steder") {
                 redigerer = !redigerer
                 treff = emptyList()
+                sokStatus = null
                 vis()
             })
-            addView(ui.box(k).apply {
+            if (Visning.steder(k).isEmpty() && !redigerer) addView(ui.text(k, "Ingen steder. Trykk blyanten øverst for å legge til.", muted = true))
+            if (Visning.steder(k).isNotEmpty()) addView(ui.box(k).apply {
                 Visning.steder(k).forEachIndexed { i, s ->
                     if (i > 0) addView(ui.divider(k))
                     val v = Visning.varsler[s.navn]
@@ -91,6 +113,11 @@ class MainActivity : Activity() {
                     addView(ui.text(k, "Legg til sted", WaddleTokens.TEXT_LG, bold = true))
                     addView(Deler.felt(k, "Stedsnavn").apply {
                         setText(sokTekst)
+                        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        setOnEditorActionListener { _, _, _ ->
+                            sok()
+                            true
+                        }
                         addTextChangedListener(object : android.text.TextWatcher {
                             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -99,22 +126,14 @@ class MainActivity : Activity() {
                             }
                         })
                     })
-                    addView(ui.button(k, "Søk", primary = true) {
-                        val tekst = sokTekst.trim()
-                        if (tekst.isEmpty()) return@button
-                        Thread {
-                            val resultat = runCatching { Met.sok(tekst) }
-                            runOnUiThread {
-                                treff = resultat.getOrDefault(emptyList())
-                                vis()
-                            }
-                        }.start()
-                    })
+                    addView(ui.button(k, "Søk", primary = true) { sok() })
+                    sokStatus?.let { addView(ui.text(k, it, muted = true)) }
                     treff.forEach { t ->
                         addView(Deler.klikkbar(ui.listRow(k, t.navn, null, iconName = "map-pin")) {
                             if (Visning.steder(k).none { it.navn == t.navn }) Visning.lagre(k, Visning.steder(k) + t)
                             treff = emptyList()
                             sokTekst = ""
+                            sokStatus = null
                             oppdater(false)
                         })
                     }

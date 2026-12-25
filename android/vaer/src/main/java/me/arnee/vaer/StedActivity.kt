@@ -33,7 +33,15 @@ class StedActivity : Activity() {
             if (v == null || v.utloper < System.currentTimeMillis()) runCatching { Met.varsel(sted) }.onSuccess {
                 Visning.varsler[navn] = it
                 Visning.lagreVarsler(this)
-                runOnUiThread { vis() }
+                runOnUiThread {
+                    Visning.feil.remove(navn)
+                    vis()
+                }
+            }.onFailure {
+                runOnUiThread {
+                    Visning.feil.add(navn)
+                    vis()
+                }
             }
         }.start()
     }
@@ -53,7 +61,7 @@ class StedActivity : Activity() {
                 if (na != null) addView(ui.text(k, Visning.grader(na.temp), WaddleTokens.TEXT_XL, bold = true))
             })
             if (v == null) {
-                addView(ui.text(k, "Henter", muted = true))
+                addView(ui.text(k, if (navn in Visning.feil) "Fikk ikke hentet været. Sjekk nettet." else "Henter", muted = true))
                 return@apply
             }
             addView(ui.row(k).apply {
