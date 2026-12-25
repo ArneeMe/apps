@@ -1,0 +1,108 @@
+package me.arnee.kamera
+
+import java.io.File
+import java.net.InetAddress
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ApiTest {
+    private val falsk = FalsktKamera()
+    private val api = Api(Adresse("127.0.0.1", falsk.port), "admin", "hemmelig\"1")
+
+    @After
+    fun lukk() = falsk.close()
+
+    private fun type(gjor: () -> Unit) = assertThrows(Feil::class.java) { gjor() }.type
+
+    @Test
+    fun leserEvnene() {
+        val k = api.kamera()
+        assertEquals("Reolink TrackMix WiFi", k.modell)
+        assertEquals(Evner(dreie = true, vippe = true, zoomKnapp = true, hastighet = true, punkter = true, opptak = true, toLinser = true), k.evner)
+        assertEquals(Zoom(0, 33, 4), k.zoom)
+        assertEquals(listOf(Linse.VID, Linse.TELE), k.linser())
+        assertEquals("h264Preview_01_sub", k.kandidater(Linse.VID, false).first())
+        assertEquals("Preview_01_autotrack", k.kandidater(Linse.TELE, true).first())
+        assertEquals(1, falsk.kall.count { it.getString("cmd") == "Login" })
+    }
+
+    @Test
+    fun viserBareDetKameraetKan() {
+        val e = Evner.les(org.json.JSONObject("""{"abilityChn":[{"ptzType":{"ver":0}}]}"""))
+        assertEquals(Evner(false, false, false, false, false, false, false), e)
+    }
+
+    @Test
+    fun feilPassordProvesBareEnGang() {
+        val feil = Api(Adresse("127.0.0.1", falsk.port), "admin", "feil")
+        assertEquals(Feil.Type.PASSORD, type { feil.kamera() })
+        assertEquals(1, falsk.kall.size)
+    }
+
+    @Test
+    fun ingenKontakt() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        assertEquals(Feil.Type.KONTAKT, type { Api(Adresse("127.0.0.1", port), "a", "b").kamera() })
+    }
+
+    @Test
+    fun stottesIkke() {
+        assertEquals(Feil.Type.STOTTES_IKKE, type { api.zoomTil(3) })
+    }
+
+    @Test
+    fun loggerInnIgjenNaarOktaErUte() {
+        api.ptz("Left", 32)
+        falsk.utlopt = true
+        api.ptz("Stop")
+        assertEquals(listOf("Login", "PtzCtrl", "PtzCtrl", "Login", "PtzCtrl"), falsk.kall.map { it.getString("cmd") })
+        assertEquals("Stop", falsk.kall.last().getJSONObject("param").getString("op"))
+    }
+
+    @Test
+    fun posisjoner() {
+        assertEquals(listOf(Punkt(0, "Port")), api.punkter())
+        api.lagrePunkt("Hage")
+        val p = falsk.kall.last().getJSONObject("param").getJSONObject("PtzPreset")
+        assertEquals(1, p.getInt("id"))
+        assertEquals("Hage", p.getString("name"))
+    }
+
+    @Test
+    fun finnerOgLasterNedKlipp() {
+        api.sjekkKort()
+        assertEquals(setOf(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 31)), api.dager(YearMonth.of(2026, 12), Linse.TELE, false))
+        assertEquals(1, falsk.kall.last().getJSONObject("param").getJSONObject("Search").getInt("iLogicChannel"))
+        val klipp = api.klipp(LocalDate.of(2026, 12, 24), Linse.VID, false).single()
+        assertEquals(LocalDateTime.of(2026, 12, 24, 1, 2, 3), klipp.fra)
+        assertEquals(300000L, klipp.storrelse)
+        val fil = File.createTempFile("klipp", null)
+        try {
+            api.hent(klipp.navn, fil, { false }) { _, av -> assertEquals(300000L, av) }
+            assertArrayEquals(falsk.fil, fil.readBytes())
+            falsk.kuttFil = true
+            assertEquals(Feil.Type.KONTAKT, type { api.hent(klipp.navn, fil, { false }) { _, _ -> } })
+        } finally {
+            fil.delete()
+        }
+    }
+
+    @Test
+    fun adresser() {
+        assertEquals(Adresse("192.168.1.60", 80), Adresse.les(" http://192.168.1.60/ "))
+        assertEquals(Adresse("kamera.lan", 8080), Adresse.les("kamera.lan:8080"))
+        listOf("", "a b", "admin:x@10.0.0.1", "10.0.0.1/cgi", "10.0.0.1:99999").forEach { assertNull(it, Adresse.les(it)) }
+        listOf("10.0.0.1", "172.16.3.4", "192.168.0.2", "100.64.0.1", "fd00::1").forEach { assertTrue(it, Adresse.privat(InetAddress.getByName(it))) }
+        listOf("8.8.8.8", "100.128.0.1", "172.32.0.1", "2001:db8::1").forEach { assertFalse(it, Adresse.privat(InetAddress.getByName(it))) }
+        assertEquals(Feil.Type.ANNET, type { Api(Adresse("8.8.8.8", 80), "a", "b").kamera() })
+    }
+}
