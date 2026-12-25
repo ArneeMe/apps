@@ -54,7 +54,7 @@ class MainActivity : Activity() {
                 addView(ui.box(k).apply {
                     addView(ui.text(k, "Synk", WaddleTokens.TEXT_LG, bold = true))
                     val mappe = Synk.mappe(k)
-                    addView(ui.text(k, synkStatus ?: if (mappe == null) "Notatene lagres som tekstfiler i en mappe du velger." else "Synker med ${Synk.navn(k, mappe)}.", muted = true))
+                    addView(ui.text(k, synkStatus ?: if (mappe == null) "Velg en mappe, for eksempel en Syncthing-mappe, så kopieres notatene dit som tekstfiler og holdes like begge veier. Nyeste endring vinner." else "Synker med ${Synk.navn(k, mappe)}.", muted = true))
                     addView(ui.row(k).apply {
                         addView(ui.button(k, if (mappe == null) "Velg mappe" else "Bytt mappe") {
                             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 7)
