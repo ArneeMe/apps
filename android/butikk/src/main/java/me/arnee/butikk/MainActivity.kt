@@ -100,6 +100,7 @@ class MainActivity : Activity() {
     private fun vis() {
         val ui = WaddleUi
         val k = this
+        val rullet = (findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0) as? android.widget.ScrollView)?.scrollY ?: 0
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Butikk", "info-box", "Hjelp") { hjelp() })
             if (!packageManager.canRequestPackageInstalls()) {
@@ -121,7 +122,14 @@ class MainActivity : Activity() {
                     val synlige = liste.filter { it.pakke !in skjult || Katalog.installert(k, it.pakke) != null }
                     val gjemt = liste - synlige.toSet()
                     addView(ui.box(k).apply {
-                    (if (visSkjulte) liste else synlige).forEachIndexed { i, app ->
+                    (if (visSkjulte) liste else synlige).sortedBy { app ->
+                        val har = Katalog.installert(k, app.pakke)
+                        when {
+                            har != null && har < app.versjon -> 0
+                            har != null -> 1
+                            else -> 2
+                        }
+                    }.forEachIndexed { i, app ->
                         if (i > 0) addView(ui.divider(k))
                         val har = Katalog.installert(k, app.pakke)
                         val status = when {
@@ -157,5 +165,6 @@ class MainActivity : Activity() {
             addView(ui.button(k, "Oppdater") { last() })
         }
         ui.screen(this, innhold)
+        if (rullet > 0) (findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0) as? android.widget.ScrollView)?.let { r -> r.post { r.scrollTo(0, rullet) } }
     }
 }
