@@ -20,7 +20,7 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     private val lest = HashMap<String, JSONObject>()
 
     @Volatile
-    private var bareDownload = false
+    private var virker = "Port 9000"
 
     fun kamera(): Kamera {
         val info = kall("GetDevInfo").getJSONObject("value").optJSONObject("DevInfo") ?: JSONObject()
@@ -97,32 +97,40 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     fun klipp(dag: LocalDate, linse: Linse, hoy: Boolean): List<Klipp> =
         Opptak.klipp(kall("Search", Opptak.sok(dag.atStartOfDay(), dag.atTime(23, 59, 59), linse, hoy, false)).getJSONObject("value"))
 
-    fun hent(navn: String, fil: File, henting: Henting) {
+    fun hent(k: Klipp, linse: Linse, hoy: Boolean, fil: File, henting: Henting) {
         var feil: Feil? = null
         var best = Mp4.Tilstand.TOM
         val ny = File(fil.path + ".ny")
-        val kall = if (bareDownload) listOf("Download", "Download") else listOf("Playback", "Download", "Playback")
+        val veier = listOf<Pair<String, (File) -> Unit>>(
+            "Port 9000" to { f -> henting.hentOpptak(Baichuan(adresse.finn(), mediePort(), bruker, passord), k, linse, hoy, f) },
+            "Playback" to { f -> hent("Playback", k.navn, f, henting) },
+            "Download" to { f -> hent("Download", k.navn, f, henting) },
+        )
         try {
-            for (cmd in kall) {
+            for ((navn, vei) in veier.sortedBy { it.first != virker }) {
                 if (henting.avbrutt) return
                 ny.delete()
+                val start = System.nanoTime()
                 try {
-                    hent(cmd, navn, ny, henting)
-                } catch (e: Feil) {
-                    henting.merk("$cmd: ${e.message}")
-                    if (e.type == Feil.Type.PASSORD) throw e
-                    feil = e
+                    vei(ny)
+                } catch (e: Exception) {
+                    if (henting.avbrutt) return
+                    val sek = (System.nanoTime() - start) / 1_000_000_000
+                    henting.merk("$navn: ${(e as? Feil)?.message ?: e.javaClass.simpleName} etter $sek s, ${henting.lest} byte")
+                    val f = e as? Feil ?: Feil.annet("Kameraet svarte, men ga ikke fra seg opptaket.")
+                    if (f.type == Feil.Type.PASSORD) throw f
+                    if (feil == null) feil = f
                     continue
                 }
                 if (henting.avbrutt) return
                 val tilstand = Mp4.sjekk(ny)
-                henting.merk("$cmd: ${tilstand.tekst}")
+                henting.merk("$navn: ${tilstand.tekst}")
                 if (tilstand > best) {
                     best = tilstand
                     if (!ny.renameTo(fil)) throw Feil.annet("Klarte ikke å lagre klippet. Sjekk om telefonen er full.")
                 }
                 if (best == Mp4.Tilstand.HEL) {
-                    bareDownload = cmd == "Download"
+                    virker = navn
                     return
                 }
             }
@@ -132,14 +140,14 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         if (best < Mp4.Tilstand.AVKORTET) throw feil ?: Feil.annet("Kameraet sendte ikke et klipp som kan spilles.")
     }
 
+    private fun mediePort() = valgfritt { kall("GetNetPort").getJSONObject("value").getJSONObject("NetPort").optInt("mediaPort", 9000) }?.takeIf { it > 0 } ?: 9000
+
     private fun hent(cmd: String, navn: String, fil: File, henting: Henting) {
         val kilde = navn.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val start = Regex("(\\d{8})_(\\d{6})").find(navn)?.let { "&start=${it.groupValues[1]}${it.groupValues[2]}" }.orEmpty()
         for (forsok in 0..1) {
             val token = logginn()
-            val svar = nett {
-                henting.hent(adresse.finn(), adresse.port, "/cgi-bin/api.cgi?cmd=$cmd&source=$kilde&output=klipp.mp4$start&token=$token", fil, stille)
-            }
+            val svar = henting.hent(adresse.finn(), adresse.port, "/cgi-bin/api.cgi?cmd=$cmd&source=$kilde&output=klipp.mp4$start&token=$token", fil, stille)
             henting.merk("$cmd: ${svar.kode} ${svar.type}, ${henting.lest} av ${henting.lengde} byte")
             if (svar.kode !in 200..299) throw Feil.annet("Kameraet svarte med ${svar.kode} da klippet skulle hentes.")
             val tekst = svar.tekst ?: return

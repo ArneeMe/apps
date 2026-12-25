@@ -6,6 +6,21 @@ object Sps {
         if (kodek == Kodek.H264) h264(Bits(nal, 1)) else h265(Bits(nal, 2))
     }.getOrNull()?.takeIf { it.first in 16..16384 && it.second in 16..16384 }
 
+    fun uten(nal: ByteArray, fra: Int): ByteArray {
+        val ut = java.io.ByteArrayOutputStream()
+        var nuller = 0
+        for (i in fra until nal.size) {
+            val b = nal[i].toInt()
+            if (nuller >= 2 && b == 3) {
+                nuller = 0
+                continue
+            }
+            nuller = if (b == 0) nuller + 1 else 0
+            ut.write(b)
+        }
+        return ut.toByteArray()
+    }
+
     private fun h264(b: Bits): Pair<Int, Int> {
         val profil = b.les(8)
         b.hopp(16)
@@ -86,7 +101,7 @@ object Sps {
     }
 
     private class Bits(nal: ByteArray, fra: Int) {
-        private val data = renset(nal, fra)
+        private val data = uten(nal, fra)
         private var pos = 0
 
         fun flagg() = les(1) == 1
@@ -113,21 +128,6 @@ object Sps {
         fun se(): Int {
             val v = ue()
             return if (v % 2 == 0) -v / 2 else (v + 1) / 2
-        }
-
-        private fun renset(nal: ByteArray, fra: Int): ByteArray {
-            val ut = java.io.ByteArrayOutputStream()
-            var nuller = 0
-            for (i in fra until nal.size) {
-                val b = nal[i].toInt()
-                if (nuller >= 2 && b == 3) {
-                    nuller = 0
-                    continue
-                }
-                nuller = if (b == 0) nuller + 1 else 0
-                ut.write(b)
-            }
-            return ut.toByteArray()
         }
     }
 }

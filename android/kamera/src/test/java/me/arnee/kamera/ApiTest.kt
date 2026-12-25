@@ -79,10 +79,12 @@ class ApiTest {
         assertEquals(2, falsk.kall.count { it.getString("cmd") == "Login" })
     }
 
-    private fun lastNed(henting: Henting = Henting()): ByteArray {
+    private val opptak = Klipp("Mp4Record/2026-12-24/Rec S.mp4", LocalDateTime.of(2026, 12, 24, 1, 2, 3), LocalDateTime.of(2026, 12, 24, 1, 2, 5), 60_000)
+
+    private fun lastNed(henting: Henting = Henting(), linse: Linse = Linse.VID): ByteArray {
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, henting)
+            api.hent(opptak, linse, false, fil, henting)
             return fil.readBytes()
         } finally {
             fil.delete()
@@ -108,7 +110,7 @@ class ApiTest {
     fun avkortetKlippHentesPaaNyttOgBrukesHvisDetErAltViFaar() {
         falsk.sender = 2000
         assertArrayEquals(falsk.fil.copyOf(2000), lastNed())
-        assertEquals(listOf("Playback", "Download", "Playback"), falsk.hentet)
+        assertEquals(listOf("Playback", "Download"), falsk.hentet)
     }
 
     @Test
@@ -132,6 +134,46 @@ class ApiTest {
     fun tomtKlippGirFeil() {
         falsk.sender = 0
         assertThrows(Feil::class.java) { lastNed() }
+    }
+
+    @Test
+    fun henterOpptakOverPort9000() {
+        FalskBaichuan("hemmelig\"1").use { b ->
+            falsk.mediePort = b.port
+            for (kodek in Kodek.entries) for (kryptert in listOf(1024, 0, 100_000)) {
+                b.kodek = kodek
+                b.kryptert = kryptert
+                val henting = Henting()
+                val mp4 = lastNed(henting, Linse.TELE)
+                assertTrue(henting.detaljer(), "Port 9000: hel mp4" in henting.detaljer())
+                assertTrue(henting.detaljer(), "${kodek.navn}, 20 bilder, 33 lydbiter" in henting.detaljer())
+                System.getenv("KAMERA_UT")?.let { File(it, "$kodek-$kryptert.mp4").writeBytes(mp4) }
+            }
+            assertTrue(falsk.hentet.isEmpty())
+            val kall = b.spurt.last { it.startsWith("143") }
+            listOf("<uid>UID1</uid>", "<streamType>mobileStream</streamType>", "<supportSub>1</supportSub>", "<channelId>0</channelId>", "<minute>2</minute>").forEach { assertTrue(it, it in kall) }
+        }
+    }
+
+    @Test
+    fun brukerHttpNaarPort9000SierNei() {
+        FalskBaichuan("hemmelig\"1").use { b ->
+            falsk.mediePort = b.port
+            b.avslag = 400
+            val henting = Henting()
+            assertArrayEquals(falsk.fil, lastNed(henting))
+            assertTrue(henting.detaljer(), "Port 9000: Kameraet ga ikke fra seg opptaket (400)." in henting.detaljer())
+            assertArrayEquals(falsk.fil, lastNed())
+            assertEquals(1, b.spurt.count { it.startsWith("143") })
+        }
+    }
+
+    @Test
+    fun feilPassordPaaPort9000() {
+        FalskBaichuan("noe annet").use { b ->
+            falsk.mediePort = b.port
+            assertEquals(Feil.Type.PASSORD, type { lastNed() })
+        }
     }
 
     private fun verdier() = api.innstillinger().associate { it.hvilken to it.tekst }
@@ -209,7 +251,7 @@ class ApiTest {
         assertEquals(300000L, klipp.storrelse)
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent(klipp.navn, fil, Henting())
+            api.hent(klipp, Linse.VID, false, fil, Henting())
             assertArrayEquals(falsk.fil, fil.readBytes())
         } finally {
             fil.delete()

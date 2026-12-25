@@ -282,7 +282,9 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
 
     private fun last(k: Klipp, denne: Henting) {
         val fil = File.createTempFile("klipp", ".mp4", cacheDir)
-        hent({ Okt.api(this).hent(k.navn, fil, denne) }, Okt.nedlasting) { r ->
+        val l = linse
+        val h = hoy
+        hent({ Okt.api(this).hent(k, l, h, fil, denne) }, Okt.nedlasting) { r ->
             if (r.isFailure || denne.avbrutt) fil.delete() else husk(k.navn, fil)
             if (henting !== denne) return@hent
             r.onSuccess {
@@ -300,6 +302,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private fun avbryt() {
         henting?.avbryt()
         henting = null
+        if (skalLagres != null) Toast.makeText(this, "Opptaket ble ikke lagret på telefonen. Prøv igjen, og vent til det er hentet.", Toast.LENGTH_LONG).show()
         skalLagres = null
     }
 
@@ -329,15 +332,14 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     }
 
     private fun lagre(k: Klipp, stjerne: Boolean) {
-        visHandlinger(true)
         val fil = filer[k.navn]
         if (fil == null) {
-            skalLagres = k to stjerne
             if (henting?.avbrutt != false) spill(k, 0, true)
             skalLagres = k to stjerne
             return visHandlinger(true)
         }
         skalLagres = null
+        visHandlinger(true)
         endre { Mine.lagre(this, k, fil, stjerne) }
     }
 
