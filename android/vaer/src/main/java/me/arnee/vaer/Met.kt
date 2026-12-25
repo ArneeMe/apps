@@ -40,7 +40,24 @@ object Met {
         }
     }
 
+    private fun naa(sted: Sted): Pair<Time, Long>? = runCatching {
+        val (svar, utloper) = hent("https://api.met.no/weatherapi/nowcast/2.0/complete?lat=%.4f&lon=%.4f".format(java.util.Locale.ROOT, sted.lat, sted.lon))
+        val t = svar.getJSONObject("properties").getJSONArray("timeseries").getJSONObject(0)
+        val data = t.getJSONObject("data")
+        val d = data.getJSONObject("instant").getJSONObject("details")
+        val tid = OffsetDateTime.parse(t.getString("time"))
+        Time(
+            tid.toInstant().toEpochMilli(),
+            tid.atZoneSameInstant(ZoneId.systemDefault()).hour,
+            d.getDouble("air_temperature"),
+            d.optDouble("wind_speed", 0.0),
+            d.optDouble("precipitation_rate", 0.0),
+            data.optJSONObject("next_1_hours")?.optJSONObject("summary")?.optString("symbol_code").orEmpty(),
+        ) to utloper
+    }.getOrNull()
+
     fun varsel(sted: Sted): Varsel {
+        val na = java.util.concurrent.FutureTask { naa(sted) }.also { Thread(it).start() }
         val (svar, utloper) = hent("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f".format(java.util.Locale.ROOT, sted.lat, sted.lon))
         val serie = svar.getJSONObject("properties").getJSONArray("timeseries")
         val sone = ZoneId.systemDefault()
@@ -87,7 +104,10 @@ object Met {
             val midt = liste.minByOrNull { kotlin.math.abs(it.tid.hour - 12) }
             Dag(dato, liste.minOf { it.temp }, liste.maxOf { it.temp }, nedbor, (midt?.symbol ?: liste.firstNotNullOfOrNull { it.symbol }) ?: "cloudy")
         }.filter { it.dato.isBefore(iDag.plusDays(10)) }
-        return Varsel(System.currentTimeMillis(), utloper, timer, dager)
+        val (forst, naUtloper) = na.get() ?: return Varsel(System.currentTimeMillis(), utloper, timer, dager)
+        val forste = timer.firstOrNull() ?: return Varsel(System.currentTimeMillis(), utloper, timer, dager)
+        val ny = Time(forst.tid, forst.time, forst.temp, forst.vind, forste.nedbor, forst.symbol.ifEmpty { forste.symbol })
+        return Varsel(System.currentTimeMillis(), minOf(utloper, naUtloper), listOf(ny) + timer.drop(1), dager)
     }
 
     fun ord(symbol: String) = when {
