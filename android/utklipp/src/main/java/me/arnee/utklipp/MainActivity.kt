@@ -1,6 +1,7 @@
 package me.arnee.utklipp
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -61,16 +62,32 @@ class MainActivity : Activity() {
     private fun utklipp(): String =
         getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""
 
+    private fun hjelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Slik virker det")
+            .setMessage(
+                "Utklipp sender tekst mellom telefonen og PC-en. Teksten krypteres før den sendes.\n\n" +
+                    "PC-en trenger skriptet pc/utklipp.py fra ArneeMe/apps på GitHub:\n" +
+                    "1. Kjør pip install cryptography.\n" +
+                    "2. Trykk Oppsett her og Kopier kobling.\n" +
+                    "3. Kjør python3 utklipp.py koble '<kobling>' på PC-en.\n" +
+                    "4. Send med utklipp.py send <tekst>, eller utklipp.py utklipp for det du har kopiert. utklipp.py kopier henter det siste fra telefonen.\n\n" +
+                    "Trykk på en melding for å kopiere den. Meldingene ligger på serveren i 12 timer, så trykk Hent hvis noe mangler. Vil du bruke flere telefoner, lim samme kobling inn under Oppsett på dem."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
         val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, java.util.Locale("nb", "NO"))
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, "Utklipp"))
+            addView(Deler.tittel(k, "Utklipp", "info-box", "Hjelp") { hjelp() })
             status?.let { addView(ui.text(k, it, muted = true)) }
             addView(ui.box(k).apply {
                 val liste = meldinger?.takeLast(50)?.reversed()
-                if (liste?.isEmpty() == true) addView(ui.text(k, "Ingen meldinger ennå.", muted = true))
+                if (liste?.isEmpty() == true) addView(ui.text(k, "Ingen meldinger ennå. Skriv noe under, eller send fra PC-en.", muted = true))
                 liste?.forEachIndexed { i, m ->
                     if (i > 0) addView(ui.divider(k))
                     addView(Deler.klikkbar(ui.listRow(k, m.tekst, "${m.fra}, ${format.format(Date(m.tid))}")) {
@@ -110,14 +127,21 @@ class MainActivity : Activity() {
                     addView(ui.text(k, Postkasse.kobling(k), WaddleTokens.TEXT_SM).apply { setTextIsSelectable(true) })
                     addView(ui.button(k, "Kopier kobling") {
                         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("kobling", Postkasse.kobling(k)))
+                        Toast.makeText(k, "Kopiert", Toast.LENGTH_SHORT).show()
                     })
                     val ny = Deler.felt(k, "Lim inn annen kobling")
                     addView(ny)
                     addView(ui.button(k, "Bruk kobling") {
                         val tekst = ny.text.toString()
                         if (tekst.startsWith("https://") && tekst.contains("#")) {
-                            Postkasse.settKobling(k, tekst)
-                            hent()
+                            AlertDialog.Builder(k)
+                                .setMessage("Bytte kobling? Enheter som bruker den gamle, må få den nye.")
+                                .setPositiveButton("Bytt") { _, _ ->
+                                    Postkasse.settKobling(k, tekst)
+                                    hent()
+                                }
+                                .setNegativeButton("Avbryt", null)
+                                .show()
                         } else {
                             Toast.makeText(k, "Koblingen må starte med https:// og ha en # med nøkkel.", Toast.LENGTH_LONG).show()
                         }
