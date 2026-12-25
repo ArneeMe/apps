@@ -1,17 +1,9 @@
 package me.arnee.kamera
 
 import java.io.File
-import java.io.IOException
 import java.time.LocalDate
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistorikkTest {
@@ -45,48 +37,32 @@ class HistorikkTest {
         assertEquals("1:01:01", Dagslinje.tid(3_661_000))
     }
 
-    private fun medKilde(gjor: (Kilde, File) -> Unit) {
+    private fun tilstand(b: ByteArray): Mp4.Tilstand {
         val fil = File.createTempFile("klipp", null)
-        val k = Kilde(fil)
         try {
-            gjor(k, fil)
+            fil.writeBytes(b)
+            return Mp4.sjekk(fil)
         } finally {
-            k.close()
             fil.delete()
         }
     }
 
     @Test
-    fun leserMensKlippetLastesNed() = medKilde { k, fil ->
-        val trad = Executors.newSingleThreadExecutor()
-        val b = ByteArray(10)
-        val venter = trad.submit(Callable { k.readAt(4, b, 0, 10) })
-        fil.writeBytes(byteArrayOf(1, 2, 3))
-        k.framdrift(3, 8)
-        Thread.sleep(50)
-        assertFalse(venter.isDone)
-        assertEquals(8L, k.size)
-        fil.appendBytes(byteArrayOf(4, 5, 6, 7, 8))
-        k.framdrift(8, 8)
-        assertEquals(4, venter.get(2, TimeUnit.SECONDS))
-        assertArrayEquals(byteArrayOf(5, 6, 7, 8), b.copyOf(4))
-        k.slutt(null)
-        assertTrue(k.hel)
-        assertEquals(-1, k.readAt(8, b, 0, 1))
-        trad.shutdown()
+    fun kjennerIgjenHeleOgOdelagteKlipp() {
+        val hel = FalsktKamera.mp4(5000)
+        val indeksSist = FalsktKamera.boks("ftyp", 16) + FalsktKamera.boks("mdat", 5000) + FalsktKamera.boks("moov", 900)
+        assertEquals(Mp4.Tilstand.HEL, tilstand(hel))
+        assertEquals(Mp4.Tilstand.HEL, tilstand(hel + ByteArray(100)))
+        assertEquals(Mp4.Tilstand.HEL, tilstand(indeksSist))
+        assertEquals(Mp4.Tilstand.AVKORTET, tilstand(hel.copyOf(3000)))
+        assertEquals(Mp4.Tilstand.UTEN_INDEKS, tilstand(indeksSist.copyOf(5500)))
+        assertEquals(Mp4.Tilstand.UKJENT, tilstand("FLV-fil som ikke er mp4".toByteArray()))
+        assertEquals(Mp4.Tilstand.TOM, tilstand(ByteArray(0)))
     }
 
     @Test
-    fun lukkingOgFeilVekkerLeseren() {
-        listOf<(Kilde) -> Unit>({ it.close() }, { it.slutt(Feil.kontakt()) }).forEach { stopp ->
-            medKilde { k, _ ->
-                val trad = Executors.newSingleThreadExecutor()
-                val venter = trad.submit(Callable { assertThrows(IOException::class.java) { k.readAt(0, ByteArray(1), 0, 1) } })
-                Thread.sleep(50)
-                stopp(k)
-                venter.get(2, TimeUnit.SECONDS)
-                trad.shutdown()
-            }
-        }
+    fun lagredeOpptakTaalerLagringOgLesing() {
+        val l = Lagret(Klipp("Mp4Record/a b.mp4", dag.atTime(1, 0), dag.atTime(1, 1, 5), 42), "content://media/1", true)
+        assertEquals(l, Lagret.les(org.json.JSONObject(l.json().toString())))
     }
 }

@@ -18,7 +18,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     private val rtsp = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val kall: MutableList<JSONObject> = Collections.synchronizedList(ArrayList())
     val spurt: MutableList<String> = Collections.synchronizedList(ArrayList())
-    val fil = ByteArray(300_000) { (it % 251).toByte() }
+    var fil = mp4(299_000)
     val port get() = http.localPort
     val rtspPort get() = rtsp.localPort
     var toLinser = true
@@ -26,6 +26,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     var alltidUtlopt = false
     var sender = fil.size
     var henger = false
+    var medLengde = true
+    var ekstra = 0
     var bareDownload = false
     val hentet: MutableList<String> = Collections.synchronizedList(ArrayList())
     private var token = 0
@@ -80,8 +82,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
                 ut.write("HTTP/1.1 200 OK\r\nContent-Type: video/x-flv\r\nConnection: close\r\n\r\nFLV".toByteArray())
                 return
             }
-            ut.write("HTTP/1.1 200 OK\r\nContent-Type: apolication/octet-stream\r\nContent-Length: ${fil.size}\r\nConnection: close\r\n\r\n".toByteArray())
-            ut.write(fil, 0, sender)
+            ut.write("HTTP/1.1 200 OK\r\nContent-Type: apolication/octet-stream\r\n${if (medLengde) "Content-Length: ${fil.size + ekstra}\r\n" else ""}Connection: close\r\n\r\n".toByteArray())
+            ut.write(fil, 0, minOf(sender, fil.size))
             if (henger) Thread.sleep(3000)
             return
         }
@@ -172,6 +174,10 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     }
 
     companion object {
+        fun boks(type: String, n: Int) = java.nio.ByteBuffer.allocate(8 + n).putInt(8 + n).put(type.toByteArray()).array()
+
+        fun mp4(data: Int) = boks("ftyp", 16) + boks("moov", 900) + boks("mdat", data)
+
         fun naler(kodek: Kodek): List<ByteArray> {
             val d = FalsktKamera::class.java.getResource("/test.${kodek.name.lowercase()}")!!.readBytes()
             val starter = (0..d.size - 3).filter { d[it] == 0.toByte() && d[it + 1] == 0.toByte() && d[it + 2] == 1.toByte() }

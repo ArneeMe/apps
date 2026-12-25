@@ -254,7 +254,7 @@ class MainActivity : Side(), Direkte.Mottaker {
         if (full) visFull(true)
         Video.merk(hdKnapp, hoy)
         hdKnapp.visibility = if (Okt.kamera == null) View.GONE else View.VISIBLE
-        val k = Okt.kamera ?: return
+        val k = Okt.kamera ?: return knapper.addView(Video.knapp(this, "Mine opptak") { apneHistorikk(true) }, Video.bred())
         if (k.linser().size > 1) knapper.addView(Video.valg(this, k.linser().map { it.navn }, linse.ordinal) { bytt(Linse.entries[it], hoy) }, Video.bred())
         knapper.addView(styrepanel(k), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
         if (k.evner.punkter) knapper.addView(HorizontalScrollView(this).apply {
@@ -265,10 +265,16 @@ class MainActivity : Side(), Direkte.Mottaker {
                 addView(Video.knapp(context, if (punkter.isEmpty()) "+ Lagre posisjon" else "+") { nyttPunkt() }.apply { contentDescription = "Lagre posisjon" }, luft)
             })
         }, Video.bred())
-        if (k.evner.opptak) knapper.addView(Video.knapp(this, "Se opptak", true) {
-            startActivity(Intent(this, HistorikkActivity::class.java).putExtra("linse", linse.ordinal).putExtra("hoy", hoy))
+        knapper.addView(WaddleUi.row(this).apply {
+            val halv = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            if (k.evner.opptak) addView(Video.knapp(context, "Se opptak", true) { apneHistorikk(false) }, halv)
+            addView(Video.knapp(context, "Mine opptak") { apneHistorikk(true) }, halv)
         }, Video.bred())
     }
+
+    private fun apneHistorikk(mine: Boolean) = startActivity(
+        Intent(this, HistorikkActivity::class.java).putExtra("linse", linse.ordinal).putExtra("hoy", hoy).putExtra("mine", mine),
+    )
 
     private fun styrepanel(k: Kamera) = FrameLayout(this).apply {
         val e = k.evner

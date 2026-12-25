@@ -1,5 +1,10 @@
 package me.arnee.kamera
 
+import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -7,16 +12,19 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
 import me.arnee.felles.R as F
 
 val NORSK: Locale = Locale.forLanguageTag("nb-NO")
@@ -41,7 +49,12 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private var manedRunde = 0
     private var gjeldende: Klipp? = null
     private var posisjon = 0
-    private var henting: Kilde? = null
+    private var henting: Henting? = null
+    private var mine = false
+    private var bareStjerner = false
+    private var skalLagres: Pair<Klipp, Boolean>? = null
+    private lateinit var handlinger: LinearLayout
+    private lateinit var filter: LinearLayout
     private val filer = HashMap<String, File>()
 
     override fun kanRotere() = gjeldende != null
@@ -52,6 +65,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         cacheDir.listFiles { f -> f.name.startsWith("klipp") }?.forEach { it.delete() }
         linse = Linse.entries[savedInstanceState?.getInt("linse") ?: intent.getIntExtra("linse", 0)]
         hoy = savedInstanceState?.getBoolean("hoy") ?: intent.getBooleanExtra("hoy", false)
+        mine = intent.getBooleanExtra("mine", false)
         savedInstanceState?.getString("dag")?.let {
             dag = LocalDate.parse(it)
             maned = YearMonth.from(dag)
@@ -88,13 +102,22 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private fun bygg() {
         val pad = Video.dp(this, WaddleTokens.SPACE_4)
         spiller = Spiller(Video.mork(this), this)
+        spiller.visHd(!mine)
+        handlinger = WaddleUi.row(this).apply {
+            setPadding(pad, pad / 2, pad, pad / 2)
+            visibility = View.GONE
+        }
+        filter = Video.kolonne(this).apply { setPadding(pad, pad, pad, 0) }
         tidslinje = Tidslinje(this) { s -> Dagslinje.finn(dag, klipp, s)?.let { spill(it.klipp, it.inni * 1000, true) } }
         dagTekst = Video.tekst(this, "", fet = true).apply {
             gravity = Gravity.CENTER
             minHeight = Video.dp(context, Video.KNAPP)
             setOnClickListener { visKalender(kalenderRull.visibility != View.VISIBLE) }
         }
-        melding = Video.tekst(this, "", svak = true).apply { setPadding(pad, pad, pad, pad) }
+        melding = Video.tekst(this, "", svak = true).apply {
+            setPadding(pad, pad, pad, pad)
+            setTextIsSelectable(true)
+        }
         liste = ListView(this).apply {
             adapter = rader
             divider = null
@@ -107,13 +130,14 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
             visibility = View.GONE
         }
         under = Video.kolonne(this).apply {
-            addView(Video.rad(context).apply {
+            addView(handlinger, Video.bred())
+            if (mine) addView(filter, Video.bred()) else addView(Video.rad(context).apply {
                 addView(Video.ikon(context, F.drawable.ic_chevron_left, "Dagen før") { gaTil(dag.minusDays(1)) })
                 addView(dagTekst, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(Video.ikon(context, F.drawable.ic_calendar, "Velg dato") { visKalender(kalenderRull.visibility != View.VISIBLE) })
                 addView(Video.ikon(context, F.drawable.ic_chevron_right, "Dagen etter") { if (dag < LocalDate.now()) gaTil(dag.plusDays(1)) })
             }, Video.bred())
-            addView(tidslinje, Video.bred())
+            if (!mine) addView(tidslinje, Video.bred())
             addView(FrameLayout(context).apply {
                 addView(Video.kolonne(context).apply {
                     addView(melding, Video.bred())
@@ -126,8 +150,10 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
             addView(spiller, Video.bred())
             addView(under, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
-        spiller.tom("Velg et klipp, eller dra i tidslinjen.")
+        spiller.tom(tomTekst())
     }
+
+    private fun tomTekst() = if (mine) "Velg et opptak." else "Velg et klipp, eller dra i tidslinjen."
 
     override fun visFull(pa: Boolean) {
         under.visibility = if (pa) View.GONE else View.VISIBLE
@@ -135,7 +161,27 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         spiller.full(pa)
     }
 
+    private fun visMine() {
+        val denne = ++runde
+        hent({ Mine.rydd(this) }, Okt.lagring) { r ->
+            if (denne != runde) return@hent
+            val alle = r.getOrDefault(emptyList())
+            klipp = alle.filter { it.stjerne || !bareStjerner }.map { it.klipp }.sortedByDescending { it.fra }
+            filter.removeAllViews()
+            filter.addView(Video.valg(this, listOf("Alle", "Stjerner"), if (bareStjerner) 1 else 0) {
+                bareStjerner = it == 1
+                visMine()
+            }, Video.bred())
+            oppdater(when {
+                klipp.isNotEmpty() -> ""
+                alle.isEmpty() -> "Ingen opptak ennå. Åpne et opptak, og velg Last ned eller Stjerne."
+                else -> "Ingen opptak med stjerne."
+            })
+        }
+    }
+
     private fun sok(tilbakeTil: Int? = null) {
+        if (mine) return visMine()
         val denne = ++runde
         manedRunde++
         val m = maned
@@ -206,12 +252,13 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private fun slutt() {
         gjeldende = null
         folgTelefonen()
-        spiller.tom("Velg et klipp, eller dra i tidslinjen.")
+        spiller.tom(tomTekst())
         avbryt()
+        visHandlinger()
     }
 
     private fun spill(k: Klipp, fra: Int, start: Boolean) {
-        if (k == gjeldende && start && henting?.lukket == false) {
+        if (k == gjeldende && start && henting?.avbrutt == false) {
             spiller.spol(fra)
             return
         }
@@ -220,24 +267,28 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         folgTelefonen()
         posisjon = fra
         rader.notifyDataSetChanged()
-        val ferdig = filer[k.navn]
-        val fil = ferdig ?: File.createTempFile("klipp", ".mp4", cacheDir)
-        val kilde = Kilde(fil)
-        henting = kilde
-        if (ferdig != null) kilde.slutt(null)
-        spiller.apne(k, kilde, fra, start)
-        if (ferdig != null) return
-        hent({
-            try {
-                Okt.api(this).hent(k.navn, fil, kilde.henting, kilde::framdrift)
-                if (!kilde.lukket) kilde.slutt(null)
-            } catch (e: Throwable) {
-                kilde.slutt(e)
-                throw e
-            }
-        }, Okt.nedlasting) { r ->
-            if (kilde.ferdig && kilde.hel) husk(k.navn, fil) else fil.delete()
-            if (henting === kilde) r.onFailure(::feil)
+        visHandlinger()
+        val denne = Henting()
+        henting = denne
+        spiller.apne(k, fra, start, denne::framdrift)
+        val hentet = filer[k.navn]
+        val lagret = Mine.finn(this, k.navn)
+        when {
+            hentet != null -> spiller.klar { it.setDataSource(hentet.path) }
+            lagret != null -> spiller.klar { it.setDataSource(this, Uri.parse(lagret.sted)) }
+            else -> last(k, denne)
+        }
+    }
+
+    private fun last(k: Klipp, denne: Henting) {
+        val fil = File.createTempFile("klipp", ".mp4", cacheDir)
+        hent({ Okt.api(this).hent(k.navn, fil, denne) }, Okt.nedlasting) { r ->
+            if (r.isFailure || denne.avbrutt) fil.delete() else husk(k.navn, fil)
+            if (henting !== denne) return@hent
+            r.onSuccess {
+                spiller.klar { it.setDataSource(fil.path) }
+                skalLagres?.let { (klipp, stjerne) -> if (klipp == k) lagre(k, stjerne) }
+            }.onFailure { visFeil(Feil.tekst(it), "") }
         }
     }
 
@@ -247,8 +298,64 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     }
 
     private fun avbryt() {
-        henting?.close()
+        henting?.avbryt()
         henting = null
+        skalLagres = null
+    }
+
+    private fun visHandlinger(venter: Boolean = false) {
+        handlinger.removeAllViews()
+        val k = gjeldende
+        handlinger.visibility = if (k == null) View.GONE else View.VISIBLE
+        if (k == null) return
+        val halv = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        val l = Mine.finn(this, k.navn)
+        if (venter) {
+            handlinger.addView(Video.tekst(this, "Lagrer på telefonen …", svak = true).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = Video.dp(context, Video.KNAPP)
+            }, halv)
+            return
+        }
+        handlinger.addView(Video.ikonknapp(this, F.drawable.ic_star, "Stjerne", l?.stjerne == true) {
+            if (l == null) return@ikonknapp lagre(k, true)
+            endre { Mine.stjerne(this, k.navn, !l.stjerne) }
+        }, halv)
+        handlinger.addView(if (l == null) {
+            Video.ikonknapp(this, F.drawable.ic_download, "Last ned", false) { lagre(k, false) }
+        } else {
+            Video.ikonknapp(this, F.drawable.ic_trash, "Slett", false) { sporSlett(k) }
+        }, halv)
+    }
+
+    private fun lagre(k: Klipp, stjerne: Boolean) {
+        visHandlinger(true)
+        val fil = filer[k.navn]
+        if (fil == null) {
+            skalLagres = k to stjerne
+            if (henting?.avbrutt != false) spill(k, 0, true)
+            skalLagres = k to stjerne
+            return visHandlinger(true)
+        }
+        skalLagres = null
+        endre { Mine.lagre(this, k, fil, stjerne) }
+    }
+
+    private fun endre(gjor: () -> Unit) = hent(gjor, Okt.lagring) { r ->
+        r.onFailure { Toast.makeText(this, Feil.tekst(it), Toast.LENGTH_LONG).show() }
+        visHandlinger()
+        if (mine) visMine() else rader.notifyDataSetChanged()
+    }
+
+    private fun sporSlett(k: Klipp) {
+        AlertDialog.Builder(this)
+            .setMessage("Slette opptaket fra telefonen? Det blir ikke slettet fra kameraet.")
+            .setPositiveButton("Slett") { _, _ ->
+                if (mine) slutt()
+                endre { Mine.slett(this, k.navn) }
+            }
+            .setNegativeButton("Avbryt", null)
+            .show()
     }
 
     override fun nabo(steg: Int) {
@@ -274,18 +381,37 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     override fun lukk() = onBackPressed()
 
     override fun posisjon(ms: Int) {
-        gjeldende?.let { tidslinje.sett(Dagslinje.sekund(dag, it) + ms / 1000) }
+        if (!mine) gjeldende?.let { tidslinje.sett(Dagslinje.sekund(dag, it) + ms / 1000) }
     }
 
-    override fun feil(e: Throwable?) {
-        val k = henting
+    override fun feil(detalj: String) {
+        val k = gjeldende ?: return
+        val spor = filer[k.navn]?.let(::spor).orEmpty()
+        visFeil("Telefonen fikk ikke vist klippet. Du kan fortsatt laste det ned.", listOf(spor, detalj).filter { it.isNotEmpty() }.joinToString("\n"))
+    }
+
+    private fun visFeil(tekst: String, mer: String) {
+        val detaljer = listOf(henting?.detaljer().orEmpty(), mer).filter { it.isNotEmpty() }.joinToString("\n")
         avbryt()
-        gjeldende?.let { filer.remove(it.navn)?.delete() }
-        spiller.visFeil(e?.let(Feil::tekst) ?: if (k?.ferdig == true && !k.hel) {
-            "Kameraet stoppet midt i klippet, etter ${String.format(NORSK, "%.1f MB", k.mottatt() / 1e6)}. Prøv igjen."
-        } else {
-            "Telefonen fikk ikke vist klippet." + if (hoy) " Prøv uten HD." else ""
-        })
+        spiller.visFeil(tekst)
+        visHandlinger()
+        oppdater(if (detaljer.isEmpty()) "" else "Detaljer om feilen:\n$detaljer")
+    }
+
+    private fun spor(fil: File): String {
+        val x = MediaExtractor()
+        return try {
+            x.setDataSource(fil.path)
+            (0 until x.trackCount).joinToString("\n") { i ->
+                val f = x.getTrackFormat(i)
+                val mime = f.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/")) "Spor: $mime ${f.getInteger(MediaFormat.KEY_WIDTH)} × ${f.getInteger(MediaFormat.KEY_HEIGHT)}" else "Spor: $mime"
+            }.ifEmpty { "Spor: ingen" }
+        } catch (e: Exception) {
+            "Spor: kan ikke leses"
+        } finally {
+            x.release()
+        }
     }
 
     private fun oppdater(tekst: String) {
@@ -367,15 +493,24 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
                 minimumHeight = Video.dp(context, 56)
                 addView(Video.tekst(context, "", fet = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(Video.tekst(context, "", WaddleTokens.TEXT_SM, svak = true))
+                val side = Video.dp(context, WaddleTokens.SPACE_4)
+                addView(ImageView(context), LinearLayout.LayoutParams(side, side).apply { marginStart = pad / 2 })
             }
             val k = klipp[i]
             val valgt = k == gjeldende
             val farger = Video.farger(rad.context)
             (rad.getChildAt(0) as TextView).run {
-                text = k.fra.format(KLOKKE)
+                text = k.fra.format(if (mine) DATO else KLOKKE)
                 setTextColor(if (valgt) farger.accent else farger.text)
             }
             (rad.getChildAt(1) as TextView).text = detalj(k)
+            val l = Mine.finn(this@HistorikkActivity, k.navn)
+            (rad.getChildAt(2) as ImageView).run {
+                visibility = if (l == null || mine && !l.stjerne) View.INVISIBLE else View.VISIBLE
+                setImageResource(if (l?.stjerne == true) F.drawable.ic_star else F.drawable.ic_check)
+                imageTintList = ColorStateList.valueOf(farger.accent)
+                contentDescription = if (l?.stjerne == true) "Har stjerne" else "Lastet ned"
+            }
             rad.setBackgroundColor(if (valgt) farger.surface else farger.bg)
             return rad
         }
@@ -388,5 +523,6 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
 
     private companion object {
         val KLOKKE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+        val DATO: DateTimeFormatter = DateTimeFormatter.ofPattern("d. MMM HH:mm", NORSK)
     }
 }

@@ -28,7 +28,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         fun hd()
         fun provIgjen()
         fun posisjon(ms: Int)
-        fun feil(e: Throwable?)
+        fun feil(detalj: String)
     }
 
     private val skjerm = Skjerm(context, { flateKlar() }, { spiller?.setSurface(null) })
@@ -49,7 +49,8 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
 
     private var spiller: MediaPlayer? = null
     private var klar = false
-    private var kilde: Kilde? = null
+    private var kilde: ((MediaPlayer) -> Unit)? = null
+    private var framdrift: (() -> String)? = null
     private var klipp: Klipp? = null
     private var maal = 0
     private var soker = false
@@ -57,7 +58,6 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
     private var gaar = false
     private var fart = 0
     private var ferdig = false
-    private var harBilde = false
     private var startet = 0L
     private var sistMs = -1
     private var sistFlyttet = 0L
@@ -83,7 +83,6 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
             setColor(Video.farger(context).text)
             setSize(Video.dp(context, WaddleTokens.SPACE_3), Video.dp(context, WaddleTokens.SPACE_6))
         }
-        glider.secondaryProgressTintList = ColorStateList.valueOf(Video.farger(context).text)
         glider.contentDescription = "Spol i klippet"
         glider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(b: SeekBar, ms: Int, fraBruker: Boolean) {
@@ -181,12 +180,23 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         melding.text = tekst
     }
 
-    fun apne(k: Klipp, nyKilde: Kilde, fra: Int, spill: Boolean) {
+    fun visHd(pa: Boolean) {
+        hdKnapp.visibility = if (pa) View.VISIBLE else View.GONE
+    }
+
+    fun klar(ny: (MediaPlayer) -> Unit) {
+        framdrift = null
+        melding.text = ""
+        kilde = ny
+        start()
+    }
+
+    fun apne(k: Klipp, fra: Int, spill: Boolean, ny: () -> String) {
         lukk()
-        if (klipp != k) skjerm.tom()
+        skjerm.tom()
         igjen.visibility = View.GONE
         klipp = k
-        kilde = nyKilde
+        framdrift = ny
         maal = fra
         gaar = spill
         melding.text = ""
@@ -198,7 +208,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         totalt.text = Dagslinje.tid(glider.max)
         visTid(fra)
         visKontroller()
-        start()
+        post(tikk)
     }
 
     fun spol(ms: Int) {
@@ -248,10 +258,6 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         val m = MediaPlayer()
         spiller = m
         m.setSurface(flate)
-        m.setOnInfoListener { _, hva, _ ->
-            if (hva == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) harBilde = true
-            false
-        }
         m.setOnVideoSizeChangedListener { _, b, h -> skjerm.forhold(b, h) }
         m.setOnSeekCompleteListener {
             soker = false
@@ -261,6 +267,7 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         }
         m.setOnPreparedListener {
             klar = true
+            removeCallbacks(tikk)
             startet = System.currentTimeMillis()
             melding.text = ""
             if (m.duration > 0) glider.max = m.duration
@@ -272,31 +279,29 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
             visKnapp()
         }
         m.setOnCompletionListener {
-            if (kilde?.feil != null) return@setOnCompletionListener hendelser.feil(kilde?.feil)
             gaar = false
             ferdig = true
             visKnapp()
             visKontroller()
             hendelser.nabo(1)
         }
-        m.setOnErrorListener { _, _, _ ->
-            hendelser.feil(kilde?.feil)
+        m.setOnErrorListener { _, hva, mer ->
+            hendelser.feil("Avspilling: feil $hva, $mer")
             true
         }
         try {
-            m.setDataSource(k)
+            k(m)
             m.prepareAsync()
-            post(tikk)
         } catch (e: Exception) {
-            hendelser.feil(k.feil)
+            hendelser.feil("Avspilling: ${e.javaClass.simpleName}")
         }
     }
 
     private fun lukk() {
         removeCallbacks(tikk)
         removeCallbacks(skjul)
-        kilde?.close()
         kilde = null
+        framdrift = null
         maal = posisjon()
         spiller?.run {
             setOnErrorListener(null)
@@ -308,7 +313,6 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
         soker = false
         neste = null
         ferdig = false
-        harBilde = false
     }
 
     private fun gaa() {
@@ -379,31 +383,23 @@ class Spiller(context: Context, private val hendelser: Hendelser) : FrameLayout(
 
     private val tikk = object : Runnable {
         override fun run() {
-            if (spiller == null) return
             if (!klar) {
-                val andel = kilde?.andel() ?: 0f
-                val mottatt = kilde?.mottatt() ?: 0
-                melding.text = when {
-                    andel in 0.01f..0.99f -> "Laster ${(andel * 100).toInt()} %"
-                    andel == 0f && mottatt > 0 -> "Laster ${String.format(NORSK, "%.1f MB", mottatt / 1e6)}"
-                    else -> ""
-                }
-                postDelayed(this, 200)
+                framdrift?.let { melding.text = it() }
+                if (framdrift != null || spiller != null) postDelayed(this, 200)
                 return
             }
             val ms = posisjon()
-            glider.secondaryProgress = ((kilde?.andel() ?: 0f) * glider.max).toInt()
             if (gaar && !soker) {
                 visTid(ms)
                 hendelser.posisjon(ms)
             }
             val naa = System.currentTimeMillis()
             if (ms != sistMs || !gaar) sistFlyttet = naa
-            if (gaar && !harBilde && kilde?.ferdig == true && naa - startet > 6000) return hendelser.feil(null)
-            if (!gaar || kilde?.ferdig != true) startet = naa
+            if (gaar && !skjerm.harBilde && naa - startet > 8000) return hendelser.feil("Avspilling: går, men uten bilde")
+            if (!gaar) startet = naa
             sistMs = ms
             laster.visibility = if (naa - sistFlyttet > 700) View.VISIBLE else View.GONE
-            if (gaar || kilde?.ferdig == false) postDelayed(this, 200)
+            if (gaar) postDelayed(this, 200)
         }
     }
 

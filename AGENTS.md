@@ -181,11 +181,11 @@ Gjenstår:
 - Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.
 - `Grense` leser `GetPtzCurPos` mens knappen holdes, og sier fra når kameraet ikke flytter seg mer.
 - Historikk: `Tidslinje` viser døgnet med klippene, og `Spiller` har spoling, 10 sekunder fram og tilbake, fart, forrige og neste, og fullskjerm. Neste klipp starter av seg selv.
-- Klipp hentes med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så seks sekunders stillhet etter data regnes som slutten.
-- `Kilde.kt` lar `MediaPlayer` lese klippet mens det lastes ned til `cacheDir`. Ligger indeksen sist i filen, starter klippet først når alt er hentet. Klippene slettes når Historikk lukkes.
+- `Henting.kt` henter hele klippet over en egen socket med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så `Mp4.kt` sjekker om filen er hel når det blir stille. Klippet spilles først når alt er hentet. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten token.
+- `Mine.kt` er opptakene på telefonen. Last ned og Stjerne lagrer en kopi i `Movies/Kamera` med `MediaStore`, så den også vises i Filer og galleriet, og overlever at minnekortet skrives over. Registeret er `mine.json`. Før Android 10 ligger filene i appens egen mappe, så appen slipper lagringstillatelse.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
-- Ikke laget: varsler, toveislyd, autosporing, opptak på telefonen, HTTPS og innebygd VPN.
+- Ikke laget: varsler, toveislyd, autosporing, HTTPS og innebygd VPN.
 
 ## Ikke laget ennå
 

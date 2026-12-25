@@ -69,6 +69,18 @@ object Video {
         setOnClickListener { trykk() }
     }
 
+    fun ikonknapp(k: Context, ikon: Int, t: String, valgt: Boolean, trykk: () -> Unit) = knapp(k, t, trykk = trykk).apply {
+        val p = farger(k)
+        val side = dp(k, WaddleTokens.SPACE_6)
+        setCompoundDrawablesRelative(k.getDrawable(ikon)?.mutate()?.apply {
+            setTint(if (valgt) p.accent else p.text)
+            setBounds(0, 0, side, side)
+        }, null, null, null)
+        compoundDrawablePadding = dp(k, WaddleTokens.SPACE_2)
+        gravity = Gravity.CENTER_VERTICAL
+        isSelected = valgt
+    }
+
     fun flatKnapp(k: Context, t: String, navn: String, trykk: () -> Unit) = tekst(k, t, fet = true).apply {
         gravity = Gravity.CENTER
         minHeight = dp(k, KNAPP)
