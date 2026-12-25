@@ -45,7 +45,11 @@ class ApiTest {
     fun feilPassordProvesBareEnGang() {
         val feil = Api(Adresse("127.0.0.1", falsk.port), "admin", "feil")
         assertEquals(Feil.Type.PASSORD, type { feil.kamera() })
+        assertEquals(Feil.Type.PASSORD, type { feil.kamera() })
         assertEquals(1, falsk.kall.size)
+        feil.provIgjen()
+        assertEquals(Feil.Type.PASSORD, type { feil.kamera() })
+        assertEquals(2, falsk.kall.size)
     }
 
     @Test
@@ -66,6 +70,24 @@ class ApiTest {
         api.ptz("Stop")
         assertEquals(listOf("Login", "PtzCtrl", "PtzCtrl", "Login", "PtzCtrl"), falsk.kall.map { it.getString("cmd") })
         assertEquals("Stop", falsk.kall.last().getJSONObject("param").getString("op"))
+    }
+
+    @Test
+    fun avsluttetOktErIkkeFeilPassord() {
+        falsk.alltidUtlopt = true
+        assertEquals(Feil.Type.ANNET, type { api.ptz("Stop") })
+        assertEquals(2, falsk.kall.count { it.getString("cmd") == "Login" })
+    }
+
+    @Test
+    fun avbruttNedlastingSkriverIkke() {
+        val fil = File.createTempFile("klipp", null)
+        try {
+            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, { true }) { _, _ -> }
+            assertEquals(0L, fil.length())
+        } finally {
+            fil.delete()
+        }
     }
 
     @Test

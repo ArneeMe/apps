@@ -3,10 +3,12 @@ package me.arnee.kamera
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 object Okt {
     val ko = Executors.newSingleThreadExecutor()
+    val nedlasting = Executors.newCachedThreadPool()
     val stier = HashMap<String, String>()
     private val hoved = Handler(Looper.getMainLooper())
     private var synlige = 0
@@ -54,7 +56,7 @@ object Okt {
         if (--synlige == 0) loggut()
     }
 
-    fun <T> kjor(gjor: () -> T, svar: (Result<T>) -> Unit) = ko.execute {
+    fun <T> kjor(ko: Executor, gjor: () -> T, svar: (Result<T>) -> Unit) = ko.execute {
         val r = runCatching(gjor)
         hoved.post { svar(r) }
     }

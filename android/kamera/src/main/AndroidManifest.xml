@@ -5,6 +5,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/kopi"
         android:icon="@mipmap/ic_launcher"
         android:label="Kamera"
         android:networkSecurityConfig="@xml/nett"

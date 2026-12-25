@@ -56,6 +56,7 @@ class OpptakActivity : Side() {
         melding = "Søker …"
         vis()
         hent({
+            Okt.hentKamera(this)
             val api = Okt.api(this)
             api.sjekkKort()
             val d = api.dager(m, l, h)

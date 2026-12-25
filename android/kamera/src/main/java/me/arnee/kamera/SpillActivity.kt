@@ -71,13 +71,16 @@ class SpillActivity : Side() {
     private fun last() {
         val denne = Henting()
         henting = denne
+        fil.delete()
+        fil = File.createTempFile("klipp", ".mp4", cacheDir)
+        val maal = fil
         val navn = intent.getStringExtra("navn").orEmpty()
         glider.visibility = View.GONE
         knapp.visibility = View.GONE
         melding("Laster ned …")
         var vist = 0L
         hent({
-            Okt.api(this).hent(navn, fil, { denne.avbrutt }) { lest, av ->
+            Okt.api(this).hent(navn, maal, { denne.avbrutt }) { lest, av ->
                 val naa = System.currentTimeMillis()
                 if (naa - vist > 250) {
                     vist = naa
@@ -85,7 +88,7 @@ class SpillActivity : Side() {
                     runOnUiThread { if (henting === denne) melding(tekst) }
                 }
             }
-        }) { r ->
+        }, Okt.nedlasting) { r ->
             if (henting !== denne) return@hent
             henting = null
             r.onSuccess {

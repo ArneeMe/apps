@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import java.util.concurrent.Executor
 import me.arnee.design.WaddleUi
 
 open class Side : Activity() {
@@ -22,7 +23,7 @@ open class Side : Activity() {
         Okt.ute()
     }
 
-    fun <T> hent(gjor: () -> T, svar: (Result<T>) -> Unit) = Okt.kjor(gjor) { if (!isDestroyed) svar(it) }
+    fun <T> hent(gjor: () -> T, ko: Executor = Okt.ko, svar: (Result<T>) -> Unit) = Okt.kjor(ko, gjor) { if (!isDestroyed) svar(it) }
 
     fun valg(navn: List<String>, valgt: Int, velg: (Int) -> Unit) = WaddleUi.row(this).apply {
         navn.forEachIndexed { i, n ->

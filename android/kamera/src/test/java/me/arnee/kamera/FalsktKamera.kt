@@ -23,6 +23,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     val rtspPort get() = rtsp.localPort
     var toLinser = true
     var utlopt = false
+    var alltidUtlopt = false
     var kuttFil = false
     private var token = 0
 
@@ -90,7 +91,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             if (p.getJSONObject("User").getString("password") != passord) return feil(-7, "login failed")
             return ok("""{"Token":{"leaseTime":3600,"name":"t${++token}"}}""")
         }
-        if (utlopt || t != "t$token") {
+        if (utlopt || alltidUtlopt || t != "t$token") {
             utlopt = false
             return feil(-6, "please login first")
         }
