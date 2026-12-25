@@ -73,6 +73,14 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         i.husk(svar, param)
     }
 
+    fun folsomhet(): List<Pair<Folsomhet, Int>> = Folsomhet.entries.mapNotNull { f ->
+        valgfritt { kall(f.les, f.sporsmal()) }?.let(f::verdi)?.let { f to it }
+    }
+
+    fun settFolsomhet(f: Folsomhet, verdi: Int) {
+        kall(f.sett, f.endring(verdi))
+    }
+
     fun punkter(): List<Punkt> = allePunkter().filter { it.optInt("enable") == 1 }
         .map { Punkt(it.optInt("id"), it.optString("name")) }
 
@@ -272,6 +280,8 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             "PtzCtrl" to "styring",
             "GetPtzPreset" to "faste posisjoner",
             "SetPtzPreset" to "å lagre posisjoner",
+            "SetMdAlarm" to "å endre følsomheten",
+            "SetAiAlarm" to "å endre følsomheten",
             "SetIsp" to "å endre bildet",
             "SetOsd" to "å endre teksten i bildet",
             "SetEnc" to "å endre lyden",

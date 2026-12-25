@@ -223,6 +223,23 @@ class ApiTest {
     }
 
     @Test
+    fun folsomhetForHverType() {
+        assertEquals(listOf(Folsomhet.BEVEGELSE to 41, Folsomhet.PERSON to 60, Folsomhet.KJORETOY to 55), api.folsomhet())
+        api.settFolsomhet(Folsomhet.BEVEGELSE, 50)
+        assertEquals(1, falsk.bevegelse)
+        api.settFolsomhet(Folsomhet.PERSON, 72)
+        assertEquals(mapOf("channel" to 0, "ai_type" to "people", "sensitivity" to 72), falsk.kall.last().getJSONObject("param").getJSONObject("AiAlarm").toMap())
+        assertEquals(listOf(50, 72, 55), api.folsomhet().map { it.second })
+    }
+
+    @Test
+    fun bevegelseUtenNyFolsomhetBrukerSnittet() {
+        val svar = org.json.JSONObject("""{"value":{"MdAlarm":{"useNewSens":0,"sens":[{"sensitivity":10},{"sensitivity":20}]}}}""")
+        assertEquals(36, Folsomhet.BEVEGELSE.verdi(svar))
+        assertNull(Folsomhet.PERSON.verdi(svar))
+    }
+
+    @Test
     fun slaarTekstAvOgPaa() {
         val tid = api.innstillinger().first { it.hvilken == Innstilling.TID }
         api.sett(Innstilling.TID, tid.valg.first().first)

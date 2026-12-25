@@ -29,6 +29,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     val rtspPort get() = rtsp.localPort
     var mediePort = ServerSocket(0).use { it.localPort }
     var toLinser = true
+    var bevegelse = 10
+    val ai = Collections.synchronizedMap(hashMapOf("people" to 60, "vehicle" to 55))
     var utlopt = false
     var alltidUtlopt = false
     var sender = fil.size
@@ -129,6 +131,10 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
                 if (!treg) p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
                 ok("""{"rspCode":200}""")
             }
+            "GetMdAlarm" -> ok("""{"MdAlarm":{"channel":0,"useNewSens":1,"newSens":{"sensDef":$bevegelse},"sens":[{"id":0,"sensitivity":9}]}}""")
+            "GetAiAlarm" -> ai[p.getString("ai_type")]?.let { ok("""{"AiAlarm":{"channel":0,"ai_type":"${p.getString("ai_type")}","sensitivity":$it,"stay_time":0}}""") } ?: feil(-9, "not support")
+            "SetMdAlarm" -> ok("""{"rspCode":200}""").also { bevegelse = p.getJSONObject("MdAlarm").getJSONObject("newSens").getInt("sensDef") }
+            "SetAiAlarm" -> ok("""{"rspCode":200}""").also { p.getJSONObject("AiAlarm").run { ai[getString("ai_type")] = getInt("sensitivity") } }
             "PtzCtrl", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
             "Search" -> if (p.getJSONObject("Search").getInt("onlyStatus") == 1) {
                 ok("""{"SearchResult":{"channel":0,"Status":[{"mon":12,"table":"0000000000000000000000010000001","year":2026}]}}""")
