@@ -13,22 +13,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class Henting {
-    @Volatile
-    var kobling: HttpURLConnection? = null
-
-    @Volatile
-    var avbrutt = false
-        private set
-
-    fun avbryt() {
-        avbrutt = true
-        val k = kobling ?: return
-        Thread { k.disconnect() }.start()
-    }
-}
-
-class Api(private val adresse: Adresse, private val bruker: String, private val passord: String, private val stille: Int = 6000) {
+class Api(private val adresse: Adresse, private val bruker: String, private val passord: String, private val stille: Int = 15000) {
     private var token: String? = null
     private var utloper = 0L
     private var avvist = false
@@ -74,11 +59,13 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         return Retning(tall("Ppos"), tall("Tpos"))
     }
 
-    fun snu() {
-        val isp = kall("GetIsp", kanal(0)).getJSONObject("value").optJSONObject("Isp")
-        if (isp == null || !isp.has("rotation") || !isp.has("mirroring")) throw Feil.stottesIkke("å snu bildet")
-        listOf("rotation", "mirroring").forEach { isp.put(it, 1 - isp.getInt(it)) }
-        kall("SetIsp", JSONObject().put("Isp", isp))
+    fun innstillinger(): List<Innstilling.Verdi> {
+        val svar = Innstilling.entries.map { it.les }.distinct().associateWith { valgfritt { kall(it, kanal(0), 1) } }
+        return Innstilling.entries.mapNotNull { i -> svar[i.les]?.let(i::verdi) }
+    }
+
+    fun sett(i: Innstilling, verdi: Any) {
+        kall(i.sett, i.endret(kall(i.les, kanal(0), 1), verdi))
     }
 
     fun punkter(): List<Punkt> = allePunkter().filter { it.optInt("enable") == 1 }
@@ -105,78 +92,56 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     fun klipp(dag: LocalDate, linse: Linse, hoy: Boolean): List<Klipp> =
         Opptak.klipp(kall("Search", Opptak.sok(dag.atStartOfDay(), dag.atTime(23, 59, 59), linse, hoy, false)).getJSONObject("value"))
 
-    fun hent(navn: String, fil: File, henting: Henting, framdrift: (Long, Long) -> Unit) {
+    fun hent(navn: String, fil: File, henting: Henting) {
         var feil: Feil? = null
-        for (cmd in if (bareDownload) listOf("Download") else listOf("Playback", "Download")) {
-            for (forsok in 0..1) {
+        var best = Mp4.Tilstand.TOM
+        val ny = File(fil.path + ".ny")
+        val kall = if (bareDownload) listOf("Download", "Download") else listOf("Playback", "Download", "Playback")
+        try {
+            for (cmd in kall) {
                 if (henting.avbrutt) return
+                ny.delete()
                 try {
-                    if (hent(cmd, navn, fil, henting, framdrift)) {
-                        bareDownload = cmd == "Download"
-                        return
-                    }
+                    hent(cmd, navn, ny, henting)
                 } catch (e: Feil) {
+                    henting.merk("$cmd: ${e.message}")
                     if (e.type == Feil.Type.PASSORD) throw e
                     feil = e
-                    break
+                    continue
                 }
-                glem()
-            }
-        }
-        if (!henting.avbrutt) throw feil ?: Feil.annet("Kameraet sendte ikke klippet. Prøv igjen.")
-    }
-
-    private fun hent(cmd: String, navn: String, fil: File, henting: Henting, framdrift: (Long, Long) -> Unit): Boolean {
-        val kilde = navn.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        val start = Regex("(\\d{8})_(\\d{6})").find(navn)?.let { "&start=${it.groupValues[1]}${it.groupValues[2]}" }.orEmpty()
-        val c = apne("cmd=$cmd&source=$kilde&output=klipp.mp4$start&token=${logginn()}")
-        henting.kobling = c
-        try {
-            return nett {
-                c.readTimeout = 15000
-                if (c.responseCode !in 200..299) throw Feil.annet("Kameraet svarte med ${c.responseCode} da klippet skulle hentes.")
-                val type = c.contentType.orEmpty().lowercase()
-                if (type.startsWith("text/") || type.contains("json")) {
-                    val svar = JSONArray(c.inputStream.use(::tekst)).getJSONObject(0)
-                    if (kode(svar) == IKKE_INNLOGGET) false else throw feil(svar, "å hente klipp")
-                } else if (type.contains("flv")) {
-                    throw Feil.stottesIkke("avspilling av dette klippet")
-                } else {
-                    val lengde = c.contentLengthLong
-                    if (lengde > (fil.parentFile?.usableSpace ?: Long.MAX_VALUE)) throw Feil.annet("Det er ikke nok plass på telefonen til klippet.")
-                    c.readTimeout = stille
-                    lagre(c.inputStream, fil, lengde, henting, framdrift)
-                    true
+                if (henting.avbrutt) return
+                val tilstand = Mp4.sjekk(ny)
+                henting.merk("$cmd: ${tilstand.tekst}")
+                if (tilstand > best) {
+                    best = tilstand
+                    if (!ny.renameTo(fil)) throw Feil.annet("Klarte ikke å lagre klippet. Sjekk om telefonen er full.")
+                }
+                if (best == Mp4.Tilstand.HEL) {
+                    bareDownload = cmd == "Download"
+                    return
                 }
             }
         } finally {
-            henting.kobling = null
-            c.disconnect()
+            ny.delete()
         }
+        if (best < Mp4.Tilstand.AVKORTET) throw feil ?: Feil.annet("Kameraet sendte ikke et klipp som kan spilles.")
     }
 
-    private fun lagre(inn: InputStream, fil: File, lengde: Long, henting: Henting, framdrift: (Long, Long) -> Unit) {
-        var lest = 0L
-        fil.outputStream().use { ut ->
-            val b = ByteArray(65536)
-            while (!henting.avbrutt) {
-                val n = try {
-                    inn.read(b)
-                } catch (e: IOException) {
-                    if (lest == 0L) throw e
-                    -1
-                }
-                if (n < 0 || henting.avbrutt) break
-                try {
-                    ut.write(b, 0, n)
-                } catch (e: IOException) {
-                    throw Feil.annet("Klarte ikke å lagre klippet. Sjekk om telefonen er full.")
-                }
-                lest += n
-                framdrift(lest, lengde)
+    private fun hent(cmd: String, navn: String, fil: File, henting: Henting) {
+        val kilde = navn.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val start = Regex("(\\d{8})_(\\d{6})").find(navn)?.let { "&start=${it.groupValues[1]}${it.groupValues[2]}" }.orEmpty()
+        for (forsok in 0..1) {
+            val token = logginn()
+            val svar = nett {
+                henting.hent(adresse.finn(), adresse.port, "/cgi-bin/api.cgi?cmd=$cmd&source=$kilde&output=klipp.mp4$start&token=$token", fil, stille)
             }
+            henting.merk("$cmd: ${svar.kode} ${svar.type}, ${henting.lest} av ${henting.lengde} byte")
+            if (svar.kode !in 200..299) throw Feil.annet("Kameraet svarte med ${svar.kode} da klippet skulle hentes.")
+            val tekst = svar.tekst ?: return
+            val json = nett { JSONArray(tekst).getJSONObject(0) }
+            if (kode(json) != IKKE_INNLOGGET || forsok == 1) throw feil(json, "å hente klipp")
+            glem()
         }
-        if (lest == 0L && !henting.avbrutt) throw Feil.annet("Kameraet sendte et tomt klipp. Prøv igjen.")
     }
 
     @Synchronized
@@ -294,8 +259,12 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             "PtzCtrl" to "styring",
             "GetPtzPreset" to "faste posisjoner",
             "SetPtzPreset" to "å lagre posisjoner",
-            "GetIsp" to "å snu bildet",
-            "SetIsp" to "å snu bildet",
+            "SetIsp" to "å endre bildet",
+            "SetOsd" to "å endre teksten i bildet",
+            "SetEnc" to "å endre lyden",
+            "SetWhiteLed" to "å styre lyskasteren",
+            "SetIrLights" to "å styre nattlyset",
+            "SetPowerLed" to "å styre statuslampen",
             "Search" to "søk i opptak",
         )
     }

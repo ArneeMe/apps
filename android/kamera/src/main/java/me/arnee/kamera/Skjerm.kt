@@ -19,6 +19,9 @@ class Skjerm(context: Context, private val klar: () -> Unit, private val borte: 
     private var hoyde = 9
     private var zoom = 1f
 
+    var harBilde = false
+        private set
+
     var flate: Surface? = null
         private set
 
@@ -64,6 +67,7 @@ class Skjerm(context: Context, private val klar: () -> Unit, private val borte: 
 
     fun tom() {
         nullstill()
+        harBilde = false
         bilde.alpha = 0f
     }
 
@@ -117,6 +121,7 @@ class Skjerm(context: Context, private val klar: () -> Unit, private val borte: 
 
     override fun onSurfaceTextureUpdated(t: SurfaceTexture) {
         bilde.alpha = 1f
+        harBilde = true
     }
 
     override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {

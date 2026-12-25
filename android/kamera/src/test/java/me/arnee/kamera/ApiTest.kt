@@ -16,7 +16,7 @@ import org.junit.Test
 
 class ApiTest {
     private val falsk = FalsktKamera()
-    private val api = Api(Adresse("127.0.0.1", falsk.port), "admin", "hemmelig\"1", 300)
+    private val api = Api(Adresse("127.0.0.1", falsk.port), "admin", "hemmelig\"1", 1000)
 
     @After
     fun lukk() = falsk.close()
@@ -82,7 +82,7 @@ class ApiTest {
     private fun lastNed(henting: Henting = Henting()): ByteArray {
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, henting) { _, _ -> }
+            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, henting)
             return fil.readBytes()
         } finally {
             fil.delete()
@@ -95,13 +95,29 @@ class ApiTest {
     }
 
     @Test
-    fun pauseEtterDataErSluttenPaaKlippet() {
-        falsk.sender = 1000
+    fun heltKlippTasImotSelvOmKameraetIkkeAvslutter() {
         falsk.henger = true
-        assertArrayEquals(falsk.fil.copyOf(1000), lastNed())
-        falsk.henger = false
-        assertArrayEquals(falsk.fil.copyOf(1000), lastNed())
+        falsk.ekstra = 500
+        assertArrayEquals(falsk.fil, lastNed())
+        falsk.medLengde = false
+        assertArrayEquals(falsk.fil, lastNed())
         assertEquals(listOf("Playback", "Playback"), falsk.hentet)
+    }
+
+    @Test
+    fun avkortetKlippHentesPaaNyttOgBrukesHvisDetErAltViFaar() {
+        falsk.sender = 2000
+        assertArrayEquals(falsk.fil.copyOf(2000), lastNed())
+        assertEquals(listOf("Playback", "Download", "Playback"), falsk.hentet)
+    }
+
+    @Test
+    fun sierHvaSomGikkGaltNaarFilenIkkeKanSpilles() {
+        falsk.fil = ByteArray(5000) { 7 }
+        val henting = Henting()
+        assertThrows(Feil::class.java) { lastNed(henting) }
+        assertTrue(henting.detaljer(), "Playback: 200 apolication/octet-stream, 5000 av 5000 byte\nPlayback: ikke en mp4-fil" in henting.detaljer())
+        assertFalse("token" in henting.detaljer())
     }
 
     @Test
@@ -116,16 +132,45 @@ class ApiTest {
     fun tomtKlippGirFeil() {
         falsk.sender = 0
         assertThrows(Feil::class.java) { lastNed() }
-        assertEquals(listOf("Playback", "Download"), falsk.hentet)
+    }
+
+    private fun verdier() = api.innstillinger().associate { it.hvilken to it.tekst }
+
+    @Test
+    fun viserInnstillingeneKameraetHar() {
+        val v = verdier()
+        assertEquals("Av", v[Innstilling.LYSKASTER])
+        assertEquals("På", v[Innstilling.SNU])
+        assertEquals("Automatisk", v[Innstilling.NATTBILDE])
+        assertEquals("Nede til høyre", v[Innstilling.NAVN])
+        assertEquals("På", v[Innstilling.LYD])
+        assertFalse(Innstilling.INFRAROD in v)
+        assertFalse(Innstilling.STATUSLAMPE in v)
+        assertEquals(listOf("Av", "Oppe til venstre", "Oppe i midten", "Ny plass"), api.innstillinger().first { it.hvilken == Innstilling.TID }.valg.map { it.second })
     }
 
     @Test
-    fun snurBildetOgBeholderResten() {
-        api.snu()
+    fun endrerEnInnstillingOgBeholderResten() {
+        api.sett(Innstilling.SNU, 0)
         val isp = falsk.kall.last().getJSONObject("param").getJSONObject("Isp")
-        assertEquals(1, isp.getInt("rotation"))
+        assertEquals("Auto", isp.getString("exposure"))
         assertEquals(1, isp.getInt("mirroring"))
-        assertEquals("Auto", isp.getString("dayNight"))
+        api.sett(Innstilling.LYD, 0)
+        assertEquals(6144, falsk.kall.last().getJSONObject("param").getJSONObject("Enc").getJSONObject("mainStream").getInt("bitRate"))
+        api.sett(Innstilling.LYSKASTER, 1)
+        assertEquals("""{"channel":0,"state":1}""", falsk.kall.last().getJSONObject("param").getJSONObject("WhiteLed").toString())
+        val v = verdier()
+        assertEquals(listOf("Av", "På", "Av", "På"), listOf(Innstilling.SNU, Innstilling.SPEIL, Innstilling.LYD, Innstilling.LYSKASTER).map { v[it] })
+    }
+
+    @Test
+    fun slaarTekstAvOgPaa() {
+        val tid = api.innstillinger().first { it.hvilken == Innstilling.TID }
+        api.sett(Innstilling.TID, tid.valg.first().first)
+        assertEquals("Av", verdier()[Innstilling.TID])
+        api.sett(Innstilling.TID, "Upper Left")
+        assertEquals("Oppe til venstre", verdier()[Innstilling.TID])
+        assertEquals("Nede til høyre", verdier()[Innstilling.NAVN])
     }
 
     @Test
@@ -147,7 +192,7 @@ class ApiTest {
         assertEquals(300000L, klipp.storrelse)
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent(klipp.navn, fil, Henting()) { _, av -> assertEquals(300000L, av) }
+            api.hent(klipp.navn, fil, Henting())
             assertArrayEquals(falsk.fil, fil.readBytes())
         } finally {
             fil.delete()
