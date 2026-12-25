@@ -1,0 +1,10 @@
+[Unit]
+Description=Skriv ned opptak fra Logg-appen på mobilen
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/logg.py
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

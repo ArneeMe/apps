@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "apper"
-include(":felles", ":verktoy", ":sovn", ":notater", ":avganger", ":butikk", ":utklipp", ":vaer", ":sms", ":stille", ":pass", ":tall", ":digipost", ":attester", ":tur", ":flo", ":telefon", ":chat", ":pc", ":waddle")
+include(":felles", ":verktoy", ":sovn", ":notater", ":avganger", ":butikk", ":utklipp", ":vaer", ":sms", ":stille", ":pass", ":tall", ":digipost", ":attester", ":tur", ":flo", ":telefon", ":chat", ":pc", ":logg", ":kamera", ":waddle")
