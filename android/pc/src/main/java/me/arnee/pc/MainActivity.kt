@@ -46,7 +46,7 @@ class MainActivity : Activity() {
                 Thread {
                     val r = runCatching { Av.slaAv(adresse, nokkel) }
                     runOnUiThread {
-                        melding = r.exceptionOrNull()?.let { "Fikk ikke slått av: ${it.message}" } ?: "${navn ?: "PC-en"} slås av."
+                        melding = r.exceptionOrNull()?.let { "Fikk ikke slått av. ${feil(it)}" } ?: "${navn ?: "PC-en"} slås av."
                         vis()
                     }
                 }.start()
@@ -63,11 +63,13 @@ class MainActivity : Activity() {
         Thread {
             val r = runCatching { Av.skjerm(adresse, nokkel, pa) }
             runOnUiThread {
-                melding = r.exceptionOrNull()?.let { "Fikk ikke styrt skjermene: ${it.message}" } ?: if (pa) "Skjermene slås på." else "Skjermene slås av."
+                melding = r.exceptionOrNull()?.let { "Fikk ikke styrt skjermene. ${feil(it)}" } ?: if (pa) "Skjermene slås på." else "Skjermene slås av."
                 vis()
             }
         }.start()
     }
+
+    private fun feil(e: Throwable) = if (e is java.io.IOException) "Fant ikke PC-en. Sjekk adressen, at PC-en er på samme nett, og at pc-av kjører på PC-en." else e.message.orEmpty()
 
     private fun vis() {
         val ui = WaddleUi
@@ -98,8 +100,13 @@ class MainActivity : Activity() {
                 })
             }
             if (melding.isNotEmpty()) addView(ui.text(k, melding, muted = true))
-            addView(ui.text(k, "Oppsett", WaddleTokens.TEXT_LG, bold = true))
-            addView(ui.text(k, "Adressen til PC-en i hjemmenettet, og passordet du valgte da du satte opp av.py på PC-en. Passordet lagres ikke, bare en nøkkel laget av det.", muted = true))
+            val nytt = adresse.isEmpty() || !harNokkel || (sjekket && navn == null)
+            addView(ui.text(k, if (nytt) "Kom i gang" else "Oppsett", WaddleTokens.TEXT_LG, bold = true))
+            if (nytt) {
+                addView(ui.text(k, "PC-en trenger av.py og av.service fra pc-mappen i github.com/arneeme/apps. Kjør på PC-en:", muted = true))
+                addView(ui.text(k, "sudo cp av.py /usr/local/bin/\nsudo cp av.service /etc/systemd/system/pc-av.service\nsudo python3 /usr/local/bin/av.py oppsett\nsudo systemctl enable --now pc-av").apply { setTextIsSelectable(true) })
+            }
+            addView(ui.text(k, if (nytt) "Oppsettet spør etter et passord. Skriv det samme passordet her, sammen med PC-ens adresse i hjemmenettet. Appen bruker port 7777 hvis du ikke skriver en annen. Passordet lagres ikke, bare en nøkkel laget av det." else "Adressen til PC-en i hjemmenettet, og passordet fra av.py oppsett. Passordet lagres ikke, bare en nøkkel laget av det.", muted = true))
             addView(felt)
             addView(passord)
             addView(ui.button(k, "Lagre") {
