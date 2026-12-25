@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistorikkTest {
@@ -64,13 +65,13 @@ class HistorikkTest {
         k.framdrift(3, 8)
         Thread.sleep(50)
         assertFalse(venter.isDone)
-        fil.appendBytes(byteArrayOf(4, 5, 6))
-        k.framdrift(6, 8)
-        assertEquals(2, venter.get(2, TimeUnit.SECONDS))
-        assertArrayEquals(byteArrayOf(5, 6), b.copyOf(2))
         assertEquals(8L, k.size)
-        fil.appendBytes(byteArrayOf(7, 8))
+        fil.appendBytes(byteArrayOf(4, 5, 6, 7, 8))
+        k.framdrift(8, 8)
+        assertEquals(4, venter.get(2, TimeUnit.SECONDS))
+        assertArrayEquals(byteArrayOf(5, 6, 7, 8), b.copyOf(4))
         k.slutt(null)
+        assertTrue(k.hel)
         assertEquals(-1, k.readAt(8, b, 0, 1))
         trad.shutdown()
     }

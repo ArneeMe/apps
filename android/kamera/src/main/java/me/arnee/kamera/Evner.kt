@@ -5,7 +5,6 @@ import org.json.JSONObject
 data class Evner(
     val dreie: Boolean,
     val vippe: Boolean,
-    val zoomKnapp: Boolean,
     val hastighet: Boolean,
     val punkter: Boolean,
     val opptak: Boolean,
@@ -20,7 +19,6 @@ data class Evner(
             return Evner(
                 dreie = dreie,
                 vippe = ptz in listOf(2, 3, 5, 6),
-                zoomKnapp = ptz in listOf(1, 2, 5),
                 hastighet = ptz in listOf(2, 3) && ver("supportPtzSpeed", 1) > 0,
                 punkter = dreie && ver("ptzPreset") > 0,
                 opptak = ver("recReplay") > 0 || ver("recDownload") > 0,
@@ -30,11 +28,11 @@ data class Evner(
     }
 }
 
-enum class Linse(val navn: String) { VID("Vid"), TELE("Tele") }
+enum class Linse(val navn: String) { VID("Oversikt"), TELE("Nærbilde") }
 
 data class Punkt(val id: Int, val navn: String)
 
-data class Zoom(val min: Int, val maks: Int, val naa: Int)
+data class Retning(val pan: Int?, val tilt: Int?)
 
 class Kamera(
     val modell: String,
@@ -43,7 +41,7 @@ class Kamera(
     val rtspPort: Int,
     val rtspPa: Boolean,
     val stier: Map<String, String>,
-    val zoom: Zoom?,
+    val kjennerRetning: Boolean,
 ) {
     fun linser() = if (evner.toLinser) Linse.entries else listOf(Linse.VID)
 

@@ -58,6 +58,13 @@ class StyringTest {
     }
 
     @Test
+    fun sierFraNaarKameraetStaarStille() {
+        val g = Grense("Left")
+        assertEquals(listOf(false, false, false, false, true), listOf(10, 9, 0, 0, 0).map { g.naadd(Retning(it, 5)) })
+        assertEquals(false, Grense("Up").run { (1..5).any { naadd(Retning(3, null)) } })
+    }
+
+    @Test
     fun nyKnappVinner() {
         styring.start("Left")
         kjor()

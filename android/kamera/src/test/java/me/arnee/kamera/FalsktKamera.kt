@@ -13,7 +13,7 @@ import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
-class FalsktKamera(private val passord: String = "hemmelig\"1", private val video: Map<String, Kodek> = emptyMap()) : Closeable {
+class FalsktKamera(private val passord: String = "hemmelig\"1", private val video: Map<String, Kodek> = emptyMap(), private val retning: Boolean = true) : Closeable {
     private val http = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     private val rtsp = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val kall: MutableList<JSONObject> = Collections.synchronizedList(ArrayList())
@@ -24,7 +24,10 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     var toLinser = true
     var utlopt = false
     var alltidUtlopt = false
-    var kuttFil = false
+    var sender = fil.size
+    var henger = false
+    var bareDownload = false
+    val hentet: MutableList<String> = Collections.synchronizedList(ArrayList())
     private var token = 0
 
     init {
@@ -68,11 +71,18 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
         val (forste, hoder) = hode(inn) ?: return
         val sporring = forste.split(" ")[1].substringAfter('?').split("&").associate { it.substringBefore('=') to it.substringAfter('=') }
         val ut = s.getOutputStream()
-        if (sporring["cmd"] == "Download") {
+        val cmd = sporring["cmd"]
+        if (cmd == "Download" || cmd == "Playback") {
+            hentet += cmd
             check(sporring["token"] == "t$token")
             check(URLDecoder.decode(sporring["source"], "UTF-8") == "Mp4Record/2026-12-24/Rec S.mp4")
+            if (bareDownload && cmd == "Playback") {
+                ut.write("HTTP/1.1 200 OK\r\nContent-Type: video/x-flv\r\nConnection: close\r\n\r\nFLV".toByteArray())
+                return
+            }
             ut.write("HTTP/1.1 200 OK\r\nContent-Type: apolication/octet-stream\r\nContent-Length: ${fil.size}\r\nConnection: close\r\n\r\n".toByteArray())
-            ut.write(fil, 0, if (kuttFil) 1000 else fil.size)
+            ut.write(fil, 0, sender)
+            if (henger) Thread.sleep(3000)
             return
         }
         val kropp = ByteArray(hoder["content-length"]!!.toInt()).also { java.io.DataInputStream(inn).readFully(it) }
@@ -100,7 +110,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             "GetAbility" -> ok("""{"Ability":{"abilityChn":[{"ptzType":{"permit":7,"ver":2},"ptzPreset":{"permit":7,"ver":1},"recReplay":{"permit":7,"ver":1},"supportAutoTrackStream":{"permit":6,"ver":${if (toLinser) 1 else 0}}}]}}""")
             "GetNetPort" -> ok("""{"NetPort":{"rtspEnable":1,"rtspPort":$rtspPort}}""")
             "GetRtspUrl" -> if (p.getInt("channel") == 0) ok("""{"rtspUrl":{"channel":0,"mainStream":"rtsp://203.0.113.9:554/h265Preview_01_main","subStream":"rtsp://203.0.113.9:554/h264Preview_01_sub"}}""") else feil(-4, "param error")
-            "GetZoomFocus" -> JSONObject("""{"cmd":"$cmd","code":0,"value":{"ZoomFocus":{"channel":0,"zoom":{"pos":4},"focus":{"pos":1}}},"range":{"ZoomFocus":{"zoom":{"pos":{"min":0,"max":33}},"focus":{"pos":{"min":0,"max":223}}}}}""")
+            "GetPtzCurPos" -> if (retning) ok("""{"PtzCurPos":{"channel":0,"Ppos":1200,"Tpos":300}}""") else feil(-9, "not support")
             "GetPtzPreset" -> ok("""{"PtzPreset":[{"channel":0,"enable":1,"id":0,"name":"Port"},{"channel":0,"enable":0,"id":1,"name":""}]}""")
             "GetHddInfo" -> ok("""{"HddInfo":[{"capacity":1000,"mount":1,"format":1,"size":10}]}""")
             "GetIsp" -> ok("""{"Isp":{"channel":0,"dayNight":"Auto","rotation":0,"mirroring":0}}""")

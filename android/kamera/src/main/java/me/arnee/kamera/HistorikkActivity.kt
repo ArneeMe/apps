@@ -1,6 +1,5 @@
 package me.arnee.kamera
 
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -17,6 +16,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import me.arnee.design.WaddleTokens
+import me.arnee.felles.R as F
 
 val NORSK: Locale = Locale.forLanguageTag("nb-NO")
 
@@ -24,7 +25,6 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private lateinit var spiller: Spiller
     private lateinit var tidslinje: Tidslinje
     private lateinit var dagTekst: TextView
-    private lateinit var valgene: LinearLayout
     private lateinit var melding: TextView
     private lateinit var liste: ListView
     private lateinit var kalender: LinearLayout
@@ -44,18 +44,20 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     private var henting: Kilde? = null
     private val filer = HashMap<String, File>()
 
+    override fun kanRotere() = gjeldende != null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cacheDir.listFiles { f -> f.name.startsWith("klipp") }?.forEach { it.delete() }
         linse = Linse.entries[savedInstanceState?.getInt("linse") ?: intent.getIntExtra("linse", 0)]
-        hoy = savedInstanceState?.getBoolean("hoy") ?: false
+        hoy = savedInstanceState?.getBoolean("hoy") ?: intent.getBooleanExtra("hoy", false)
         savedInstanceState?.getString("dag")?.let {
             dag = LocalDate.parse(it)
             maned = YearMonth.from(dag)
             valgtDag = true
         }
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        folgTelefonen()
         bygg()
         sok()
     }
@@ -84,15 +86,14 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     }
 
     private fun bygg() {
-        val pad = Video.dp(this, VideoTokens.VANLIG)
-        spiller = Spiller(this, this)
+        val pad = Video.dp(this, WaddleTokens.SPACE_4)
+        spiller = Spiller(Video.mork(this), this)
         tidslinje = Tidslinje(this) { s -> Dagslinje.finn(dag, klipp, s)?.let { spill(it.klipp, it.inni * 1000, true) } }
         dagTekst = Video.tekst(this, "", fet = true).apply {
             gravity = Gravity.CENTER
-            minHeight = Video.dp(context, VideoTokens.KNAPP)
+            minHeight = Video.dp(context, Video.KNAPP)
             setOnClickListener { visKalender(kalenderRull.visibility != View.VISIBLE) }
         }
-        valgene = Video.rad(this).apply { setPadding(pad, pad, pad, pad / 2) }
         melding = Video.tekst(this, "", svak = true).apply { setPadding(pad, pad, pad, pad) }
         liste = ListView(this).apply {
             adapter = rader
@@ -102,20 +103,19 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         kalender = Video.kolonne(this).apply { setPadding(pad, 0, pad, pad) }
         kalenderRull = ScrollView(this).apply {
             addView(kalender)
-            setBackgroundColor(VideoTokens.BAK)
+            setBackgroundColor(Video.farger(context).bg)
             visibility = View.GONE
         }
         under = Video.kolonne(this).apply {
             addView(Video.rad(context).apply {
-                addView(Video.ikon(context, R.drawable.v_venstre, "Dagen før") { gaTil(dag.minusDays(1)) })
+                addView(Video.ikon(context, F.drawable.ic_chevron_left, "Dagen før") { gaTil(dag.minusDays(1)) })
                 addView(dagTekst, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(Video.ikon(context, R.drawable.v_kalender, "Velg dato") { visKalender(kalenderRull.visibility != View.VISIBLE) })
-                addView(Video.ikon(context, R.drawable.v_hoyre, "Dagen etter") { if (dag < LocalDate.now()) gaTil(dag.plusDays(1)) })
+                addView(Video.ikon(context, F.drawable.ic_calendar, "Velg dato") { visKalender(kalenderRull.visibility != View.VISIBLE) })
+                addView(Video.ikon(context, F.drawable.ic_chevron_right, "Dagen etter") { if (dag < LocalDate.now()) gaTil(dag.plusDays(1)) })
             }, Video.bred())
             addView(tidslinje, Video.bred())
             addView(FrameLayout(context).apply {
                 addView(Video.kolonne(context).apply {
-                    addView(valgene, Video.bred())
                     addView(melding, Video.bred())
                     addView(liste, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
                 })
@@ -135,7 +135,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         spiller.full(pa)
     }
 
-    private fun sok() {
+    private fun sok(tilbakeTil: Int? = null) {
         val denne = ++runde
         manedRunde++
         val m = maned
@@ -148,25 +148,39 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
             Okt.hentKamera(this)
             val api = Okt.api(this)
             api.sjekkKort()
-            var mnd = m
-            var d = api.dager(mnd, l, h)
-            if (d.isEmpty() && fast == null) {
-                mnd = m.minusMonths(1)
-                d = api.dager(mnd, l, h)
-            }
-            val vis = fast ?: d.maxOrNull() ?: LocalDate.now()
-            Triple(d, vis, api.klipp(vis, l, h))
+            finn(api, l, h, m, fast)
         }) { r ->
             if (denne != runde) return@hent
-            r.onSuccess { (d, v, k) ->
-                dager = d
-                dag = v
-                maned = YearMonth.from(v)
-                klipp = k
-                k.firstOrNull()?.let { tidslinje.sett(Dagslinje.sekund(v, it)) }
-                oppdater(if (k.isEmpty()) "Ingen opptak denne dagen." else "")
+            r.onSuccess {
+                linse = it.linse
+                hoy = it.hoy
+                dager = it.dager
+                dag = it.dag
+                maned = YearMonth.from(it.dag)
+                klipp = it.klipp
+                klipp.firstOrNull()?.let { k -> tidslinje.sett(Dagslinje.sekund(dag, k)) }
+                oppdater(if (klipp.isEmpty()) "Ingen opptak denne dagen." else "")
+                if (tilbakeTil != null) Dagslinje.finn(dag, klipp, tilbakeTil)?.let { t -> spill(t.klipp, t.inni * 1000, true) }
             }.onFailure { oppdater(Feil.tekst(it)) }
         }
+    }
+
+    private class Funn(val linse: Linse, val hoy: Boolean, val dager: Set<LocalDate>, val dag: LocalDate, val klipp: List<Klipp>)
+
+    private fun finn(api: Api, l: Linse, h: Boolean, m: YearMonth, fast: LocalDate?): Funn {
+        var feil: Feil? = null
+        for ((lin, hd) in listOf(l to h, l to !h, Linse.VID to h, Linse.VID to !h).distinct()) {
+            try {
+                val d = api.dager(m, lin, hd).ifEmpty { if (fast == null) api.dager(m.minusMonths(1), lin, hd) else emptySet() }
+                if (d.isEmpty()) continue
+                val vis = fast ?: d.max()
+                return Funn(lin, hd, d, vis, api.klipp(vis, lin, hd))
+            } catch (e: Feil) {
+                if (e.type == Feil.Type.PASSORD || e.type == Feil.Type.KONTAKT) throw e
+                feil = e
+            }
+        }
+        throw feil ?: Feil.annet("Fant ingen opptak på minnekortet.")
     }
 
     private fun gaTil(d: LocalDate) {
@@ -191,6 +205,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
 
     private fun slutt() {
         gjeldende = null
+        folgTelefonen()
         spiller.tom("Velg et klipp, eller dra i tidslinjen.")
         avbryt()
     }
@@ -202,6 +217,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         }
         avbryt()
         gjeldende = k
+        folgTelefonen()
         posisjon = fra
         rader.notifyDataSetChanged()
         val ferdig = filer[k.navn]
@@ -213,14 +229,14 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         if (ferdig != null) return
         hent({
             try {
-                Okt.api(this).hent(k.navn, fil, { kilde.lukket }, kilde::framdrift)
+                Okt.api(this).hent(k.navn, fil, kilde.henting, kilde::framdrift)
                 if (!kilde.lukket) kilde.slutt(null)
             } catch (e: Throwable) {
                 kilde.slutt(e)
                 throw e
             }
         }, Okt.nedlasting) { r ->
-            if (kilde.ferdig) husk(k.navn, fil) else fil.delete()
+            if (kilde.ferdig && kilde.hel) husk(k.navn, fil) else fil.delete()
             if (henting === kilde) r.onFailure(::feil)
         }
     }
@@ -241,6 +257,19 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
 
     override fun fullskjerm() = byttFull()
 
+    override fun hd() {
+        val k = gjeldende ?: return
+        val naa = Dagslinje.sekund(dag, k) + spiller.stopp() / 1000
+        valgtDag = true
+        hoy = !hoy
+        slutt()
+        sok(naa)
+    }
+
+    override fun provIgjen() {
+        gjeldende?.let { spill(it, posisjon, true) }
+    }
+
     @Suppress("DEPRECATION")
     override fun lukk() = onBackPressed()
 
@@ -249,8 +278,14 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
     }
 
     override fun feil(e: Throwable?) {
+        val k = henting
         avbryt()
-        spiller.visFeil(e?.let(Feil::tekst) ?: "Telefonen klarte ikke å spille av klippet. Prøv lav oppløsning.")
+        gjeldende?.let { filer.remove(it.navn)?.delete() }
+        spiller.visFeil(e?.let(Feil::tekst) ?: if (k?.ferdig == true && !k.hel) {
+            "Kameraet stoppet midt i klippet, etter ${String.format(NORSK, "%.1f MB", k.mottatt() / 1e6)}. Prøv igjen."
+        } else {
+            "Telefonen fikk ikke vist klippet." + if (hoy) " Prøv uten HD." else ""
+        })
     }
 
     private fun oppdater(tekst: String) {
@@ -258,20 +293,8 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         melding.text = tekst
         melding.visibility = if (tekst.isEmpty()) View.GONE else View.VISIBLE
         tidslinje.vis(dag, klipp)
+        spiller.hd(hoy)
         rader.notifyDataSetChanged()
-        val linser = Okt.kamera?.linser().orEmpty()
-        val halv = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = Video.dp(this@HistorikkActivity, VideoTokens.LITE) }
-        valgene.removeAllViews()
-        if (linser.size > 1) valgene.addView(Video.valg(this, linser.map { it.navn }, linse.ordinal) {
-            linse = Linse.entries[it]
-            slutt()
-            sok()
-        }, halv)
-        valgene.addView(Video.valg(this, listOf("Lav", "Høy"), if (hoy) 1 else 0) {
-            hoy = it == 1
-            slutt()
-            sok()
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
 
     private fun visKalender(pa: Boolean) {
@@ -301,9 +324,9 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
         val fyll = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         kalender.removeAllViews()
         kalender.addView(Video.rad(this).apply {
-            addView(Video.ikon(context, R.drawable.v_venstre, "Forrige måned") { byttManed(maned.minusMonths(1)) })
+            addView(Video.ikon(context, F.drawable.ic_chevron_left, "Forrige måned") { byttManed(maned.minusMonths(1)) })
             addView(Video.tekst(context, maned.format(DateTimeFormatter.ofPattern("LLLL yyyy", NORSK)), fet = true).apply { gravity = Gravity.CENTER }, fyll)
-            addView(Video.ikon(context, R.drawable.v_hoyre, "Neste måned") { byttManed(maned.plusMonths(1)) })
+            addView(Video.ikon(context, F.drawable.ic_chevron_right, "Neste måned") { byttManed(maned.plusMonths(1)) })
         }, Video.bred())
         val tomme = maned.atDay(1).dayOfWeek.value - 1
         ((1 - tomme)..maned.lengthOfMonth()).chunked(7).forEach { uke ->
@@ -318,7 +341,7 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
                     } else {
                         Video.tekst(context, if (d != null) "$nr" else "", svak = true).apply {
                             gravity = Gravity.CENTER
-                            minHeight = Video.dp(context, VideoTokens.KNAPP)
+                            minHeight = Video.dp(context, Video.KNAPP)
                         }
                     }, LinearLayout.LayoutParams(fyll).apply {
                         val luft = Video.dp(this@HistorikkActivity, 2)
@@ -339,20 +362,21 @@ class HistorikkActivity : Side(), Spiller.Hendelser {
 
         override fun getView(i: Int, gammel: View?, forelder: ViewGroup): View {
             val rad = gammel as? LinearLayout ?: Video.rad(this@HistorikkActivity).apply {
-                val pad = Video.dp(context, VideoTokens.VANLIG)
+                val pad = Video.dp(context, WaddleTokens.SPACE_4)
                 setPadding(pad, 0, pad, 0)
                 minimumHeight = Video.dp(context, 56)
                 addView(Video.tekst(context, "", fet = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(Video.tekst(context, "", VideoTokens.LITEN_TEKST, svak = true))
+                addView(Video.tekst(context, "", WaddleTokens.TEXT_SM, svak = true))
             }
             val k = klipp[i]
             val valgt = k == gjeldende
+            val farger = Video.farger(rad.context)
             (rad.getChildAt(0) as TextView).run {
                 text = k.fra.format(KLOKKE)
-                setTextColor(if (valgt) VideoTokens.AKSENT else VideoTokens.TEKST)
+                setTextColor(if (valgt) farger.accent else farger.text)
             }
             (rad.getChildAt(1) as TextView).text = detalj(k)
-            rad.setBackgroundColor(if (valgt) VideoTokens.FLATE else VideoTokens.BAK)
+            rad.setBackgroundColor(if (valgt) farger.surface else farger.bg)
             return rad
         }
     }

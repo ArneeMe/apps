@@ -6,29 +6,55 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import java.util.concurrent.Executor
+import me.arnee.design.WaddleUi
 
 open class Side : Activity() {
     var full = false
         private set
 
+    private var laast = false
+
+    private val vinkel by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(grader: Int) {
+                if (!laast || grader == ORIENTATION_UNKNOWN) return
+                val liggende = grader in 60..120 || grader in 240..300
+                val staaende = grader !in 30..330
+                if (if (full) liggende else staaende) {
+                    laast = false
+                    folgTelefonen()
+                }
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         Okt.inne()
+        vinkel.enable()
     }
 
     override fun onStop() {
+        vinkel.disable()
         super.onStop()
         Okt.ute()
+    }
+
+    open fun kanRotere() = true
+
+    fun folgTelefonen() {
+        if (!laast) requestedOrientation = if (kanRotere()) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     fun <T> hent(gjor: () -> T, ko: Executor = Okt.ko, svar: (Result<T>) -> Unit) = Okt.kjor(ko, gjor) { if (!isDestroyed) svar(it) }
 
     fun vis(rot: View) {
-        rot.setBackgroundColor(VideoTokens.BAK)
+        rot.setBackgroundColor(WaddleUi.palette(this).bg)
         rot.setOnApplyWindowInsetsListener { v, insets ->
             if (full) {
                 v.setPadding(0, 0, 0, 0)
@@ -42,6 +68,10 @@ open class Side : Activity() {
             insets
         }
         setContentView(rot)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val lys = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (WaddleUi.isDark(this)) 0 else lys, lys)
+        }
         rot.requestApplyInsets()
     }
 
@@ -49,6 +79,7 @@ open class Side : Activity() {
 
     fun byttFull() {
         val pa = !full
+        laast = true
         settFull(pa)
         requestedOrientation = if (pa) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }

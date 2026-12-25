@@ -16,7 +16,7 @@ import org.junit.Test
 
 class ApiTest {
     private val falsk = FalsktKamera()
-    private val api = Api(Adresse("127.0.0.1", falsk.port), "admin", "hemmelig\"1")
+    private val api = Api(Adresse("127.0.0.1", falsk.port), "admin", "hemmelig\"1", 300)
 
     @After
     fun lukk() = falsk.close()
@@ -27,8 +27,8 @@ class ApiTest {
     fun leserEvnene() {
         val k = api.kamera()
         assertEquals("Reolink TrackMix WiFi", k.modell)
-        assertEquals(Evner(dreie = true, vippe = true, zoomKnapp = true, hastighet = true, punkter = true, opptak = true, toLinser = true), k.evner)
-        assertEquals(Zoom(0, 33, 4), k.zoom)
+        assertEquals(Evner(dreie = true, vippe = true, hastighet = true, punkter = true, opptak = true, toLinser = true), k.evner)
+        assertTrue(k.kjennerRetning)
         assertEquals(listOf(Linse.VID, Linse.TELE), k.linser())
         assertEquals("h264Preview_01_sub", k.kandidater(Linse.VID, false).first())
         assertEquals("Preview_01_autotrack", k.kandidater(Linse.TELE, true).first())
@@ -38,7 +38,7 @@ class ApiTest {
     @Test
     fun viserBareDetKameraetKan() {
         val e = Evner.les(org.json.JSONObject("""{"abilityChn":[{"ptzType":{"ver":0}}]}"""))
-        assertEquals(Evner(false, false, false, false, false, false, false), e)
+        assertEquals(Evner(false, false, false, false, false, false), e)
     }
 
     @Test
@@ -60,7 +60,7 @@ class ApiTest {
 
     @Test
     fun stottesIkke() {
-        assertEquals(Feil.Type.STOTTES_IKKE, type { api.zoomTil(3) })
+        assertEquals(Feil.Type.STOTTES_IKKE, type { FalsktKamera(retning = false).use { Api(Adresse("127.0.0.1", it.port), "admin", "hemmelig\"1").retning() } })
     }
 
     @Test
@@ -79,15 +79,44 @@ class ApiTest {
         assertEquals(2, falsk.kall.count { it.getString("cmd") == "Login" })
     }
 
-    @Test
-    fun avbruttNedlastingSkriverIkke() {
+    private fun lastNed(henting: Henting = Henting()): ByteArray {
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, { true }) { _, _ -> }
-            assertEquals(0L, fil.length())
+            api.hent("Mp4Record/2026-12-24/Rec S.mp4", fil, henting) { _, _ -> }
+            return fil.readBytes()
         } finally {
             fil.delete()
         }
+    }
+
+    @Test
+    fun avbruttNedlastingSkriverIkke() {
+        assertEquals(0, lastNed(Henting().apply { avbryt() }).size)
+    }
+
+    @Test
+    fun pauseEtterDataErSluttenPaaKlippet() {
+        falsk.sender = 1000
+        falsk.henger = true
+        assertArrayEquals(falsk.fil.copyOf(1000), lastNed())
+        falsk.henger = false
+        assertArrayEquals(falsk.fil.copyOf(1000), lastNed())
+        assertEquals(listOf("Playback", "Playback"), falsk.hentet)
+    }
+
+    @Test
+    fun brukerDownloadNaarPlaybackIkkeVirker() {
+        falsk.bareDownload = true
+        assertArrayEquals(falsk.fil, lastNed())
+        assertArrayEquals(falsk.fil, lastNed())
+        assertEquals(listOf("Playback", "Download", "Download"), falsk.hentet)
+    }
+
+    @Test
+    fun tomtKlippGirFeil() {
+        falsk.sender = 0
+        assertThrows(Feil::class.java) { lastNed() }
+        assertEquals(listOf("Playback", "Download"), falsk.hentet)
     }
 
     @Test
@@ -118,10 +147,8 @@ class ApiTest {
         assertEquals(300000L, klipp.storrelse)
         val fil = File.createTempFile("klipp", null)
         try {
-            api.hent(klipp.navn, fil, { false }) { _, av -> assertEquals(300000L, av) }
+            api.hent(klipp.navn, fil, Henting()) { _, av -> assertEquals(300000L, av) }
             assertArrayEquals(falsk.fil, fil.readBytes())
-            falsk.kuttFil = true
-            assertEquals(Feil.Type.KONTAKT, type { api.hent(klipp.navn, fil, { false }) { _, _ -> } })
         } finally {
             fil.delete()
         }

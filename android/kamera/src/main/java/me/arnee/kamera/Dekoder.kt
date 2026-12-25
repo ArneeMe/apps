@@ -6,11 +6,15 @@ import android.media.MediaFormat
 import android.view.Surface
 import java.nio.ByteBuffer
 
-class Dekoder(private val flate: Surface, private val storrelse: (Int, Int) -> Unit, private val stoppet: () -> Boolean) {
+class Dekoder(private val flate: Surface, private val storrelse: (Int, Int) -> Unit, private val vist: () -> Unit, private val stoppet: () -> Boolean) {
     private var kodek: MediaCodec? = null
     private var tegner: Thread? = null
     private var oppsett: Oppsett? = null
     private var venterNokkel = true
+    private var startet = 0L
+
+    @Volatile
+    private var harVist = false
 
     @Volatile
     private var ferdig = false
@@ -25,6 +29,7 @@ class Dekoder(private val flate: Surface, private val storrelse: (Int, Int) -> U
             lukk()
             start(b.oppsett)
         }
+        if (!harVist && System.nanoTime() - startet > 6_000_000_000) throw Feil(Feil.Type.KONTAKT, "Kameraet sender video, men telefonen får ikke vist den. Prøv uten HD.")
         if (venterNokkel && !b.nokkel) return
         val k = kodek ?: return
         try {
@@ -94,6 +99,7 @@ class Dekoder(private val flate: Surface, private val storrelse: (Int, Int) -> U
         kodek = k
         oppsett = o
         ferdig = false
+        startet = System.nanoTime()
         tegner = Thread { tegn(k) }.apply { start() }
     }
 
@@ -102,7 +108,12 @@ class Dekoder(private val flate: Surface, private val storrelse: (Int, Int) -> U
         try {
             while (!ferdig) {
                 val i = k.dequeueOutputBuffer(info, 20_000)
-                if (i >= 0) k.releaseOutputBuffer(i, true)
+                if (i < 0) continue
+                k.releaseOutputBuffer(i, info.size > 0)
+                if (info.size > 0 && !harVist) {
+                    harVist = true
+                    vist()
+                }
             }
         } catch (e: IllegalStateException) {
             if (!ferdig) feil = e

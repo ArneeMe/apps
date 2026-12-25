@@ -14,6 +14,12 @@ class Rtsp(private val vert: InetAddress, private val port: Int, private val bru
     var tilkoblet = false
         private set
 
+    @Volatile
+    private var spiller = false
+
+    @Volatile
+    private var stopp = false
+
     private val socket = Socket(java.net.Proxy.NO_PROXY)
     private lateinit var inn: InputStream
     private var nr = 0
@@ -65,7 +71,8 @@ class Rtsp(private val vert: InetAddress, private val port: Int, private val bru
         val pakker = Pakker(sdp, mottak)
         var sist = System.nanoTime()
         var pakke = ByteArray(2048)
-        while (true) {
+        spiller = true
+        while (!stopp) {
             val b = byte()
             if (b == '$'.code) {
                 val k = byte()
@@ -81,6 +88,11 @@ class Rtsp(private val vert: InetAddress, private val port: Int, private val bru
                 skriv(holdLiv, url)
             }
         }
+        skriv("TEARDOWN", url)
+    }
+
+    fun avslutt() {
+        if (spiller) stopp = true else close()
     }
 
     override fun close() {
