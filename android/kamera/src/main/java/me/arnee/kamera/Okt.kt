@@ -10,6 +10,7 @@ object Okt {
     val ko = Executors.newSingleThreadExecutor()
     val nedlasting = Executors.newSingleThreadExecutor()
     val sjekk = Executors.newSingleThreadExecutor()
+    val lagring = Executors.newSingleThreadExecutor()
     val stier = HashMap<String, String>()
     var oppsett = 0
         private set

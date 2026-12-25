@@ -175,17 +175,17 @@ Gjenstår:
 - Tele-linsen vises når `supportAutoTrackStream` er på. Direktebildet er `Preview_01_autotrack` eller kanal 2, og opptakene søkes med `iLogicChannel`. `Kobling.kt` prøver strømmene i tur og orden og husker den som virket.
 - `Rtsp.kt` er RTSP over TCP med Digest, `Pakker.kt` setter sammen H.264 og H.265, og `Dekoder.kt` viser bildet med `MediaCodec`. Ingen lyd.
 - `Styring.kt` sender `Stop` når knappen slippes eller appen forlates, og prøver tre ganger. Alle kall til kameraet går i én kø i `Okt`, så `Stop` aldri går før starten.
-- «Snu bildet» under Oppsett snur bildet 180 grader i kameraet med `SetIsp`, så opptakene snus også.
+- `Innstilling.kt` er listen over innstillinger i kameraet: lys, bilde, tekst i bildet og lyd. Oppsett viser bare dem kameraet svarer på, og valgene kommer fra `range` i svaret. En ny innstilling er en ny linje der. Hele objektet leses og sendes tilbake med én endring, så resten beholdes.
 - Oppbygd som en videospiller med bildet øverst i full bredde og kontroller oppå, men med farger, font, ikoner og pingvin fra `waddle`. Kontrollene oppå bildet er alltid mørke (`Video.mork`). Ikonene `v_*` mangler i designsystemet: to er fra pixelarticons (MIT), resten er tegnet på samme rutenett.
 - Bildet zoomes med fingrene i `Skjerm`, på telefonen. Kameraets egen zoom brukes ikke. Telefonen på siden gir fullskjerm, også når rotasjonslåsen er på.
 - Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.
 - `Grense` leser `GetPtzCurPos` mens knappen holdes, og sier fra når kameraet ikke flytter seg mer.
 - Historikk: `Tidslinje` viser døgnet med klippene, og `Spiller` har spoling, 10 sekunder fram og tilbake, fart, forrige og neste, og fullskjerm. Neste klipp starter av seg selv.
-- Klipp hentes med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så seks sekunders stillhet etter data regnes som slutten.
-- `Kilde.kt` lar `MediaPlayer` lese klippet mens det lastes ned til `cacheDir`. Ligger indeksen sist i filen, starter klippet først når alt er hentet. Klippene slettes når Historikk lukkes.
+- `Henting.kt` henter hele klippet over en egen socket med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så `Mp4.kt` sjekker om filen er hel når det blir stille. Klippet spilles først når alt er hentet. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten token.
+- `Mine.kt` er opptakene på telefonen. Last ned og Stjerne lagrer en kopi i `Movies/Kamera` med `MediaStore`, så den også vises i Filer og galleriet, og overlever at minnekortet skrives over. Registeret er `mine.json`. Før Android 10 ligger filene i appens egen mappe, så appen slipper lagringstillatelse.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
-- Ikke laget: varsler, toveislyd, autosporing, opptak på telefonen, HTTPS og innebygd VPN.
+- Ikke laget: varsler, toveislyd, autosporing, HTTPS og innebygd VPN.
 
 ## Ikke laget ennå
 
