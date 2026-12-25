@@ -61,10 +61,16 @@ class InnstillingerActivity : Activity() {
             }.start()
             return
         }
-        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
-        Lager.sertifikat(this).writeBytes(bytes)
-        status = "Sertifikatet er lagt inn. Trykk Sjekk for å prøve det."
-        vis()
+        Thread {
+            val lest = runCatching {
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("tom")
+                Lager.sertifikat(this).writeBytes(bytes)
+            }
+            runOnUiThread {
+                status = if (lest.isSuccess) "Sertifikatet er lagt inn. Trykk Sjekk for å prøve det." else "Fikk ikke lest filen. Velg sertifikatet på nytt."
+                vis()
+            }
+        }.start()
     }
 
     private fun lagre() {
@@ -85,13 +91,14 @@ class InnstillingerActivity : Activity() {
         status = "Spør Digipost."
         vis()
         Thread {
-            val resultat = runCatching { Digipost.avsender(o) }
+            val apnet = runCatching { java.security.KeyStore.getInstance("PKCS12").load(o.sertifikat.inputStream(), o.passord.toCharArray()) }.isSuccess
+            val resultat = if (apnet) runCatching { Digipost.avsender(o) } else null
             runOnUiThread {
-                status = resultat.fold({
-                    if (it == "VALID_SENDER") "Alt virker. Digipost godtar avsenderen." else "Sertifikatet virker, men Digipost kjenner ikke avsenderen."
+                status = resultat?.fold({
+                    if (it == "VALID_SENDER") "Alt virker. Digipost godtar avsenderen." else "Sertifikatet virker, men Digipost kjenner ikke avsenderen. Sjekk avsender-ID, og at sertifikatet er knyttet til den hos Digipost."
                 }, {
                     if (it is Feil) it.message else "Fikk ikke kontakt. Sjekk nettet, sertifikatet og passordet."
-                })
+                }) ?: "Fikk ikke åpnet sertifikatet. Sjekk at filen er en .p12 og at passordet stemmer."
                 vis()
             }
         }.start()
@@ -101,9 +108,17 @@ class InnstillingerActivity : Activity() {
         val ui = WaddleUi
         val k = this
         val test = Lager.test(k)
-        if (Lager.oppsett(k) == null) apne += "avsender"
+        if (Lager.oppsett(k) == null) apne += setOf("avsender", "start")
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Innstillinger"))
+
+            addView(Ui.seksjon(k, "Kom i gang", "Hva du trenger for å sende brev", "start" in apne, { bytt("start") }) {
+                addView(ui.text(k, "Appen sender brev fra en virksomhet gjennom Digipost sitt API. Du trenger:"))
+                addView(ui.text(k, "1. En avtale med Digipost om å sende brev. Da får virksomheten en avsender-ID. Avtalen inngås på digipost.no."))
+                addView(ui.text(k, "2. Et virksomhetssertifikat som .p12-fil, fra Buypass eller Commfides. Sertifikatet må knyttes til avsenderen hos Digipost."))
+                addView(ui.text(k, "3. Legg filen på telefonen. Fyll inn avsender-ID og passord under, velg sertifikatet og trykk Sjekk."))
+                addView(ui.text(k, "Testmiljøet har egen avsender-ID og eget sertifikat. Slå på Testmiljø før du legger dem inn. Sertifikat og passord blir bare på denne telefonen.", WaddleTokens.TEXT_SM, muted = true))
+            })
 
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Miljø", WaddleTokens.TEXT_LG, bold = true))

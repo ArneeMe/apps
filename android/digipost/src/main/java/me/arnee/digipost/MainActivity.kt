@@ -322,7 +322,7 @@ class MainActivity : Activity() {
         if (Lager.test(k)) innhold.addView(ui.text(k, "Testmiljø. Brevene går ikke til ekte mottakere.", bold = true))
         if (Lager.oppsett(k) == null) {
             innhold.addView(ui.box(k).apply {
-                addView(ui.text(k, "Legg inn avsender-ID, sertifikat og passord først.", muted = true))
+                addView(ui.text(k, "Før du kan sende brev, må virksomheten ha avsender-ID og sertifikat fra Digipost. Se Kom i gang i innstillingene.", muted = true))
                 addView(ui.button(k, "Åpne innstillinger", primary = true) { startActivity(Intent(k, InnstillingerActivity::class.java)) })
             })
             Ui.skjerm(this, innhold)
