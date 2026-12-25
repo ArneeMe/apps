@@ -1,12 +1,12 @@
 package me.arnee.kamera
 
 import android.content.Context
-import android.graphics.Color
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 
-class Skjerm(context: Context, private val klar: () -> Unit, private val borte: () -> Unit) : FrameLayout(context), SurfaceHolder.Callback {
+open class Skjerm(context: Context, private val klar: () -> Unit, private val borte: () -> Unit) : FrameLayout(context), SurfaceHolder.Callback {
     private val flate = SurfaceView(context)
     private var bredde = 16
     private var hoyde = 9
@@ -15,8 +15,8 @@ class Skjerm(context: Context, private val klar: () -> Unit, private val borte: 
         private set
 
     init {
-        setBackgroundColor(Color.BLACK)
-        addView(flate, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        setBackgroundColor(VideoTokens.BILDE)
+        addView(flate, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER))
         flate.holder.addCallback(this)
     }
 
@@ -28,12 +28,17 @@ class Skjerm(context: Context, private val klar: () -> Unit, private val borte: 
     }
 
     override fun onMeasure(breddeSpec: Int, hoydeSpec: Int) {
-        val plass = MeasureSpec.getSize(breddeSpec)
-        val maks = resources.displayMetrics.heightPixels * 3 / 4
-        val h = minOf(plass * hoyde / bredde, maks)
-        super.onMeasure(
-            MeasureSpec.makeMeasureSpec(minOf(plass, h * bredde / hoyde), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY),
+        val b = MeasureSpec.getSize(breddeSpec)
+        val h = if (MeasureSpec.getMode(hoydeSpec) == MeasureSpec.EXACTLY) {
+            MeasureSpec.getSize(hoydeSpec)
+        } else {
+            minOf(b * hoyde / bredde, resources.displayMetrics.heightPixels / 2)
+        }
+        super.onMeasure(MeasureSpec.makeMeasureSpec(b, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        val fb = minOf(b, h * bredde / hoyde)
+        flate.measure(
+            MeasureSpec.makeMeasureSpec(fb, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(minOf(h, fb * hoyde / bredde), MeasureSpec.EXACTLY),
         )
     }
 

@@ -108,7 +108,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             "Search" -> if (p.getJSONObject("Search").getInt("onlyStatus") == 1) {
                 ok("""{"SearchResult":{"channel":0,"Status":[{"mon":12,"table":"0000000000000000000000010000001","year":2026}]}}""")
             } else {
-                ok("""{"SearchResult":{"channel":0,"File":[{"StartTime":{"day":24,"hour":1,"min":2,"mon":12,"sec":3,"year":2026},"EndTime":{"day":24,"hour":1,"min":2,"mon":12,"sec":33,"year":2026},"name":"Mp4Record/2026-12-24/Rec S.mp4","size":"300000","type":"sub"}]}}""")
+                val dag = p.getJSONObject("Search").getJSONObject("StartTime").getInt("day")
+                ok("""{"SearchResult":{"channel":0,"File":[{"StartTime":{"day":$dag,"hour":1,"min":2,"mon":12,"sec":3,"year":2026},"EndTime":{"day":$dag,"hour":1,"min":2,"mon":12,"sec":33,"year":2026},"name":"Mp4Record/2026-12-24/Rec S.mp4","size":"300000","type":"sub"}]}}""")
             }
             else -> feil(-9, "not support")
         }
