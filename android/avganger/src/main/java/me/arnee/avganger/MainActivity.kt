@@ -19,6 +19,7 @@ class MainActivity : Activity() {
     private val skriver = Executors.newSingleThreadExecutor()
     private var treff: List<Stopp> = emptyList()
     private var sokTekst = ""
+    private var sokMelding: String? = null
     private var redigerer = false
 
     private fun lager() = getSharedPreferences("avganger", Context.MODE_PRIVATE)
@@ -91,6 +92,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun sok(tekst: String) {
+        if (tekst.isEmpty()) return
+        sokMelding = "Søker …"
+        treff = emptyList()
+        vis()
+        Thread {
+            val resultat = runCatching { Entur.sok(tekst) }
+            runOnUiThread {
+                treff = resultat.getOrDefault(emptyList())
+                sokMelding = when {
+                    resultat.isFailure -> "Fikk ikke søkt. Sjekk nettet og prøv igjen."
+                    treff.isEmpty() -> "Fant ingen stopp som heter det. Prøv et kortere navn."
+                    else -> null
+                }
+                vis()
+            }
+        }.start()
+    }
+
     private fun tid(minutter: Long) = when {
         minutter <= 0 -> "nå"
         else -> "$minutter min"
@@ -104,6 +124,7 @@ class MainActivity : Activity() {
             addView(Deler.tittel(k, "Avganger", if (redigerer) "check" else "pencil", if (redigerer) "Ferdig" else "Rediger stopp") {
                 redigerer = !redigerer
                 treff = emptyList()
+                sokMelding = null
                 vis()
             })
             stopp().forEach { s ->
@@ -129,6 +150,7 @@ class MainActivity : Activity() {
                     })
                 })
             }
+            if (stopp().any { s -> avganger[s.id]?.any { !it.sanntid } == true }) addView(ui.text(k, "Tider i grått er fra ruteplanen, uten sanntid.", WaddleTokens.TEXT_SM, muted = true))
             if (stopp().isNotEmpty() && !redigerer) addView(ui.button(k, "Oppdater") { oppdater() })
             if (leggTil) addView(ui.box(k).apply {
                 addView(ui.text(k, "Legg til stopp", WaddleTokens.TEXT_LG, bold = true))
@@ -142,22 +164,20 @@ class MainActivity : Activity() {
                         }
                     })
                 }
+                felt.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                felt.setOnEditorActionListener { _, _, _ ->
+                    sok(felt.text.toString().trim())
+                    true
+                }
                 addView(felt)
-                addView(ui.button(k, "Søk") {
-                    val tekst = felt.text.toString().trim()
-                    if (tekst.isEmpty()) return@button
-                    Thread {
-                        val resultat = runCatching { Entur.sok(tekst) }
-                        runOnUiThread {
-                            treff = resultat.getOrDefault(emptyList())
-                            vis()
-                        }
-                    }.start()
-                })
+                addView(ui.button(k, "Søk") { sok(felt.text.toString().trim()) })
+                sokMelding?.let { addView(ui.text(k, it, muted = true)) }
+                if (stopp().isEmpty() && treff.isEmpty() && sokMelding == null) addView(ui.text(k, "Skriv navnet på et stopp, trykk Søk og velg det i lista. Du kan legge til flere.", muted = true))
                 treff.forEach { t ->
                     addView(Deler.klikkbar(ui.listRow(k, t.navn, null, iconName = "map-pin")) {
                         if (stopp().none { it.id == t.id }) lagre(stopp() + t)
                         treff = emptyList()
+                        sokTekst = ""
                         oppdater()
                     })
                 }
