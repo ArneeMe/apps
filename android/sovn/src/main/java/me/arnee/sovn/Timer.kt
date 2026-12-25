@@ -22,6 +22,8 @@ object Timer {
 
     fun slutt(context: Context): Long = lager(context).getLong("slutt", 0L)
 
+    fun siste(context: Context) = lager(context).getInt("siste", STANDARD)
+
     fun gaar(context: Context) = slutt(context) > System.currentTimeMillis()
 
     fun minutterIgjen(context: Context) = ((slutt(context) - System.currentTimeMillis() + 59_999) / 60_000).toInt()
@@ -31,7 +33,7 @@ object Timer {
 
     fun start(context: Context, minutter: Int) {
         val ms = minutter * 60_000L
-        lager(context).edit().putLong("slutt", System.currentTimeMillis() + ms).apply()
+        lager(context).edit().putLong("slutt", System.currentTimeMillis() + ms).putInt("siste", minutter).apply()
         val alarmer = context.getSystemService(AlarmManager::class.java)
         val nar = SystemClock.elapsedRealtime() + ms
         if (Build.VERSION.SDK_INT < 31 || alarmer.canScheduleExactAlarms()) {

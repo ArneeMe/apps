@@ -17,7 +17,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
 - `android/`: ett Gradle-prosjekt med én modul per app. Kotlin med vanlige Views, ingen Compose og ingen biblioteker.
   - `felles/`: designet (`me.arnee.design`, `res/` med `waddle_*`, `ic_*`, fontene og pingvinen), temaet `Waddle` og `me.arnee.felles.Deler` med tittel, glider, felt og klikkbar rad.
   - `verktoy/` (`me.arnee.verktoy`, heter Nattmodus): lysstyrke, temperatur og rødt filter, tidsplan og hurtigknapp. Pakkenavnet er beholdt så installasjon og adb-tilganger lever videre. adb-tilgangen og tidsplanen forklares bak info-ikonet.
-  - `sovn/`: søvntimer. Stopper media og låser skjermen, 40 minutter som standard. Hurtigknapp.
+  - `sovn/`: søvntimer. Stopper media og låser skjermen, 40 minutter som standard. Hurtigknapp. Hurtigknappen bruker siste tid som er valgt i appen, 40 minutter til noe annet er valgt.
   - `notater/`: notater og oppgaver som ren tekst i appens filer. Kan synke begge veier med en valgt mappe, for eksempel en Syncthing-mappe. Nyeste fil vinner, og slettinger følger med. Titler leses fra første linje og huskes til filen endres.
   - `avganger/`: neste avganger fra egne stopp, fra Entur sitt åpne API. Siste avganger lagres i `avganger.json` og vises med en gang ved oppstart, uten dem som alt har gått, mens nye hentes.
   - `utklipp/`: tekst og utklipp mellom telefon og PC. Se Utklipp under. Nøkkelen og meldingene huskes i minnet, og historikken leses i bakgrunnen. PC-oppsettet forklares bak info-ikonet, og appen spør før den bytter kobling.
