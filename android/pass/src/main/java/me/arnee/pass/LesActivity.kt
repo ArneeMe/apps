@@ -64,7 +64,7 @@ class LesActivity : Activity() {
             return
         }
         venter = true
-        status = "Hold passet flatt mot baksiden av telefonen. Rør det ikke før det er ferdig."
+        status = "Legg telefonen oppå passet. Brikken sitter i permen eller i siden med bildet, så flytt telefonen sakte til den finner den. Hold helt stille til den er ferdig."
         vis()
         adapter.enableReaderMode(this, { tag ->
             val kort = IsoDep.get(tag) ?: return@enableReaderMode
@@ -79,7 +79,7 @@ class LesActivity : Activity() {
                     startActivity(Intent(this, DetaljActivity::class.java).putExtra("id", id))
                     finish()
                 }.onFailure {
-                    status = "${it.message ?: it.javaClass.simpleName}. Hold passet stille og prøv igjen."
+                    status = if (it is java.io.IOException) "Mistet kontakten med passet. Hold telefonen helt stille og prøv igjen." else (it.message ?: it.javaClass.simpleName).let { m -> if (m.endsWith(".")) m else "$m. Hold telefonen stille og prøv igjen." }
                     vis()
                 }
             }
