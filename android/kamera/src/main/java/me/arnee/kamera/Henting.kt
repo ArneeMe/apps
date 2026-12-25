@@ -11,7 +11,7 @@ import java.net.SocketTimeoutException
 
 class Henting {
     @Volatile
-    private var socket: Socket? = null
+    private var kobling: java.io.Closeable? = null
 
     @Volatile
     var avbrutt = false
@@ -31,7 +31,7 @@ class Henting {
 
     fun avbryt() {
         avbrutt = true
-        val s = socket ?: return
+        val s = kobling ?: return
         Thread { runCatching { s.close() } }.start()
     }
 
@@ -44,8 +44,35 @@ class Henting {
         val mb = "%.1f MB"
         return when {
             lest == 0L -> "Venter på kameraet …"
-            l > 0 -> "Henter ${lest * 100 / l} % av ${String.format(NORSK, mb, l / 1e6)}"
+            l > 0 -> "Henter ${minOf(99, lest * 100 / l)} % av ${String.format(NORSK, mb, l / 1e6)}"
             else -> "Henter ${String.format(NORSK, mb, lest / 1e6)}"
+        }
+    }
+
+    fun hentOpptak(b: Baichuan, k: Klipp, linse: Linse, hoy: Boolean, fil: File) {
+        lest = 0
+        lengde = k.storrelse
+        b.use {
+            kobling = b
+            if (avbrutt) throw IOException()
+            b.logginn()
+            val uid = b.uid()
+            Mp4Skriver(fil).use { mp4 ->
+                var fra = k.fra
+                while (true) {
+                    val strom = Mediestrom(mp4::bilde, mp4::lyd)
+                    b.opptak(fra, k.til, linse, hoy, uid, { avbrutt }) {
+                        lest += it.size
+                        strom.ta(it)
+                    }
+                    val neste = k.fra.plusSeconds(Math.round(mp4.varighet))
+                    if (avbrutt || !neste.isAfter(fra) || neste.plusSeconds(5).isAfter(k.til)) break
+                    fra = neste
+                }
+                if (avbrutt) return
+                merk("Port 9000: $lest byte, ${mp4.beskrivelse}, ${Math.round(mp4.varighet)} s")
+                if (!mp4.ferdig()) throw Feil.annet("Kameraet sendte ikke video.")
+            }
         }
     }
 
@@ -53,7 +80,7 @@ class Henting {
         lest = 0
         lengde = -1
         Socket(java.net.Proxy.NO_PROXY).use { s ->
-            socket = s
+            kobling = s
             if (avbrutt) throw IOException()
             s.connect(InetSocketAddress(ip, port), 5000)
             s.soTimeout = 15000

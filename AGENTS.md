@@ -181,7 +181,8 @@ Gjenstår:
 - Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.
 - `Grense` leser `GetPtzCurPos` mens knappen holdes, og sier fra når kameraet ikke flytter seg mer.
 - Historikk: `Tidslinje` viser døgnet med klippene, og `Spiller` har spoling, 10 sekunder fram og tilbake, fart, forrige og neste, og fullskjerm. Neste klipp starter av seg selv.
-- `Henting.kt` henter hele klippet over en egen socket med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så `Mp4.kt` sjekker om filen er hel når det blir stille. Klippet spilles først når alt er hentet. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten token.
+- Opptak hentes over port 9000 med Reolinks egen protokoll (`Baichuan.kt`), rett til kameraet. Arnes TrackMix svarer på `Search` over HTTP, men ikke på `Playback` og `Download`. De er reserver i `Henting.kt`. Protokollen er skrevet etter `reolink_aio` (MIT), og testserveren `FalskBaichuan` er prøvd mot den.
+- `Mediestrom.kt` deler strømmen i bilder og lyd, og `Mp4Skriver.kt` pakker dem i en mp4 uten å kode om. `Mp4.kt` sjekker at filen er hel før den spilles. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten passord og token.
 - `Mine.kt` er opptakene på telefonen. Last ned og Stjerne lagrer en kopi i `Movies/Kamera` med `MediaStore`, så den også vises i Filer og galleriet, og overlever at minnekortet skrives over. Registeret er `mine.json`. Før Android 10 ligger filene i appens egen mappe, så appen slipper lagringstillatelse.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
