@@ -32,6 +32,10 @@ enum class Innstilling(
         val tekst = valg.firstOrNull { it.first == valgt }?.second ?: valgt.toString()
         val bryter = valg.map { it.second } == listOf("Av", "På")
         val pa = bryter && tekst == "På"
+
+        fun med(ny: Any) = Verdi(hvilken, ny, valg)
+
+        fun neste() = valg[(valg.indexOfFirst { it.first == valgt } + 1) % valg.size].first
     }
 
     fun verdi(svar: JSONObject): Verdi? {
@@ -51,6 +55,12 @@ enum class Innstilling(
         if (avSti != null) put(o, avSti, if (ny == AV) 0 else 1)
         if (ny != AV) put(o, sti, ny)
         return JSONObject().put(objekt, o)
+    }
+
+    fun husk(svar: JSONObject, param: JSONObject) {
+        val o = svar.getJSONObject("value").getJSONObject(objekt)
+        val ny = param.getJSONObject(objekt)
+        ny.keys().forEach { o.put(it, ny.get(it)) }
     }
 
     private fun finn(o: JSONObject, sti: String): Any? =

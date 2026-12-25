@@ -17,6 +17,7 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     private var token: String? = null
     private var utloper = 0L
     private var avvist = false
+    private val lest = HashMap<String, JSONObject>()
 
     @Volatile
     private var bareDownload = false
@@ -60,12 +61,16 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     }
 
     fun innstillinger(): List<Innstilling.Verdi> {
-        val svar = Innstilling.entries.map { it.les }.distinct().associateWith { valgfritt { kall(it, kanal(0), 1) } }
-        return Innstilling.entries.mapNotNull { i -> svar[i.les]?.let(i::verdi) }
+        lest.clear()
+        Innstilling.entries.map { it.les }.distinct().forEach { cmd -> valgfritt { kall(cmd, kanal(0), 1) }?.let { lest[cmd] = it } }
+        return Innstilling.entries.mapNotNull { i -> lest[i.les]?.let(i::verdi) }
     }
 
     fun sett(i: Innstilling, verdi: Any) {
-        kall(i.sett, i.endret(kall(i.les, kanal(0), 1), verdi))
+        val svar = lest.getOrPut(i.les) { kall(i.les, kanal(0), 1) }
+        val param = i.endret(svar, verdi)
+        kall(i.sett, param)
+        i.husk(svar, param)
     }
 
     fun punkter(): List<Punkt> = allePunkter().filter { it.optInt("enable") == 1 }

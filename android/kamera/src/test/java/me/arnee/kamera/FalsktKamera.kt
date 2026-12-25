@@ -32,6 +32,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     var alltidUtlopt = false
     var sender = fil.size
     var henger = false
+    var treg = false
     var medLengde = true
     var ekstra = 0
     var bareDownload = false
@@ -124,7 +125,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             in INNSTILLINGER -> JSONObject("""{"cmd":"$cmd","code":0}""").put("value", innstillinger.getJSONObject(cmd)).put("range", JSONObject("""{"Isp":{"dayNight":["Auto","Color","Black&White"],"rotation":"boolean"},"Osd":{"osdTime":{"pos":["Upper Left","Top Center","Ny plass"]}}}"""))
             "SetIsp", "SetOsd", "SetEnc", "SetWhiteLed" -> {
                 val gammel = innstillinger.getJSONObject(cmd.replace("Set", "Get"))
-                p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
+                if (!treg) p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
                 ok("""{"rspCode":200}""")
             }
             "PtzCtrl", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")

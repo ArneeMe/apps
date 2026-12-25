@@ -1,10 +1,13 @@
 package me.arnee.kamera
 
 import android.app.AlertDialog
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -15,7 +18,6 @@ class OppsettActivity : Side() {
     private lateinit var status: TextView
     private lateinit var kameraet: LinearLayout
     private var runde = 0
-    private var lagrer = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +72,8 @@ class OppsettActivity : Side() {
     private fun visKamera(k: Kamera) {
         status.text = listOf("Koblet til ${k.modell}", k.fastvare).filter { it.isNotEmpty() }.joinToString("\n")
         melding("Henter innstillingene i kameraet …")
+        val side = Video.dp(this, WaddleTokens.SPACE_6)
+        kameraet.addView(lastetegn(), LinearLayout.LayoutParams(side, side).apply { topMargin = side / 2 })
         hentInnstillinger()
     }
 
@@ -92,44 +96,50 @@ class OppsettActivity : Side() {
         }
     }
 
-    private fun rad(v: Innstilling.Verdi) = Video.rad(this).apply {
+    private fun rad(v: Innstilling.Verdi, laster: Boolean = false): View = Video.rad(this).apply {
         val luft = Video.dp(context, WaddleTokens.SPACE_1)
         setPadding(0, luft, 0, luft)
         addView(Video.tekst(context, v.hvilken.navn), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(Video.knapp(context, v.tekst, v.pa) { if (v.bryter) sett(v, v.valg.first { it.first != v.valgt }.first) else velg(v) }.apply {
+        if (laster) addView(lastetegn(), LinearLayout.LayoutParams(Video.dp(context, WaddleTokens.SPACE_6), Video.dp(context, WaddleTokens.SPACE_6)).apply { marginEnd = 2 * luft })
+        addView(Video.knapp(context, v.tekst, v.pa) { if (v.valg.size <= 3) sett(this, v, v.neste()) else velg(this, v) }.apply {
             gravity = Gravity.CENTER
             minWidth = Video.dp(context, Video.KNAPP + WaddleTokens.SPACE_6)
-            contentDescription = "${v.hvilken.navn}: ${v.tekst}"
+            contentDescription = "${v.hvilken.navn}: ${v.tekst}" + if (laster) ", lagrer" else ""
+            isEnabled = !laster
+            if (laster) alpha = 0.5f
         })
     }
 
-    private fun velg(v: Innstilling.Verdi) {
+    private fun lastetegn() = ProgressBar(this).apply {
+        indeterminateTintList = ColorStateList.valueOf(Video.farger(context).accent)
+    }
+
+    private fun velg(rad: View, v: Innstilling.Verdi) {
         AlertDialog.Builder(this)
             .setTitle(v.hvilken.navn)
             .setSingleChoiceItems(v.valg.map { it.second }.toTypedArray(), v.valg.indexOfFirst { it.first == v.valgt }) { d, i ->
                 d.dismiss()
-                sett(v, v.valg[i].first)
+                sett(rad, v, v.valg[i].first)
             }
             .setNegativeButton("Avbryt", null)
             .show()
     }
 
-    private fun sett(v: Innstilling.Verdi, ny: Any) {
-        if (lagrer) return
-        lagrer = true
-        kameraet.alpha = 0.5f
-        val api = Okt.api(this)
-        hent({
-            val feil = runCatching { api.sett(v.hvilken, ny) }.exceptionOrNull()
-            feil to api.innstillinger()
-        }) { r ->
-            lagrer = false
-            kameraet.alpha = 1f
-            val feil = r.fold({ (f, alle) ->
-                visInnstillinger(alle)
-                f
-            }, { it })
-            if (feil != null) Toast.makeText(this, Feil.tekst(feil), Toast.LENGTH_LONG).show()
+    private fun sett(rad: View, v: Innstilling.Verdi, ny: Any) {
+        val onsket = v.med(ny)
+        val venter = rad(onsket, laster = true)
+        if (!bytt(rad, venter)) return
+        hent({ Okt.api(this).sett(v.hvilken, ny) }) { r ->
+            bytt(venter, rad(if (r.isSuccess) onsket else v))
+            r.onFailure { Toast.makeText(this, Feil.tekst(it), Toast.LENGTH_LONG).show() }
         }
+    }
+
+    private fun bytt(gammel: View, ny: View): Boolean {
+        val plass = kameraet.indexOfChild(gammel)
+        if (plass < 0) return false
+        kameraet.removeViewAt(plass)
+        kameraet.addView(ny, plass, Video.bred())
+        return true
     }
 }

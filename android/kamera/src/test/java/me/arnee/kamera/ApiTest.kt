@@ -164,6 +164,23 @@ class ApiTest {
     }
 
     @Test
+    fun toRaskeEndringerBeholderBeggeSelvOmKameraetErTregt() {
+        val v = api.innstillinger()
+        falsk.treg = true
+        listOf(Innstilling.SNU, Innstilling.SPEIL).forEach { i -> api.sett(i, v.first { it.hvilken == i }.neste()) }
+        val isp = falsk.kall.last().getJSONObject("param").getJSONObject("Isp")
+        assertEquals(0, isp.getInt("rotation"))
+        assertEquals(0, isp.getInt("mirroring"))
+        assertEquals(1, falsk.kall.count { it.getString("cmd") == "GetIsp" })
+    }
+
+    @Test
+    fun ettTrykkGaarTilNesteValg() {
+        val natt = api.innstillinger().first { it.hvilken == Innstilling.NATTBILDE }
+        assertEquals(listOf("Color", "Black&White", "Auto"), generateSequence(natt) { it.med(it.neste()) }.drop(1).take(3).map { it.valgt }.toList())
+    }
+
+    @Test
     fun slaarTekstAvOgPaa() {
         val tid = api.innstillinger().first { it.hvilken == Innstilling.TID }
         api.sett(Innstilling.TID, tid.valg.first().first)
