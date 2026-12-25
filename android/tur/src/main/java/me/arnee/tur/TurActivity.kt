@@ -96,7 +96,9 @@ class TurActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
         if (requestCode != 1 || resultCode != RESULT_OK) return
-        val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(fil.readBytes()) } != null }.getOrDefault(false)
-        Toast.makeText(this, if (ok) "Lagret" else "Fikk ikke lagret filen.", Toast.LENGTH_LONG).show()
+        Thread {
+            val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(fil.readBytes()) } != null }.getOrDefault(false)
+            runOnUiThread { Toast.makeText(this, if (ok) "Lagret" else "Fikk ikke lagret filen.", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 }

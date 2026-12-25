@@ -32,7 +32,7 @@ class TurerActivity : Activity() {
             addView(Deler.tittel(k, "Turer"))
             when {
                 alle == null -> addView(ui.text(k, "Henter", muted = true))
-                alle.isEmpty() -> addView(ui.text(k, "Ingen turer ennå.", muted = true))
+                alle.isEmpty() -> addView(ui.text(k, "Ingen turer ennå. Velg Løp eller Tur og trykk Start på forsiden.", muted = true))
                 else -> {
                     addView(ui.row(k).apply {
                         listOf("alle" to "Alle", "running" to "Løp", "hiking" to "Tur").forEach { (n, tekst) ->

@@ -63,6 +63,7 @@ class RuteActivity : Activity() {
             })
             addView(ui.button(k, "Del") { Deling.del(k, Spor(r.navn, "", spor.punkter), data) })
             addView(ui.button(k, "Send GPX til klokka") { Deling.tilKlokka(k, Spor(r.navn, "", spor.punkter), data) })
+            addView(ui.text(k, "Velg klokkeappen i listen som kommer opp, for eksempel Gadgetbridge eller Garmin Connect.", WaddleTokens.TEXT_SM, muted = true))
             addView(ui.button(k, "Lagre som GPX") {
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/gpx+xml").putExtra(Intent.EXTRA_TITLE, r.navn.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifEmpty { "rute" } + ".gpx"), 1)
             })
@@ -84,7 +85,9 @@ class RuteActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
         if (requestCode != 1 || resultCode != RESULT_OK) return
-        val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(Ruter.fil(this, ruteId).readBytes()) } != null }.getOrDefault(false)
-        Toast.makeText(this, if (ok) "Lagret" else "Fikk ikke lagret filen.", Toast.LENGTH_LONG).show()
+        Thread {
+            val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(Ruter.fil(this, ruteId).readBytes()) } != null }.getOrDefault(false)
+            runOnUiThread { Toast.makeText(this, if (ok) "Lagret" else "Fikk ikke lagret filen.", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 }
