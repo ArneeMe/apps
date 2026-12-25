@@ -175,7 +175,7 @@ Gjenstår:
 - Tele-linsen vises når `supportAutoTrackStream` er på. Direktebildet er `Preview_01_autotrack` eller kanal 2, og opptakene søkes med `iLogicChannel`. `Kobling.kt` prøver strømmene i tur og orden og husker den som virket.
 - `Rtsp.kt` er RTSP over TCP med Digest, `Pakker.kt` setter sammen H.264 og H.265, og `Dekoder.kt` viser bildet med `MediaCodec`. Ingen lyd.
 - `Styring.kt` sender `Stop` når knappen slippes eller appen forlates, og prøver tre ganger. Alle kall til kameraet går i én kø i `Okt`, så `Stop` aldri går før starten.
-- «Snu bildet» under Oppsett snur bildet 180 grader i kameraet med `SetIsp`, så opptakene snus også.
+- `Innstilling.kt` er listen over innstillinger i kameraet: lys, bilde, tekst i bildet og lyd. Oppsett viser bare dem kameraet svarer på, og valgene kommer fra `range` i svaret. En ny innstilling er en ny linje der. Hele objektet leses og sendes tilbake med én endring, så resten beholdes.
 - Oppbygd som en videospiller med bildet øverst i full bredde og kontroller oppå, men med farger, font, ikoner og pingvin fra `waddle`. Kontrollene oppå bildet er alltid mørke (`Video.mork`). Ikonene `v_*` mangler i designsystemet: to er fra pixelarticons (MIT), resten er tegnet på samme rutenett.
 - Bildet zoomes med fingrene i `Skjerm`, på telefonen. Kameraets egen zoom brukes ikke. Telefonen på siden gir fullskjerm, også når rotasjonslåsen er på.
 - Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.

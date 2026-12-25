@@ -134,13 +134,43 @@ class ApiTest {
         assertThrows(Feil::class.java) { lastNed() }
     }
 
+    private fun verdier() = api.innstillinger().associate { it.hvilken to it.tekst }
+
     @Test
-    fun snurBildetOgBeholderResten() {
-        api.snu()
+    fun viserInnstillingeneKameraetHar() {
+        val v = verdier()
+        assertEquals("Av", v[Innstilling.LYSKASTER])
+        assertEquals("På", v[Innstilling.SNU])
+        assertEquals("Automatisk", v[Innstilling.NATTBILDE])
+        assertEquals("Nede til høyre", v[Innstilling.NAVN])
+        assertEquals("På", v[Innstilling.LYD])
+        assertFalse(Innstilling.INFRAROD in v)
+        assertFalse(Innstilling.STATUSLAMPE in v)
+        assertEquals(listOf("Av", "Oppe til venstre", "Oppe i midten", "Ny plass"), api.innstillinger().first { it.hvilken == Innstilling.TID }.valg.map { it.second })
+    }
+
+    @Test
+    fun endrerEnInnstillingOgBeholderResten() {
+        api.sett(Innstilling.SNU, 0)
         val isp = falsk.kall.last().getJSONObject("param").getJSONObject("Isp")
-        assertEquals(1, isp.getInt("rotation"))
+        assertEquals("Auto", isp.getString("exposure"))
         assertEquals(1, isp.getInt("mirroring"))
-        assertEquals("Auto", isp.getString("dayNight"))
+        api.sett(Innstilling.LYD, 0)
+        assertEquals(6144, falsk.kall.last().getJSONObject("param").getJSONObject("Enc").getJSONObject("mainStream").getInt("bitRate"))
+        api.sett(Innstilling.LYSKASTER, 1)
+        assertEquals("""{"channel":0,"state":1}""", falsk.kall.last().getJSONObject("param").getJSONObject("WhiteLed").toString())
+        val v = verdier()
+        assertEquals(listOf("Av", "På", "Av", "På"), listOf(Innstilling.SNU, Innstilling.SPEIL, Innstilling.LYD, Innstilling.LYSKASTER).map { v[it] })
+    }
+
+    @Test
+    fun slaarTekstAvOgPaa() {
+        val tid = api.innstillinger().first { it.hvilken == Innstilling.TID }
+        api.sett(Innstilling.TID, tid.valg.first().first)
+        assertEquals("Av", verdier()[Innstilling.TID])
+        api.sett(Innstilling.TID, "Upper Left")
+        assertEquals("Oppe til venstre", verdier()[Innstilling.TID])
+        assertEquals("Nede til høyre", verdier()[Innstilling.NAVN])
     }
 
     @Test

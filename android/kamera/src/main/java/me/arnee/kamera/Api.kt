@@ -59,11 +59,13 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         return Retning(tall("Ppos"), tall("Tpos"))
     }
 
-    fun snu() {
-        val isp = kall("GetIsp", kanal(0)).getJSONObject("value").optJSONObject("Isp")
-        if (isp == null || !isp.has("rotation") || !isp.has("mirroring")) throw Feil.stottesIkke("å snu bildet")
-        listOf("rotation", "mirroring").forEach { isp.put(it, 1 - isp.getInt(it)) }
-        kall("SetIsp", JSONObject().put("Isp", isp))
+    fun innstillinger(): List<Innstilling.Verdi> {
+        val svar = Innstilling.entries.map { it.les }.distinct().associateWith { valgfritt { kall(it, kanal(0), 1) } }
+        return Innstilling.entries.mapNotNull { i -> svar[i.les]?.let(i::verdi) }
+    }
+
+    fun sett(i: Innstilling, verdi: Any) {
+        kall(i.sett, i.endret(kall(i.les, kanal(0), 1), verdi))
     }
 
     fun punkter(): List<Punkt> = allePunkter().filter { it.optInt("enable") == 1 }
@@ -257,8 +259,12 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             "PtzCtrl" to "styring",
             "GetPtzPreset" to "faste posisjoner",
             "SetPtzPreset" to "å lagre posisjoner",
-            "GetIsp" to "å snu bildet",
-            "SetIsp" to "å snu bildet",
+            "SetIsp" to "å endre bildet",
+            "SetOsd" to "å endre teksten i bildet",
+            "SetEnc" to "å endre lyden",
+            "SetWhiteLed" to "å styre lyskasteren",
+            "SetIrLights" to "å styre nattlyset",
+            "SetPowerLed" to "å styre statuslampen",
             "Search" to "søk i opptak",
         )
     }

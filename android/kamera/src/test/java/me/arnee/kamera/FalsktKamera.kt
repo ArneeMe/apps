@@ -17,6 +17,12 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     private val http = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     private val rtsp = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val kall: MutableList<JSONObject> = Collections.synchronizedList(ArrayList())
+    val innstillinger = JSONObject("""{
+        "GetIsp":{"Isp":{"channel":0,"dayNight":"Auto","antiFlicker":"Off","rotation":1,"mirroring":1,"exposure":"Auto"}},
+        "GetOsd":{"Osd":{"channel":0,"bgcolor":0,"osdChannel":{"enable":1,"name":"Kamera","pos":"Lower Right"},"osdTime":{"enable":1,"pos":"Top Center"},"watermark":1}},
+        "GetWhiteLed":{"WhiteLed":{"channel":0,"state":0,"mode":1,"bright":80}},
+        "GetEnc":{"Enc":{"channel":0,"audio":1,"mainStream":{"bitRate":6144}}}
+    }""")
     val spurt: MutableList<String> = Collections.synchronizedList(ArrayList())
     var fil = mp4(299_000)
     val port get() = http.localPort
@@ -115,8 +121,13 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             "GetPtzCurPos" -> if (retning) ok("""{"PtzCurPos":{"channel":0,"Ppos":1200,"Tpos":300}}""") else feil(-9, "not support")
             "GetPtzPreset" -> ok("""{"PtzPreset":[{"channel":0,"enable":1,"id":0,"name":"Port"},{"channel":0,"enable":0,"id":1,"name":""}]}""")
             "GetHddInfo" -> ok("""{"HddInfo":[{"capacity":1000,"mount":1,"format":1,"size":10}]}""")
-            "GetIsp" -> ok("""{"Isp":{"channel":0,"dayNight":"Auto","rotation":0,"mirroring":0}}""")
-            "PtzCtrl", "SetIsp", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
+            in INNSTILLINGER -> JSONObject("""{"cmd":"$cmd","code":0}""").put("value", innstillinger.getJSONObject(cmd)).put("range", JSONObject("""{"Isp":{"dayNight":["Auto","Color","Black&White"],"rotation":"boolean"},"Osd":{"osdTime":{"pos":["Upper Left","Top Center","Ny plass"]}}}"""))
+            "SetIsp", "SetOsd", "SetEnc", "SetWhiteLed" -> {
+                val gammel = innstillinger.getJSONObject(cmd.replace("Set", "Get"))
+                p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
+                ok("""{"rspCode":200}""")
+            }
+            "PtzCtrl", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
             "Search" -> if (p.getJSONObject("Search").getInt("onlyStatus") == 1) {
                 ok("""{"SearchResult":{"channel":0,"Status":[{"mon":12,"table":"0000000000000000000000010000001","year":2026}]}}""")
             } else {
@@ -174,6 +185,8 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     }
 
     companion object {
+        val INNSTILLINGER = setOf("GetIsp", "GetOsd", "GetWhiteLed", "GetEnc")
+
         fun boks(type: String, n: Int) = java.nio.ByteBuffer.allocate(8 + n).putInt(8 + n).put(type.toByteArray()).array()
 
         fun mp4(data: Int) = boks("ftyp", 16) + boks("moov", 900) + boks("mdat", data)
