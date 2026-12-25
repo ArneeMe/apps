@@ -14,7 +14,7 @@ class InnstillingerActivity : Side() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         adresse = Lager.adresse(this)
-        vis()
+        if (adresse.isNotEmpty()) hent() else vis()
     }
 
     private fun hent() {
@@ -29,7 +29,7 @@ class InnstillingerActivity : Side() {
                     if (Lager.modell(this).isEmpty() && it.size == 1) Lager.sett(this, "modell", it[0])
                 }.onFailure {
                     modeller = null
-                    status = "Fikk ikke kontakt: ${it.message ?: it.javaClass.simpleName}"
+                    status = Ollama.feil(it)
                 }
                 vis()
             }
@@ -43,7 +43,7 @@ class InnstillingerActivity : Side() {
         side(rulle(ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Innstillinger"))
             addView(ui.text(k, "PC-en", WaddleTokens.TEXT_LG, bold = true))
-            addView(ui.text(k, "Adressen til Ollama på PC-en i hjemmenettet, med port. Start Ollama med OLLAMA_HOST=0.0.0.0, så svarer den på andre enheter enn PC-en selv.", muted = true))
+            addView(ui.text(k, "1. Installer Ollama på PC-en, og last ned en modell med «ollama pull» og navnet på modellen.\n2. Start Ollama med OLLAMA_HOST=0.0.0.0, så svarer den andre enheter i nettet.\n3. Skriv PC-ens adresse under. Porten er 11434 hvis du ikke skriver en annen.\n4. Trykk Test tilkobling, og velg modell.", muted = true))
             addView(felt)
             addView(ui.button(k, "Test tilkobling", primary = true) {
                 adresse = felt.text.toString().trim()
@@ -77,7 +77,7 @@ class InnstillingerActivity : Side() {
                     vis()
                 })
             })
-            addView(ui.text(k, "Hver samtale er en vanlig chat. Med Notater på i en samtale fører appen notater og status mens du skriver, så modellen husker det som skjedde lenge siden, og den faste instruksen over brukes. Notatene følger med i fila når du eksporterer.", muted = true))
+            addView(ui.text(k, "Hver samtale er en vanlig chat. Slår du på Notater i en samtale, fører appen notater og status mens du skriver, så modellen husker det som skjedde lenge siden, og den faste instruksen over brukes. Notater bruker også modellen nomic-embed-text, som du laster ned med «ollama pull nomic-embed-text». Notatene følger med i fila når du eksporterer.", muted = true))
             addView(ui.button(k, "Bytt kode") {
                 getSharedPreferences("chat", MODE_PRIVATE).edit().remove("kode").apply()
                 startActivity(android.content.Intent(k, LaasActivity::class.java))

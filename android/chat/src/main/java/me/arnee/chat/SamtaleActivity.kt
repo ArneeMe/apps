@@ -556,7 +556,7 @@ class SamtaleActivity : Side() {
                     if (Lager.oppsummert(this, n) >= 0) oppsummer() else noter(Lager.bygg(this, n))
                     minnes()
                 }
-                r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar fra PC-en: ${it.message ?: it.javaClass.simpleName}. Trykk Prøv igjen." }
+                r.onFailure { status.text = if (stopp) "Stoppet." else "Fikk ikke svar. ${Ollama.feil(it)} Trykk Prøv igjen." }
             }
         }.start()
     }
@@ -578,7 +578,7 @@ class SamtaleActivity : Side() {
                 jobb = false
                 if (isDestroyed) return@runOnUiThread
                 r.onSuccess(ferdig)
-                r.onFailure { if (!skriver) status.text = "Fikk ikke kontakt med PC-en i bakgrunnen: ${it.message ?: ""}" }
+                r.onFailure { if (!skriver) status.text = "Fikk ikke oppdatert i bakgrunnen. ${Ollama.feil(it)}" }
                 if (!jobb) varm()
             }
         }.start()

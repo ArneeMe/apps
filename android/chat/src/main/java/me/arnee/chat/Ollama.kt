@@ -13,6 +13,14 @@ object Ollama {
         return if (Regex(":\\d+$").containsMatchIn(med.substringAfter("://"))) med else "$med:11434"
     }
 
+    fun feil(e: Throwable): String = when {
+        e is java.net.SocketTimeoutException && e.message.orEmpty().contains("connect") -> "Fant ikke PC-en. Sjekk adressen, og at Ollama kjører med OLLAMA_HOST=0.0.0.0."
+        e is java.net.SocketTimeoutException -> "PC-en brukte for lang tid på å svare."
+        e is java.io.IOException -> "Fant ikke PC-en. Sjekk adressen, og at Ollama kjører med OLLAMA_HOST=0.0.0.0."
+        e.message.orEmpty().contains("not found") -> "Modellen finnes ikke på PC-en. Velg en annen i Innstillinger."
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
     private fun apne(url: String, lese: Int) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 5_000
         readTimeout = lese
