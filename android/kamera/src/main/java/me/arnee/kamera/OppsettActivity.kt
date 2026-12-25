@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import me.arnee.design.WaddleTokens
@@ -94,6 +95,62 @@ class OppsettActivity : Side() {
             })
             verdier.forEach { kameraet.addView(rad(it), Video.bred()) }
         }
+        hent({ Okt.api(this).folsomhet() }) { r -> r.onSuccess(::visFolsomhet) }
+    }
+
+    private fun visFolsomhet(alle: List<Pair<Folsomhet, Int>>) {
+        if (alle.isEmpty()) return
+        val luft = Video.dp(this, WaddleTokens.SPACE_1)
+        kameraet.addView(Video.tekst(this, "Følsomhet", WaddleTokens.TEXT_LG, fet = true).apply { setPadding(0, 4 * luft, 0, luft) })
+        kameraet.addView(Video.tekst(this, "Høyere tall gir flere opptak, også falske.", svak = true).apply { setPadding(0, 0, 0, 2 * luft) })
+        alle.forEach { (f, verdi) -> kameraet.addView(folsomhet(f, verdi), Video.bred()) }
+    }
+
+    private fun folsomhet(f: Folsomhet, verdi: Int) = Video.kolonne(this).apply {
+        var lagret = verdi
+        val side = Video.dp(context, WaddleTokens.SPACE_6)
+        val tall = Video.tekst(context, "$verdi", fet = true)
+        val laster = lastetegn().apply { visibility = View.INVISIBLE }
+        addView(Video.rad(context).apply {
+            addView(Video.tekst(context, f.navn), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(laster, LinearLayout.LayoutParams(side, side).apply { marginEnd = side / 3 })
+            addView(tall)
+        })
+        addView(Deler.glider(context, f.maks - f.min, verdi - f.min) {}.apply {
+            contentDescription = "Følsomhet for ${f.navn.lowercase()}"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                private var drar = false
+
+                override fun onProgressChanged(b: SeekBar, p: Int, fraBruker: Boolean) {
+                    tall.text = "${p + f.min}"
+                    if (fraBruker && !drar) lagre(b)
+                }
+
+                override fun onStartTrackingTouch(b: SeekBar) {
+                    drar = true
+                }
+
+                override fun onStopTrackingTouch(b: SeekBar) {
+                    drar = false
+                    lagre(b)
+                }
+
+                private fun lagre(b: SeekBar) {
+                    val ny = b.progress + f.min
+                    if (ny == lagret) return
+                    b.isEnabled = false
+                    laster.visibility = View.VISIBLE
+                    hent({ Okt.api(this@OppsettActivity).settFolsomhet(f, ny) }) { r ->
+                        b.isEnabled = true
+                        laster.visibility = View.INVISIBLE
+                        r.onSuccess { lagret = ny }.onFailure {
+                            b.progress = lagret - f.min
+                            Toast.makeText(context, Feil.tekst(it), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            })
+        }, Video.bred())
     }
 
     private fun rad(v: Innstilling.Verdi, laster: Boolean = false): View = Video.rad(this).apply {
