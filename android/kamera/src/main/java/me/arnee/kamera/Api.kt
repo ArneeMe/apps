@@ -16,6 +16,7 @@ import org.json.JSONObject
 class Api(private val adresse: Adresse, private val bruker: String, private val passord: String) {
     private var token: String? = null
     private var utloper = 0L
+    private var avvist = false
 
     fun kamera(): Kamera {
         val info = kall("GetDevInfo").getJSONObject("value").optJSONObject("DevInfo") ?: JSONObject()
@@ -106,8 +107,12 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
             val b = ByteArray(65536)
             while (!avbrutt()) {
                 val n = inn.read(b)
-                if (n < 0) break
-                ut.write(b, 0, n)
+                if (n < 0 || avbrutt()) break
+                try {
+                    ut.write(b, 0, n)
+                } catch (e: IOException) {
+                    throw Feil.annet("Klarte ikke å lagre klippet. Sjekk om telefonen er full.")
+                }
                 lest += n
                 framdrift(lest, lengde)
             }
@@ -124,6 +129,11 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     }
 
     @Synchronized
+    fun provIgjen() {
+        avvist = false
+    }
+
+    @Synchronized
     private fun glem() {
         token = null
     }
@@ -131,9 +141,10 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
     @Synchronized
     private fun logginn(): String {
         token?.let { if (System.currentTimeMillis() < utloper) return it }
+        if (avvist) throw Feil.passord()
         val inn = JSONObject().put("User", JSONObject().put("userName", bruker).put("password", passord))
         val svar = send("Login", inn, 0, "null")
-        if (svar.optInt("code", -1) != 0) throw feil(svar, "innlogging")
+        if (svar.optInt("code", -1) != 0) throw feil(svar, "innlogging").also { avvist = it.type == Feil.Type.PASSORD }
         val t = svar.getJSONObject("value").getJSONObject("Token")
         utloper = System.currentTimeMillis() + (t.optLong("leaseTime", 3600) - 60) * 1000
         return t.getString("name").also { token = it }
@@ -218,7 +229,8 @@ class Api(private val adresse: Adresse, private val bruker: String, private val 
         return when {
             "locked" in detalj -> Feil.annet("Kameraet har låst innloggingen etter for mange forsøk. Vent litt.")
             kode(svar) == -5 || "max session" in detalj -> Feil.annet("For mange er logget inn på kameraet. Vent litt.")
-            kode(svar) in listOf(IKKE_INNLOGGET, -7) || "password" in detalj || "invalid user" in detalj -> Feil.passord()
+            kode(svar) == IKKE_INNLOGGET -> Feil.annet("Kameraet avsluttet innloggingen. Prøv igjen.")
+            kode(svar) == -7 || "password" in detalj || "invalid user" in detalj -> Feil.passord()
             kode(svar) == -9 || "not support" in detalj || "ability error" in detalj -> Feil.stottesIkke(hva)
             else -> Feil.annet("Kameraet svarte med feil ${kode(svar)} på $hva.")
         }

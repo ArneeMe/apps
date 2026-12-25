@@ -143,6 +143,7 @@ class MainActivity : Side(), Direkte.Mottaker {
 
     override fun feil(d: Direkte, e: Throwable) = fra(d) {
         direkte = null
+        Okt.stier.remove("$linse$hoy")
         visFeil(e)
     }
 
@@ -161,7 +162,10 @@ class MainActivity : Side(), Direkte.Mottaker {
     private fun vis(feilet: Boolean = false) {
         val ui = WaddleUi
         knapper.removeAllViews()
-        if (feilet) knapper.addView(ui.button(this, "Prøv igjen", primary = true) { koble() }, bred)
+        if (feilet) knapper.addView(ui.button(this, "Prøv igjen", primary = true) {
+            Okt.api(this).provIgjen()
+            koble()
+        }, bred)
         val k = Okt.kamera ?: return
         val e = k.evner
         knapper.addView(ui.column(this).apply {
