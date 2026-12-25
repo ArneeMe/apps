@@ -36,7 +36,7 @@ class MainActivity : Activity() {
                     r.onSuccess {
                         oversikter[s.sok] = it
                         feil.remove(s.sok)
-                    }.onFailure { feil[s.sok] = it.message ?: "Noe gikk galt." }
+                    }.onFailure { feil[s.sok] = if (it is java.io.IOException) "Fikk ikke hentet. Sjekk nettet og trykk Oppdater." else it.message ?: "Noe gikk galt." }
                     if (oversikter.size == Data.steder.size) FloWidget.oppdaterAlle(this)
                     vis()
                 }
