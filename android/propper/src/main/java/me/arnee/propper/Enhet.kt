@@ -63,7 +63,7 @@ interface Driver {
 }
 
 object Drivere {
-    val alle: List<Driver> = listOf(BwDriver(), SennheiserDriver(), JabraDriver())
+    val alle: List<Driver> = listOf(BwDriver(), SennheiserDriver(), JabraDriver(), BoDriver())
 
     fun finn(id: String?) = alle.firstOrNull { it.id == id }
 

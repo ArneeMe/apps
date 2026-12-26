@@ -54,14 +54,14 @@ object Gaia {
         return ut
     }
 
-    fun les(r: ByteArray): Melding? {
+    fun les(r: ByteArray, forventet: Int = VIRKSOMHET): Melding? {
         if (r.size < 8) return null
         val lang = (r[2].toInt() and 2) != 0
         val hode = if (lang) 5 else 4
         val len = if (lang) ((r[3].toInt() and 0xFF) shl 8) or (r[4].toInt() and 0xFF) else r[3].toInt() and 0xFF
         if (r.size < hode + 4 + len) return null
         val virksomhet = ((r[hode].toInt() and 0xFF) shl 8) or (r[hode + 1].toInt() and 0xFF)
-        if (virksomhet != VIRKSOMHET) return null
+        if (virksomhet != forventet) return null
         val kommando = ((r[hode + 2].toInt() and 0xFF) shl 8) or (r[hode + 3].toInt() and 0xFF)
         return Melding(kommando, (kommando shr 7) and 3, r.copyOfRange(hode + 4, hode + 4 + len))
     }
