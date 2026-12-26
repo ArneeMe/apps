@@ -27,11 +27,15 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
     var fil = mp4(299_000)
     val port get() = http.localPort
     val rtspPort get() = rtsp.localPort
+    var mediePort = ServerSocket(0).use { it.localPort }
     var toLinser = true
+    var bevegelse = 10
+    val ai = Collections.synchronizedMap(hashMapOf("people" to 60, "vehicle" to 55))
     var utlopt = false
     var alltidUtlopt = false
     var sender = fil.size
     var henger = false
+    var treg = false
     var medLengde = true
     var ekstra = 0
     var bareDownload = false
@@ -116,7 +120,7 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
         return when (cmd) {
             "GetDevInfo" -> ok("""{"DevInfo":{"model":"Reolink TrackMix WiFi","firmVer":"v3.0"}}""")
             "GetAbility" -> ok("""{"Ability":{"abilityChn":[{"ptzType":{"permit":7,"ver":2},"ptzPreset":{"permit":7,"ver":1},"recReplay":{"permit":7,"ver":1},"supportAutoTrackStream":{"permit":6,"ver":${if (toLinser) 1 else 0}}}]}}""")
-            "GetNetPort" -> ok("""{"NetPort":{"rtspEnable":1,"rtspPort":$rtspPort}}""")
+            "GetNetPort" -> ok("""{"NetPort":{"rtspEnable":1,"rtspPort":$rtspPort,"mediaPort":$mediePort}}""")
             "GetRtspUrl" -> if (p.getInt("channel") == 0) ok("""{"rtspUrl":{"channel":0,"mainStream":"rtsp://203.0.113.9:554/h265Preview_01_main","subStream":"rtsp://203.0.113.9:554/h264Preview_01_sub"}}""") else feil(-4, "param error")
             "GetPtzCurPos" -> if (retning) ok("""{"PtzCurPos":{"channel":0,"Ppos":1200,"Tpos":300}}""") else feil(-9, "not support")
             "GetPtzPreset" -> ok("""{"PtzPreset":[{"channel":0,"enable":1,"id":0,"name":"Port"},{"channel":0,"enable":0,"id":1,"name":""}]}""")
@@ -124,9 +128,13 @@ class FalsktKamera(private val passord: String = "hemmelig\"1", private val vide
             in INNSTILLINGER -> JSONObject("""{"cmd":"$cmd","code":0}""").put("value", innstillinger.getJSONObject(cmd)).put("range", JSONObject("""{"Isp":{"dayNight":["Auto","Color","Black&White"],"rotation":"boolean"},"Osd":{"osdTime":{"pos":["Upper Left","Top Center","Ny plass"]}}}"""))
             "SetIsp", "SetOsd", "SetEnc", "SetWhiteLed" -> {
                 val gammel = innstillinger.getJSONObject(cmd.replace("Set", "Get"))
-                p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
+                if (!treg) p.keys().forEach { k -> p.getJSONObject(k).let { ny -> ny.keys().forEach { gammel.getJSONObject(k).put(it, ny.get(it)) } } }
                 ok("""{"rspCode":200}""")
             }
+            "GetMdAlarm" -> ok("""{"MdAlarm":{"channel":0,"useNewSens":1,"newSens":{"sensDef":$bevegelse},"sens":[{"id":0,"sensitivity":9}]}}""")
+            "GetAiAlarm" -> ai[p.getString("ai_type")]?.let { ok("""{"AiAlarm":{"channel":0,"ai_type":"${p.getString("ai_type")}","sensitivity":$it,"stay_time":0}}""") } ?: feil(-9, "not support")
+            "SetMdAlarm" -> ok("""{"rspCode":200}""").also { bevegelse = p.getJSONObject("MdAlarm").getJSONObject("newSens").getInt("sensDef") }
+            "SetAiAlarm" -> ok("""{"rspCode":200}""").also { p.getJSONObject("AiAlarm").run { ai[getString("ai_type")] = getInt("sensitivity") } }
             "PtzCtrl", "SetPtzPreset", "Logout" -> ok("""{"rspCode":200}""")
             "Search" -> if (p.getJSONObject("Search").getInt("onlyStatus") == 1) {
                 ok("""{"SearchResult":{"channel":0,"Status":[{"mon":12,"table":"0000000000000000000000010000001","year":2026}]}}""")

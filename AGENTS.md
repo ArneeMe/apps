@@ -177,12 +177,14 @@ Gjenstår:
 - `Rtsp.kt` er RTSP over TCP med Digest, `Pakker.kt` setter sammen H.264 og H.265, og `Dekoder.kt` viser bildet med `MediaCodec`. Ingen lyd.
 - `Styring.kt` sender `Stop` når knappen slippes eller appen forlates, og prøver tre ganger. Alle kall til kameraet går i én kø i `Okt`, så `Stop` aldri går før starten.
 - `Innstilling.kt` er listen over innstillinger i kameraet: lys, bilde, tekst i bildet og lyd. Oppsett viser bare dem kameraet svarer på, og valgene kommer fra `range` i svaret. En ny innstilling er en ny linje der. Hele objektet leses og sendes tilbake med én endring, så resten beholdes.
+- `Folsomhet.kt` er følsomheten for bevegelse (1–50), person, kjøretøy og dyr (0–100). Kameraet lagrer bevegelse omvendt, som 51 minus tallet nettsiden viser.
 - Oppbygd som en videospiller med bildet øverst i full bredde og kontroller oppå, men med farger, font, ikoner og pingvin fra `waddle`. Kontrollene oppå bildet er alltid mørke (`Video.mork`). Ikonene `v_*` mangler i designsystemet: to er fra pixelarticons (MIT), resten er tegnet på samme rutenett.
 - Bildet zoomes med fingrene i `Skjerm`, på telefonen. Kameraets egen zoom brukes ikke. Telefonen på siden gir fullskjerm, også når rotasjonslåsen er på.
 - Oversikt og Nærbilde er de to linsene (vid og tele). Opptak bruker linsen du så på, og den andre eller annen oppløsning hvis den er tom.
 - `Grense` leser `GetPtzCurPos` mens knappen holdes, og sier fra når kameraet ikke flytter seg mer.
 - Historikk: `Tidslinje` viser døgnet med klippene, og `Spiller` har spoling, 10 sekunder fram og tilbake, fart, forrige og neste, og fullskjerm. Neste klipp starter av seg selv.
-- `Henting.kt` henter hele klippet over en egen socket med `Playback`, og `Download` hvis det ikke virker. Reolink avslutter ikke alltid overføringen, så `Mp4.kt` sjekker om filen er hel når det blir stille. Klippet spilles først når alt er hentet. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten token.
+- Opptak hentes over port 9000 med Reolinks egen protokoll (`Baichuan.kt`), rett til kameraet. Arnes TrackMix svarer på `Search` over HTTP, men ikke på `Playback` og `Download`. De er reserver i `Henting.kt`. Protokollen er skrevet etter `reolink_aio` (MIT), og testserveren `FalskBaichuan` er prøvd mot den.
+- `Mediestrom.kt` deler strømmen i bilder og lyd, og `Mp4Skriver.kt` pakker dem i en mp4 uten å kode om. `Mp4.kt` sjekker at filen er hel før den spilles. Svikter det, viser Historikk hvert steg under «Detaljer om feilen», uten passord og token.
 - `Mine.kt` er opptakene på telefonen. Last ned og Stjerne lagrer en kopi i `Movies/Kamera` med `MediaStore`, så den også vises i Filer og galleriet, og overlever at minnekortet skrives over. Registeret er `mine.json`. Før Android 10 ligger filene i appens egen mappe, så appen slipper lagringstillatelse.
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
