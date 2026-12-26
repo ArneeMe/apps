@@ -21,6 +21,8 @@ class Tilstand {
     var navn = ""
     val knapper = mutableMapOf<Pair<Side, Trykk>, Int>()
     var melding: String? = null
+    var adresse = ""
+    var annenEnhet = false
 }
 
 sealed class Transport {

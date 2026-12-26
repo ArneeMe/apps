@@ -41,6 +41,8 @@ object Propper {
     private var forsok = 0
     private var venter: Modus? = null
     private var utenSvar = false
+    private val avvist = mutableListOf<BluetoothDevice>()
+    private var godta = false
     private val rko = ArrayDeque<ByteArray>()
     private var underveis = false
 
@@ -226,6 +228,8 @@ object Propper {
         driver = e.driver
         tilstand.melding = null
         forsok = 0
+        avvist.clear()
+        godta = false
         when (val t = e.driver.transport) {
             is Transport.Rfcomm -> rfcomm(a.getRemoteDevice(e.adresse), t.tjeneste)
             is Transport.Ble -> {
@@ -292,7 +296,7 @@ object Propper {
             runCatching { skanner.stopScan(callback) }
             soker = false
             kandidater.clear()
-            kandidater.addAll(funnet.values.sortedByDescending { it.second }.map { it.first })
+            kandidater.addAll(funnet.values.sortedByDescending { it.second }.map { it.first }.filter { f -> avvist.none { it.address == f.address } })
             if (kandidater.isEmpty()) sett("Fant ikke øreproppene. Ta dem ut av etuiet og trykk Prøv igjen.") else neste()
         }, 8_000)
     }
@@ -304,6 +308,13 @@ object Propper {
             if (t?.sok == true && forsok++ == 0) {
                 prefs().edit().remove("ble").apply()
                 return driver?.let { sok(it) } ?: Unit
+            }
+            if (avvist.isNotEmpty() && !godta) {
+                logg("ingen andre svarte, bruker den første likevel")
+                godta = true
+                kandidater.addAll(avvist)
+                avvist.clear()
+                return neste()
             }
             return sett("Fant ikke øreproppene. Ta dem ut av etuiet og trykk Prøv igjen.")
         }
@@ -423,6 +434,19 @@ object Propper {
             hoved.removeCallbacks(svarTid)
         }
         val svar = d.motta(tilstand, ramme)
+        if (tilstand.annenEnhet) {
+            tilstand.annenEnhet = false
+            val g = gatt
+            if (!godta && g != null) {
+                logg("${g.device.address} er ikke øreproppene, kanskje etuiet. Prøver neste.")
+                avvist.add(g.device)
+                prefs().edit().remove("ble").apply()
+                koblet = false
+                tilstand = Tilstand()
+                prov()
+                return
+            }
+        }
         if (tilstand.modus == venter) venter = null
         send(svar)
         sendNeste()
@@ -440,6 +464,7 @@ object Propper {
         koblet = true
         kandidater.clear()
         if (t.sok) prefs().edit().putString("ble", g.device.address).apply()
+        tilstand.adresse = valgt(app)?.adresse ?: ""
         t.les.forEach { u -> alle.firstOrNull { it.uuid == u }?.let { varsle(it) } }
         driver?.let { dr ->
             send(dr.start(tilstand))

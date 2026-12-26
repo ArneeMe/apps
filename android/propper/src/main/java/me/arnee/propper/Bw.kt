@@ -88,6 +88,7 @@ object Bw {
             t == 0xD0 -> b[i].toInt() to i + 1
             t == 0xD1 -> be16(b, i).toShort().toInt() to i + 2
             t == 0xD9 -> { val n = b[i].toInt() and 0xFF; i++; streng(n) }
+            t == 0xC4 -> { val n = b[i].toInt() and 0xFF; i++; b.copyOfRange(i, i + n) to i + n }
             t == 0xDC -> { val n = be16(b, i); i += 2; liste(n) }
             else -> throw IllegalArgumentException()
         }
@@ -113,7 +114,13 @@ class BwDriver : Driver {
 
     override fun start(t: Tilstand): List<ByteArray> {
         gammel = false
-        return listOf(Bw.be(Bw.ENHET, 0x01), Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
+        return listOf(Bw.be(Bw.BATTERI, 0x02), Bw.be(Bw.ENHET, 0x01), Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
+    }
+
+    private fun hex(v: Any?) = when (v) {
+        is String -> v.filter { it.isLetterOrDigit() }.uppercase()
+        is ByteArray -> v.joinToString("") { "%02X".format(it) }
+        else -> null
     }
 
     override fun oppdater(t: Tilstand) = listOf(Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
@@ -151,6 +158,11 @@ class BwDriver : Driver {
                 t.etui = liste.getOrNull(2)
             }
             s.ns == Bw.ENHET && s.id == 0x01 && s.feil == 0 -> t.navn = s.verdi as? String ?: ""
+            s.ns == Bw.BATTERI && s.id == 0x02 && s.feil == 0 -> {
+                val egen = hex(s.verdi)
+                val ventet = t.adresse.filter { it.isLetterOrDigit() }.uppercase()
+                if (egen != null && egen.length >= 12 && ventet.length == 12 && !egen.endsWith(ventet) && egen != ventet.chunked(2).reversed().joinToString("")) t.annenEnhet = true
+            }
         }
         return emptyList()
     }
