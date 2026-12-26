@@ -15,6 +15,22 @@ class MainActivity : Activity() {
     private val henter = mutableSetOf<String>()
     private val apne = mutableSetOf<String>()
     private var visSkjulte = false
+    private var sok = ""
+    private val sokefelt by lazy {
+        Deler.felt(this, "Søk etter apper").apply {
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) {
+                    val ny = e?.toString().orEmpty().trim()
+                    if (ny == sok) return
+                    sok = ny
+                    vis()
+                    requestFocus()
+                }
+            })
+        }
+    }
     private val skjulte get() = getSharedPreferences("butikk", MODE_PRIVATE).getStringSet("skjulte", emptySet())!!
 
     private fun skjul(pakke: String, skjult: Boolean) {
@@ -121,8 +137,13 @@ class MainActivity : Activity() {
                     val skjult = skjulte
                     val synlige = liste.filter { it.pakke !in skjult || Katalog.installert(k, it.pakke) != null }
                     val gjemt = liste - synlige.toSet()
+                    (sokefelt.parent as? android.view.ViewGroup)?.removeView(sokefelt)
+                    addView(sokefelt)
+                    val treff = { a: App -> sok.isEmpty() || a.navn.contains(sok, ignoreCase = true) || a.om.contains(sok, ignoreCase = true) }
                     addView(ui.box(k).apply {
-                    (if (visSkjulte) liste else synlige).sortedBy { app ->
+                    val viste = (if (visSkjulte || sok.isNotEmpty()) liste else synlige).filter(treff)
+                    if (viste.isEmpty() && sok.isNotEmpty()) addView(ui.text(k, "Ingen apper passer «$sok».", muted = true))
+                    if (viste.isNotEmpty()) viste.sortedBy { app ->
                         val har = Katalog.installert(k, app.pakke)
                         when {
                             har != null && har < app.versjon -> 0
