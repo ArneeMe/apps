@@ -35,4 +35,22 @@ class BwTest {
         assertEquals(Modus.STOY, Bw.modus(3, true))
         assertEquals(1, Bw.verdi(Modus.AV, true))
     }
+
+    @Test
+    fun ekteSvarFraPi8() {
+        val d = BwDriver()
+        val t = Tilstand()
+        d.motta(t, hex("0C 92 17 08 00 00 05 00 93 5D 60 CC FF"))
+        assertEquals(93, t.venstre)
+        assertEquals(96, t.hoyre)
+        assertEquals(null, t.etui)
+        d.motta(t, hex("0C 92 01 03 00 00 01 00 01"))
+        assertEquals(Modus.STOY, t.modus)
+        d.motta(t, hex("0D 92 01 03 01 00 02"))
+        assertEquals(Modus.LYTT, t.modus)
+        d.motta(t, hex("0C 92 01 05 00 00 09 00 A8 50 69 38 20 43 61 73 65"))
+        assertEquals(true, t.annenEnhet)
+        assertEquals(false, d.passerAnnonse("LE_BWCC", emptyList()))
+        assertEquals(false, d.passerAnnonse("B&W_DB4S", emptyList()))
+    }
 }

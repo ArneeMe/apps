@@ -43,6 +43,7 @@ object Propper {
     private var utenSvar = false
     private val avvist = mutableListOf<BluetoothDevice>()
     private var godta = false
+    private var igjen = 0
     private val rko = ArrayDeque<ByteArray>()
     private var underveis = false
 
@@ -235,7 +236,7 @@ object Propper {
             is Transport.Ble -> {
                 kandidater.clear()
                 val husket = if (t.sok) prefs().getString("ble", null) ?: e.adresse else e.adresse
-                husket?.let { runCatching { a.getRemoteDevice(it) }.getOrNull()?.let { d -> kandidater.add(d) } }
+                listOfNotNull(husket, e.adresse, e.adresse).forEach { adr -> runCatching { a.getRemoteDevice(adr) }.getOrNull()?.let { d -> kandidater.add(d) } }
                 if (kandidater.isNotEmpty()) neste() else if (t.sok) sok(e.driver) else sett("Fant ikke øreproppene.")
             }
         }
@@ -309,13 +310,7 @@ object Propper {
                 prefs().edit().remove("ble").apply()
                 return driver?.let { sok(it) } ?: Unit
             }
-            if (avvist.isNotEmpty() && !godta) {
-                logg("ingen andre svarte, bruker den første likevel")
-                godta = true
-                kandidater.addAll(avvist)
-                avvist.clear()
-                return neste()
-            }
+
             return sett("Fant ikke øreproppene. Ta dem ut av etuiet og trykk Prøv igjen.")
         }
         sett("Kobler til …")
@@ -465,6 +460,7 @@ object Propper {
         kandidater.clear()
         if (t.sok) prefs().edit().putString("ble", g.device.address).apply()
         tilstand.adresse = valgt(app)?.adresse ?: ""
+        hoved.postDelayed({ if (koblet) igjen = 0 }, 10_000)
         t.les.forEach { u -> alle.firstOrNull { it.uuid == u }?.let { varsle(it) } }
         driver?.let { dr ->
             send(dr.start(tilstand))
@@ -481,7 +477,10 @@ object Propper {
                 if (ny == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
                 else if (koblet) {
                     kobleFra()
-                    sett("Mistet kontakten med øreproppene.")
+                    if (igjen++ < 3) {
+                        sett("Kobler til igjen …")
+                        hoved.postDelayed({ koble(app) }, 1_500)
+                    } else sett("Mistet kontakten med øreproppene.")
                 } else prov()
             }
         }

@@ -110,18 +110,14 @@ class BwDriver : Driver {
     override fun passer(navn: String) = Regex("^(B&W |Bowers.*)?P[ix]\\d", RegexOption.IGNORE_CASE).containsMatchIn(navn.trim())
 
     override fun passerAnnonse(navn: String, tjenester: List<java.util.UUID>) =
-        Bw.TJENESTE in tjenester || Regex("P[ix]\\d|Bowers|B&W|BW", RegexOption.IGNORE_CASE).containsMatchIn(navn)
+        !navn.contains("case", ignoreCase = true) && !navn.endsWith("CC") &&
+            (Bw.TJENESTE in tjenester || navn.startsWith("LE_BW") || Regex("P[ix]\\d", RegexOption.IGNORE_CASE).containsMatchIn(navn))
 
     override fun start(t: Tilstand): List<ByteArray> {
         gammel = false
-        return listOf(Bw.be(Bw.BATTERI, 0x02), Bw.be(Bw.ENHET, 0x01), Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
+        return listOf(Bw.be(Bw.ENHET, 0x01), Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
     }
 
-    private fun hex(v: Any?) = when (v) {
-        is String -> v.filter { it.isLetterOrDigit() }.uppercase()
-        is ByteArray -> v.joinToString("") { "%02X".format(it) }
-        else -> null
-    }
 
     override fun oppdater(t: Tilstand) = listOf(Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
 
@@ -152,16 +148,14 @@ class BwDriver : Driver {
                 return ut
             }
             s.ns == Bw.BATTERI && s.id == 0x17 && s.feil == 0 -> {
-                val liste = (s.verdi as? List<*>)?.map { it as? Int }.orEmpty()
+                val liste = (s.verdi as? List<*>)?.map { (it as? Int)?.takeIf { v -> v in 0..100 } }.orEmpty()
                 t.venstre = liste.getOrNull(0)
                 t.hoyre = liste.getOrNull(1)
                 t.etui = liste.getOrNull(2)
             }
-            s.ns == Bw.ENHET && s.id == 0x01 && s.feil == 0 -> t.navn = s.verdi as? String ?: ""
-            s.ns == Bw.BATTERI && s.id == 0x02 && s.feil == 0 -> {
-                val egen = hex(s.verdi)
-                val ventet = t.adresse.filter { it.isLetterOrDigit() }.uppercase()
-                if (egen != null && egen.length >= 12 && ventet.length == 12 && !egen.endsWith(ventet) && egen != ventet.chunked(2).reversed().joinToString("")) t.annenEnhet = true
+            s.ns == Bw.ENHET && s.id == 0x01 && s.feil == 0 -> {
+                t.navn = s.verdi as? String ?: ""
+                if (t.navn.contains("case", ignoreCase = true)) t.annenEnhet = true
             }
         }
         return emptyList()
