@@ -32,6 +32,7 @@ class SamtaleActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_VOICE_CALL
         if (Build.VERSION.SDK_INT < 27) {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
@@ -73,6 +74,10 @@ class SamtaleActivity : Activity() {
         val start = Samtaler.startet[c] ?: return
         val s = (System.currentTimeMillis() - start) / 1000
         klokke?.text = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
+    private fun volum(retning: Int) {
+        getSystemService(android.media.AudioManager::class.java).adjustStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL, retning, android.media.AudioManager.FLAG_SHOW_UI)
     }
 
     private fun vis() {
@@ -126,6 +131,10 @@ class SamtaleActivity : Activity() {
             addView(ui.row(k, WaddleTokens.SPACE_3).apply {
                 addView(ui.button(k, "Demp", primary = lyd?.isMuted == true) { Samtaler.demp(lyd?.isMuted != true) }, fyll())
                 addView(ui.button(k, "Høyttaler", primary = hoyttaler) { Samtaler.hoyttaler(!hoyttaler) }, fyll())
+            })
+            addView(ui.row(k, WaddleTokens.SPACE_3).apply {
+                addView(ui.button(k, "Volum −") { volum(android.media.AudioManager.ADJUST_LOWER) }, fyll())
+                addView(ui.button(k, "Volum +") { volum(android.media.AudioManager.ADJUST_RAISE) }, fyll())
             })
             addView(ui.row(k, WaddleTokens.SPACE_3).apply {
                 addView(ui.button(k, "Tastatur", primary = tastatur) {
