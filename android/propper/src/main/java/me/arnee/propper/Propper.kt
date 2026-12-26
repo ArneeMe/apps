@@ -23,6 +23,8 @@ import java.util.concurrent.Executors
 
 class Paret(val adresse: String, val navn: String, val driver: Driver)
 
+class Koblet(val adresse: String, val navn: String, val driver: Driver?, val tjenester: List<String>)
+
 @SuppressLint("MissingPermission")
 object Propper {
     private val hoved = Handler(Looper.getMainLooper())
@@ -57,21 +59,48 @@ object Propper {
 
     private fun adapter() = app.getSystemService(BluetoothManager::class.java)?.adapter
 
-    fun paret(k: Context): List<Paret> {
+    var koblede: List<Koblet> = emptyList()
+        private set
+
+    private fun driverFor(adresse: String, navn: String) = Drivere.finn(prefs().getString("merke_$adresse", null)) ?: Drivere.forNavn(navn)
+
+    fun finnKoblede(k: Context) {
         app = k.applicationContext
-        return adapter()?.bondedDevices.orEmpty().mapNotNull { d ->
-            val navn = d.name ?: return@mapNotNull null
-            Drivere.forNavn(navn)?.let { Paret(d.address, navn, it) }
-        }.sortedBy { it.navn }
+        val a = adapter() ?: return
+        val funnet = mutableMapOf<String, BluetoothDevice>()
+        val profiler = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)
+        var igjen = profiler.size
+        fun ferdig() {
+            if (--igjen > 0) return
+            koblede = funnet.values.map { d ->
+                val navn = d.name ?: d.address
+                Koblet(d.address, navn, driverFor(d.address, navn), d.uuids.orEmpty().map { it.uuid.toString() })
+            }.sortedBy { it.navn }
+            val valgt = valgt(app)
+            if (valgt == null || koblede.none { it.adresse == valgt.adresse }) {
+                koblede.firstOrNull { it.driver != null }?.let { kb -> velgEnhet(app, Paret(kb.adresse, kb.navn, kb.driver!!)) }
+            }
+            endret()
+        }
+        profiler.forEach { profil ->
+            val ok = a.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(p: Int, proxy: BluetoothProfile) {
+                    proxy.connectedDevices.forEach { funnet[it.address] = it }
+                    a.closeProfileProxy(p, proxy)
+                    hoved.post { ferdig() }
+                }
+
+                override fun onServiceDisconnected(p: Int) {}
+            }, profil)
+            if (!ok) ferdig()
+        }
     }
 
-    fun andre(k: Context): List<Pair<String, List<String>>> {
+    fun settMerke(k: Context, kb: Koblet, d: Driver) {
         app = k.applicationContext
-        return adapter()?.bondedDevices.orEmpty().mapNotNull { d ->
-            val navn = d.name ?: return@mapNotNull null
-            if (Drivere.forNavn(navn) != null) return@mapNotNull null
-            navn to d.uuids.orEmpty().map { it.uuid.toString() }
-        }.sortedBy { it.first }
+        prefs().edit().putString("merke_${kb.adresse}", d.id).apply()
+        koblede = koblede.map { if (it.adresse == kb.adresse) Koblet(it.adresse, it.navn, d, it.tjenester) else it }
+        velgEnhet(k, Paret(kb.adresse, kb.navn, d))
     }
 
     fun valgt(k: Context): Paret? {
@@ -155,7 +184,7 @@ object Propper {
     fun koble(k: Context) {
         app = k.applicationContext
         if (koblet || soker || gatt != null || sokkel != null) return
-        val e = valgt(k) ?: return sett("Velg øreproppene under.")
+        val e = valgt(k) ?: return
         val a = adapter()
         if (a == null || !a.isEnabled) return sett("Bluetooth er av.")
         driver = e.driver

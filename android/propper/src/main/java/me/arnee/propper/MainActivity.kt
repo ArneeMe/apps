@@ -18,7 +18,6 @@ import me.arnee.felles.Deler
 class MainActivity : Activity() {
     private val tilganger = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     private val endret: () -> Unit = { if (!isFinishing) vis() }
-    private var velger = false
 
     private fun harTilgang() = tilganger.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
@@ -26,6 +25,7 @@ class MainActivity : Activity() {
         super.onResume()
         Propper.lytt(this, endret)
         if (harTilgang()) {
+            Propper.finnKoblede(this)
             Propper.koble(this)
             Propper.oppdater()
         }
@@ -38,7 +38,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (harTilgang()) Propper.koble(this)
+        if (harTilgang()) Propper.finnKoblede(this)
         vis()
     }
 
@@ -47,7 +47,7 @@ class MainActivity : Activity() {
             .setTitle("Slik virker det")
             .setMessage(
                 "Appen styrer ørepropper over Bluetooth, uten produsentens app. Støttet nå: ${Drivere.alle.joinToString(", ") { it.merke }}.\n\n" +
-                    "Par øreproppene med telefonen som vanlig først. Velg dem her, og ha dem ute av etuiet. Lukk produsentens app, for den kan holde på forbindelsen.\n\n" +
+                    "Koble øreproppene til telefonen som vanlig, så finner appen dem selv. Kjenner den dem ikke igjen på navnet, trykker du på merket. Lukk produsentens app, for den kan holde på forbindelsen.\n\n" +
                     "Hurtigknappene ligger i hurtiginnstillingene: én for hver modus. Trykk Legg til hurtigknapper, eller dra ned fra toppen to ganger, trykk på blyanten og dra dem inn.\n\n" +
                     "Under Knapper ser du hva hvert trykk gjør på hver side, der øreproppene forteller det. Trykk på en rad for å endre den."
             )
@@ -117,40 +117,30 @@ class MainActivity : Activity() {
                 })
                 return@apply
             }
-            val valgt = Propper.valgt(k)
-            if (valgt == null || velger) {
-                val paret = Propper.paret(k)
+            Propper.koblede.filter { it.driver == null }.forEach { kb ->
                 addView(ui.box(k).apply {
-                    addView(ui.text(k, "Velg øreproppene", WaddleTokens.TEXT_LG, bold = true))
-                    if (paret.isEmpty()) addView(ui.text(k, "Fant ingen parede ørepropper appen kan styre. Par dem i Bluetooth-innstillingene først. Støttet: ${Drivere.alle.joinToString(", ") { it.merke }}.", muted = true))
-                    paret.forEachIndexed { i, e ->
-                        if (i > 0) addView(ui.divider(k))
-                        addView(Deler.klikkbar(ui.listRow(k, e.navn, e.driver.merke, iconName = if (e.adresse == valgt?.adresse) "check" else "headphone")) {
-                            velger = false
-                            Propper.velgEnhet(k, e)
-                            vis()
-                        })
-                    }
-                    addView(ui.button(k, "Bluetooth-innstillinger") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
-                    val andre = Propper.andre(k)
-                    if (andre.isNotEmpty()) {
-                        addView(ui.text(k, "Andre parede enheter. Trykk for å se hvilke tjenester de har, så kan støtte legges til.", WaddleTokens.TEXT_SM, muted = true))
-                        andre.forEach { (navn, tjenester) ->
-                            addView(Deler.klikkbar(ui.listRow(k, navn, "Ikke støttet ennå")) { undersok(navn, tjenester) })
-                        }
-                    }
-                    if (valgt != null) addView(ui.button(k, "Avbryt") {
-                        velger = false
-                        vis()
-                    })
+                    addView(ui.listRow(k, kb.navn, "Appen kjenner ikke igjen disse ennå. Er det et av merkene under, trykk på det.", iconName = "headphone"))
+                    Drivere.alle.forEach { d -> addView(ui.button(k, d.merke) { Propper.settMerke(k, kb, d) }, bred) }
+                    addView(ui.button(k, "Vis tjenester") { undersok(kb.navn, kb.tjenester) }, bred)
                 })
+            }
+            val valgt = Propper.valgt(k)
+            if (valgt == null) {
+                if (Propper.koblede.isEmpty()) addView(ui.box(k).apply {
+                    addView(ui.text(k, "Ingen ørepropper er koblet til. Koble dem til telefonen, så dukker de opp her.", muted = true))
+                    addView(ui.button(k, "Bluetooth-innstillinger") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+                })
+                addView(ui.button(k, "Vis logg") { visLogg() })
                 return@apply
             }
             val t = Propper.tilstand
             val d = Propper.driver ?: valgt.driver
+            val andre = Propper.koblede.filter { it.driver != null && it.adresse != valgt.adresse }
             addView(Deler.klikkbar(ui.listRow(k, t.navn.ifEmpty { valgt.navn }, listOfNotNull(d.merke, Propper.status.ifEmpty { null }, t.melding).joinToString("\n"), iconName = "headphone")) {
-                velger = true
-                vis()
+                if (andre.isNotEmpty()) AlertDialog.Builder(k)
+                    .setTitle("Bytt ørepropper")
+                    .setItems(andre.map { it.navn }.toTypedArray()) { _, i -> andre[i].let { kb -> Propper.velgEnhet(k, Paret(kb.adresse, kb.navn, kb.driver!!)) } }
+                    .show()
             })
             val modus = t.modus ?: Propper.sist(k)
             addView(ui.box(k).apply {

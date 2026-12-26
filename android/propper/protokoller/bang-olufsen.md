@@ -232,3 +232,18 @@ start `7E` and end `7E` with a CRC, they may be HDLC (yahdlc framing). [I]
   subscription. [V for E8]
 - Whether separate left and right battery values are exposed over standard services. E8 1st gen gave one combined
   value only. [V for E8]
+
+## SDP-tjenester lest fra en ekte Beoplay EX (2026-12-26)
+
+```
+00001101-0000-1000-8000-00805f9b34fb   SPP
+00001108-0000-1000-8000-00805f9b34fb   Headset
+0000110b-0000-1000-8000-00805f9b34fb   A2DP sink
+0000110e-0000-1000-8000-00805f9b34fb   AVRCP
+0000111e-0000-1000-8000-00805f9b34fb   Handsfree
+0000180f-0000-1000-8000-00805f9b34fb   Battery
+0000eb04..eb07-d102-11e1-9b23-00025b00a5a5   Qualcomm-base (også på B&W Pi8)
+931c7e8a-540f-4686-b798-e8df0a2ad9f7   ukjent, trolig B&O sin egen kanal
+```
+
+Til sammenligning har B&W Pi8 de samme Qualcomm-tjenestene `eb04`–`eb07`, iAP2 (`00000000-deca-fade-deca-deafdecacaff`) og ingen `931c7e8a`. Kandidaten for B&O-styring er derfor `931c7e8a…` over RFCOMM, eller `eb04`–`eb07`. Neste steg er en HCI-logg fra B&O-appen.
