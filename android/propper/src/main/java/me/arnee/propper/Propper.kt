@@ -62,7 +62,45 @@ object Propper {
     var koblede: List<Koblet> = emptyList()
         private set
 
-    private fun driverFor(adresse: String, navn: String) = Drivere.finn(prefs().getString("merke_$adresse", null)) ?: Drivere.forNavn(navn)
+    private fun driverFor(adresse: String, navn: String, tjenester: List<String>) =
+        Drivere.finn(prefs().getString("merke_$adresse", null)) ?: Drivere.forNavn(navn) ?: Drivere.alle.firstOrNull { it.passerTjenester(tjenester) }
+
+    private const val BO = "931c7e8a-540f-4686-b798-e8df0a2ad9f7"
+
+    private fun velgKjent() {
+        val valgt = valgt(app)
+        if (valgt == null || koblede.none { it.adresse == valgt.adresse }) {
+            koblede.firstOrNull { it.driver != null }?.let { kb -> velgEnhet(app, Paret(kb.adresse, kb.navn, kb.driver!!)) }
+        }
+        endret()
+    }
+
+    private fun snus() {
+        val ukjente = koblede.filter { it.driver == null && BO !in it.tjenester }
+        if (ukjente.size != 1 || soker) return
+        val skanner = adapter()?.bluetoothLeScanner ?: return
+        val bw = Drivere.finn("bw") ?: return
+        logg("ser etter B&W for «${ukjente[0].navn}»")
+        var funnet = false
+        val callback = object : ScanCallback() {
+            override fun onScanResult(type: Int, r: ScanResult) {
+                val rec = r.scanRecord ?: return
+                val produsent = (0 until (rec.manufacturerSpecificData?.size() ?: 0)).mapNotNull { rec.manufacturerSpecificData?.valueAt(it) }
+                    .any { String(it, Charsets.ISO_8859_1).contains(Regex("FP\\d{4}")) }
+                if (Bw.TJENESTE in rec.serviceUuids.orEmpty().map { it.uuid } || rec.deviceName == "LE_BWHP" || produsent) funnet = true
+            }
+        }
+        runCatching { skanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback) }.onFailure { return }
+        hoved.postDelayed({
+            runCatching { skanner.stopScan(callback) }
+            if (!funnet) return@postDelayed logg("fant ikke B&W")
+            val kb = koblede.firstOrNull { it.adresse == ukjente[0].adresse && it.driver == null } ?: return@postDelayed
+            logg("«${kb.navn}» er B&W")
+            prefs().edit().putString("merke_${kb.adresse}", bw.id).apply()
+            koblede = koblede.map { if (it.adresse == kb.adresse) Koblet(it.adresse, it.navn, bw, it.tjenester) else it }
+            velgKjent()
+        }, 6_000)
+    }
 
     fun finnKoblede(k: Context) {
         app = k.applicationContext
@@ -74,13 +112,11 @@ object Propper {
             if (--igjen > 0) return
             koblede = funnet.values.map { d ->
                 val navn = d.name ?: d.address
-                Koblet(d.address, navn, driverFor(d.address, navn), d.uuids.orEmpty().map { it.uuid.toString() })
+                val tjenester = d.uuids.orEmpty().map { it.uuid.toString() }
+                Koblet(d.address, navn, driverFor(d.address, navn, tjenester), tjenester)
             }.sortedBy { it.navn }
-            val valgt = valgt(app)
-            if (valgt == null || koblede.none { it.adresse == valgt.adresse }) {
-                koblede.firstOrNull { it.driver != null }?.let { kb -> velgEnhet(app, Paret(kb.adresse, kb.navn, kb.driver!!)) }
-            }
-            endret()
+            velgKjent()
+            snus()
         }
         profiler.forEach { profil ->
             val ok = a.getProfileProxy(app, object : BluetoothProfile.ServiceListener {

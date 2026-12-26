@@ -41,6 +41,8 @@ interface Driver {
 
     fun passerAnnonse(navn: String, tjenester: List<UUID>): Boolean = passer(navn)
 
+    fun passerTjenester(tjenester: List<String>): Boolean = false
+
     fun start(t: Tilstand): List<ByteArray>
 
     fun oppdater(t: Tilstand): List<ByteArray> = emptyList()

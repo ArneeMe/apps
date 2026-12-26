@@ -84,6 +84,8 @@ class SennheiserDriver : Driver {
 
     override fun passer(navn: String) = navn.trim().uppercase().let { it.startsWith("MOMENTUM TW") || it.startsWith("MOMENTUM 4") || it.startsWith("MTW") }
 
+    override fun passerTjenester(tjenester: List<String>) = Gaia.TJENESTE.toString() in tjenester
+
     override fun erSvar(ramme: ByteArray) = Gaia.les(ramme)?.type.let { it == 2 || it == 3 }
 
     override fun rammer(buffer: ByteArrayOutputStream) = Gaia.del(buffer)
