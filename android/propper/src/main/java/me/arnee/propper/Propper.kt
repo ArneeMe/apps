@@ -5,8 +5,10 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothSocket
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -16,35 +18,78 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
+import java.util.UUID
+import java.util.concurrent.Executors
+
+class Paret(val adresse: String, val navn: String, val driver: Driver)
 
 @SuppressLint("MissingPermission")
 object Propper {
     private val hoved = Handler(Looper.getMainLooper())
+    private val skriver = Executors.newSingleThreadExecutor()
     private lateinit var app: Context
+    private val lyttere = mutableSetOf<() -> Unit>()
     private var gatt: BluetoothGatt? = null
-    private var spor: BluetoothGattCharacteristic? = null
+    private var kar: BluetoothGattCharacteristic? = null
+    private var sokkel: BluetoothSocket? = null
     private val ko = ArrayDeque<() -> Unit>()
     private var opptatt = false
     private val kandidater = mutableListOf<BluetoothDevice>()
     private var soker = false
-    private var gammel = false
+    private var forsok = 0
     private var venter: Modus? = null
-    private val lyttere = mutableSetOf<() -> Unit>()
+    private var utenSvar = false
+    private val rko = ArrayDeque<ByteArray>()
+    private var underveis = false
 
+    var tilstand = Tilstand()
+        private set
     var status = ""
         private set
     var koblet = false
         private set
-    var modus: Modus? = null
-        private set
-    var batteri: List<Int> = emptyList()
-        private set
-    var navn = ""
+    var driver: Driver? = null
         private set
 
-    private fun prefs() = app.getSharedPreferences("propper", Context.MODE_PRIVATE)
+    private val VARSLER: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-    fun sist(k: Context): Modus? = k.getSharedPreferences("propper", Context.MODE_PRIVATE).getString("modus", null)?.let { n -> Modus.entries.firstOrNull { it.name == n } }
+    private fun prefs(k: Context = app) = k.getSharedPreferences("propper", Context.MODE_PRIVATE)
+
+    private fun adapter() = app.getSystemService(BluetoothManager::class.java)?.adapter
+
+    fun paret(k: Context): List<Paret> {
+        app = k.applicationContext
+        return adapter()?.bondedDevices.orEmpty().mapNotNull { d ->
+            val navn = d.name ?: return@mapNotNull null
+            Drivere.forNavn(navn)?.let { Paret(d.address, navn, it) }
+        }.sortedBy { it.navn }
+    }
+
+    fun andre(k: Context): List<Pair<String, List<String>>> {
+        app = k.applicationContext
+        return adapter()?.bondedDevices.orEmpty().mapNotNull { d ->
+            val navn = d.name ?: return@mapNotNull null
+            if (Drivere.forNavn(navn) != null) return@mapNotNull null
+            navn to d.uuids.orEmpty().map { it.uuid.toString() }
+        }.sortedBy { it.first }
+    }
+
+    fun valgt(k: Context): Paret? {
+        val p = prefs(k)
+        val adresse = p.getString("enhet", null) ?: return null
+        val d = Drivere.finn(p.getString("driver", null)) ?: return null
+        return Paret(adresse, p.getString("navn", "") ?: "", d)
+    }
+
+    fun velgEnhet(k: Context, e: Paret) {
+        app = k.applicationContext
+        kobleFra()
+        prefs().edit().putString("enhet", e.adresse).putString("driver", e.driver.id).putString("navn", e.navn).remove("ble").apply()
+        tilstand = Tilstand()
+        koble(k)
+    }
+
+    fun sist(k: Context): Modus? = prefs(k).getString("modus", null)?.let { n -> Modus.entries.firstOrNull { it.name == n } }
 
     fun lytt(k: Context, lytter: () -> Unit) {
         app = k.applicationContext
@@ -60,6 +105,7 @@ object Propper {
     private val slipp = Runnable { kobleFra() }
 
     private fun endret() {
+        tilstand.modus?.let { prefs().edit().putString("modus", it.name).apply() }
         lyttere.toList().forEach { it() }
         listOf(StoyFlis::class.java, LyttFlis::class.java, AvFlis::class.java).forEach {
             runCatching { TileService.requestListeningState(app, ComponentName(app, it)) }
@@ -74,34 +120,90 @@ object Propper {
     fun velg(k: Context, m: Modus) {
         app = k.applicationContext
         venter = m
-        if (koblet) skriv(Bw.sett(Bw.STOY, 0x02, Bw.verdi(m, gammel))) else koble(k)
+        val d = driver
+        if (koblet && d != null) send(d.settModus(tilstand, m)) else koble(k)
         if (lyttere.isEmpty()) {
             hoved.removeCallbacks(slipp)
             hoved.postDelayed(slipp, 60_000)
         }
     }
 
-    fun koble(k: Context) {
-        app = k.applicationContext
-        if (koblet || soker || gatt != null) return
-        val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter == null || !adapter.isEnabled) return sett("Bluetooth er av.")
-        val lagret = prefs().getString("adresse", null)
-        kandidater.clear()
-        if (lagret != null) runCatching { adapter.getRemoteDevice(lagret) }.getOrNull()?.let { kandidater.add(it) }
-        if (kandidater.isNotEmpty()) neste() else sok()
+    fun settKnapp(k: Knapp, verdi: Int) {
+        val d = driver ?: return
+        if (koblet) send(d.settKnapp(tilstand, k, verdi))
     }
 
-    private fun sok() {
-        val skanner = app.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return sett("Bluetooth er av.")
+    fun oppdater() {
+        val d = driver ?: return
+        if (koblet) send(d.oppdater(tilstand))
+    }
+
+    fun koble(k: Context) {
+        app = k.applicationContext
+        if (koblet || soker || gatt != null || sokkel != null) return
+        val e = valgt(k) ?: return sett("Velg øreproppene under.")
+        val a = adapter()
+        if (a == null || !a.isEnabled) return sett("Bluetooth er av.")
+        driver = e.driver
+        tilstand.melding = null
+        forsok = 0
+        when (val t = e.driver.transport) {
+            is Transport.Rfcomm -> rfcomm(a.getRemoteDevice(e.adresse), t.tjeneste)
+            is Transport.Ble -> {
+                kandidater.clear()
+                val husket = if (t.sok) prefs().getString("ble", null) else e.adresse
+                husket?.let { runCatching { a.getRemoteDevice(it) }.getOrNull()?.let { d -> kandidater.add(d) } }
+                if (kandidater.isNotEmpty()) neste() else if (t.sok) sok(e.driver) else sett("Fant ikke øreproppene.")
+            }
+        }
+    }
+
+    private fun rfcomm(d: BluetoothDevice, tjeneste: UUID) {
+        sett("Kobler til …")
+        Thread {
+            adapter()?.cancelDiscovery()
+            val s = runCatching { d.createRfcommSocketToServiceRecord(tjeneste).also { it.connect() } }.getOrNull()
+                ?: runCatching { d.createInsecureRfcommSocketToServiceRecord(tjeneste).also { it.connect() } }.getOrNull()
+            hoved.post {
+                if (s == null) return@post sett("Fikk ikke kontakt. Ha øreproppene i ørene, lukk produsentens app og trykk Prøv igjen.")
+                sokkel = s
+                koblet = true
+                sett("Koblet til.")
+                driver?.let { dr ->
+                    send(dr.start(tilstand))
+                    venter?.let { send(dr.settModus(tilstand, it)) }
+                }
+            }
+            val buffer = java.io.ByteArrayOutputStream()
+            val bit = ByteArray(1024)
+            runCatching {
+                val inn = s?.inputStream ?: return@runCatching
+                while (true) {
+                    val n = inn.read(bit)
+                    if (n < 0) break
+                    buffer.write(bit, 0, n)
+                    val rammer = driver?.rammer(buffer).orEmpty()
+                    if (rammer.isNotEmpty()) hoved.post { rammer.forEach { motta(it) } }
+                }
+            }
+            hoved.post {
+                if (sokkel === s && s != null) {
+                    kobleFra()
+                    sett("Mistet kontakten med øreproppene.")
+                }
+            }
+        }.start()
+    }
+
+    private fun sok(d: Driver) {
+        val skanner = adapter()?.bluetoothLeScanner ?: return sett("Bluetooth er av.")
         soker = true
         sett("Søker etter øreproppene …")
         val funnet = mutableMapOf<String, Pair<BluetoothDevice, Int>>()
         val callback = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) {
                 val navn = r.scanRecord?.deviceName ?: r.device.name ?: ""
-                val tjenester = r.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty()
-                if (Bw.TJENESTE in tjenester || navn.startsWith("Pi") || navn.startsWith("Px") || navn.contains("BW")) funnet[r.device.address] = r.device to r.rssi
+                if (d.passerAnnonse(navn, r.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty())) funnet[r.device.address] = r.device to r.rssi
             }
         }
         skanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
@@ -116,8 +218,12 @@ object Propper {
 
     private fun neste() {
         val d = kandidater.removeFirstOrNull()
-        if (d == null) {
-            prefs().edit().remove("adresse").apply()
+        val t = driver?.transport as? Transport.Ble
+        if (d == null || t == null) {
+            if (t?.sok == true && forsok++ == 0) {
+                prefs().edit().remove("ble").apply()
+                return driver?.let { sok(it) } ?: Unit
+            }
             return sett("Fant ikke øreproppene. Ta dem ut av etuiet og trykk Prøv igjen.")
         }
         sett("Kobler til …")
@@ -131,19 +237,10 @@ object Propper {
         hoved.removeCallbacks(tidsavbrudd)
         gatt?.close()
         gatt = null
-        spor = null
+        kar = null
         ko.clear()
         opptatt = false
-        if (kandidater.isEmpty() && prefs().contains("adresse")) {
-            prefs().edit().remove("adresse").apply()
-            sok()
-        } else neste()
-    }
-
-    fun oppdater() {
-        if (!koblet) return
-        skriv(Bw.be(Bw.STOY, 0x01))
-        skriv(Bw.be(Bw.BATTERI, 0x17))
+        neste()
     }
 
     fun kobleFra() {
@@ -151,11 +248,43 @@ object Propper {
         gatt?.disconnect()
         gatt?.close()
         gatt = null
-        spor = null
+        kar = null
+        val s = sokkel
+        sokkel = null
+        runCatching { s?.close() }
         koblet = false
         ko.clear()
         opptatt = false
+        rko.clear()
+        underveis = false
+        hoved.removeCallbacks(svarTid)
         status = ""
+    }
+
+    private fun send(rammer: List<ByteArray>) {
+        if (sokkel != null) {
+            rko.addAll(rammer)
+            sendNeste()
+            return
+        }
+        rammer.forEach { r -> kjor { skrivBle(r) } }
+    }
+
+    private fun sendNeste() {
+        val s = sokkel ?: return
+        if (driver?.enOmGangen == true && underveis) return
+        val r = rko.removeFirstOrNull() ?: return
+        skriver.execute { runCatching { s.outputStream.write(r); s.outputStream.flush() } }
+        if (driver?.enOmGangen == true) {
+            underveis = true
+            hoved.removeCallbacks(svarTid)
+            hoved.postDelayed(svarTid, 3_000)
+        } else sendNeste()
+    }
+
+    private val svarTid = Runnable {
+        underveis = false
+        sendNeste()
     }
 
     private fun kjor(op: () -> Unit) {
@@ -169,81 +298,68 @@ object Propper {
         op?.invoke()
     }
 
-    private fun skriv(data: ByteArray) = kjor {
+    private fun skrivBle(data: ByteArray) {
         val g = gatt
-        val c = spor
-        if (g == null || c == null) videre() else if (Build.VERSION.SDK_INT >= 33) {
-            if (g.writeCharacteristic(c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) != BluetoothGatt.GATT_SUCCESS) videre()
+        val c = kar
+        if (g == null || c == null) return videre()
+        val type = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        utenSvar = type == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (g.writeCharacteristic(c, data, type) != BluetoothGatt.GATT_SUCCESS) videre()
         } else {
+            @Suppress("DEPRECATION")
+            c.writeType = type
             @Suppress("DEPRECATION")
             c.value = data
             @Suppress("DEPRECATION")
             if (!g.writeCharacteristic(c)) videre()
         }
+        if (utenSvar) hoved.postDelayed({ videre() }, 30)
     }
 
     private fun varsle(c: BluetoothGattCharacteristic) = kjor {
         val g = gatt
-        val d = c.getDescriptor(Bw.VARSLER)
+        val d = c.getDescriptor(VARSLER)
         if (g == null || d == null) return@kjor videre()
         g.setCharacteristicNotification(c, true)
         if (Build.VERSION.SDK_INT >= 33) {
-            if (g.writeDescriptor(d, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) != BluetoothGatt.GATT_SUCCESS) videre()
+            if (g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) != BluetoothGatt.GATT_SUCCESS) videre()
         } else {
             @Suppress("DEPRECATION")
-            d.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             @Suppress("DEPRECATION")
             if (!g.writeDescriptor(d)) videre()
         }
     }
 
-    private fun motta(data: ByteArray) {
-        val s = Bw.les(data) ?: return
-        when {
-            s.ns == Bw.STOY && s.id == 0x01 && s.feil == 0 -> {
-                val v = s.verdi as? Int ?: return
-                if (v == 3) gammel = true
-                modus = Bw.modus(v, gammel)
-                modus?.let { prefs().edit().putString("modus", it.name).apply() }
-                endret()
-            }
-            s.ns == Bw.STOY && s.id == 0x02 -> {
-                if (s.feil == 6 || s.feil == 8) {
-                    if (!gammel) {
-                        gammel = true
-                        venter?.let { skriv(Bw.sett(Bw.STOY, 0x02, Bw.verdi(it, true))) }
-                    } else sett("Øreproppene godtok ikke modusen.")
-                } else if (s.feil == 3) {
-                    sett("Øreproppene er opptatt. Prøv igjen.")
-                } else if (s.feil == 0) venter = null
-                skriv(Bw.be(Bw.STOY, 0x01))
-            }
-            s.ns == Bw.BATTERI && s.id == 0x17 && s.feil == 0 -> {
-                batteri = (s.verdi as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
-                endret()
-            }
-            s.ns == Bw.ENHET && s.id == 0x01 && s.feil == 0 -> {
-                navn = s.verdi as? String ?: ""
-                sett("Koblet til ${navn.ifEmpty { "øreproppene" }}.")
-            }
+    private fun motta(ramme: ByteArray) {
+        val d = driver ?: return
+        if (sokkel != null && d.erSvar(ramme)) {
+            underveis = false
+            hoved.removeCallbacks(svarTid)
         }
+        val svar = d.motta(tilstand, ramme)
+        if (tilstand.modus == venter) venter = null
+        send(svar)
+        sendNeste()
+        if (tilstand.navn.isNotEmpty() && koblet) status = "Koblet til ${tilstand.navn}."
+        endret()
     }
 
     private fun klar(g: BluetoothGatt) {
+        val t = driver?.transport as? Transport.Ble ?: return prov()
         val alle = g.services.flatMap { it.characteristics }
-        val c = alle.firstOrNull { it.uuid == Bw.SPOR }
-        if (c == null) return prov()
+        val c = alle.firstOrNull { it.uuid == t.skriv } ?: return prov()
         hoved.removeCallbacks(tidsavbrudd)
-        spor = c
+        kar = c
         koblet = true
         kandidater.clear()
-        prefs().edit().putString("adresse", g.device.address).apply()
-        alle.firstOrNull { it.uuid == Bw.SVAR }?.let { varsle(it) }
-        alle.firstOrNull { it.uuid == Bw.HENDELSE }?.let { varsle(it) }
-        skriv(Bw.be(Bw.ENHET, 0x01))
-        skriv(Bw.be(Bw.STOY, 0x01))
-        skriv(Bw.be(Bw.BATTERI, 0x17))
-        venter?.let { skriv(Bw.sett(Bw.STOY, 0x02, Bw.verdi(it, gammel))) }
+        if (t.sok) prefs().edit().putString("ble", g.device.address).apply()
+        t.les.forEach { u -> alle.firstOrNull { it.uuid == u }?.let { varsle(it) } }
+        driver?.let { dr ->
+            send(dr.start(tilstand))
+            venter?.let { send(dr.settModus(tilstand, it)) }
+        }
         sett("Koblet til.")
     }
 
@@ -264,10 +380,10 @@ object Propper {
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            hoved.post { if (g == gatt) videre() }
+            hoved.post { if (g == gatt && !utenSvar) videre() }
         }
 
-        override fun onDescriptorWrite(g: BluetoothGatt, d: android.bluetooth.BluetoothGattDescriptor, status: Int) {
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
             hoved.post { if (g == gatt) videre() }
         }
 

@@ -2,8 +2,6 @@ package me.arnee.propper
 
 import java.util.UUID
 
-enum class Modus(val navn: String) { STOY("Støydemping"), LYTT("Gjennomlytting"), AV("Normal") }
-
 class Svar(val ns: Int, val id: Int, val feil: Int, val hendelse: Boolean, val verdi: Any?)
 
 object Bw {
@@ -98,4 +96,61 @@ object Bw {
     fun verdi(m: Modus, gammel: Boolean) = if (gammel) when (m) { Modus.AV -> 1; Modus.LYTT -> 2; Modus.STOY -> 3 } else when (m) { Modus.AV -> 0; Modus.STOY -> 1; Modus.LYTT -> 2 }
 
     fun modus(v: Int, gammel: Boolean): Modus? = Modus.entries.firstOrNull { verdi(it, gammel) == v }
+}
+
+class BwDriver : Driver {
+    override val id = "bw"
+    override val merke = "Bowers & Wilkins"
+    override val transport = Transport.Ble(Bw.SPOR, listOf(Bw.SVAR, Bw.HENDELSE), sok = true)
+    override val moduser = listOf(Modus.STOY, Modus.LYTT, Modus.AV)
+    private var gammel = false
+    private var venter: Modus? = null
+
+    override fun passer(navn: String) = Regex("^(B&W |Bowers.*)?P[ix]\\d", RegexOption.IGNORE_CASE).containsMatchIn(navn.trim())
+
+    override fun passerAnnonse(navn: String, tjenester: List<java.util.UUID>) = Bw.TJENESTE in tjenester || passer(navn) || navn.contains("BW")
+
+    override fun start(t: Tilstand): List<ByteArray> {
+        gammel = false
+        return listOf(Bw.be(Bw.ENHET, 0x01), Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
+    }
+
+    override fun oppdater(t: Tilstand) = listOf(Bw.be(Bw.STOY, 0x01), Bw.be(Bw.BATTERI, 0x17))
+
+    override fun settModus(t: Tilstand, m: Modus): List<ByteArray> {
+        venter = m
+        return listOf(Bw.sett(Bw.STOY, 0x02, Bw.verdi(m, gammel)))
+    }
+
+    override fun motta(t: Tilstand, ramme: ByteArray): List<ByteArray> {
+        val s = Bw.les(ramme) ?: return emptyList()
+        when {
+            s.ns == Bw.STOY && s.id == 0x01 && s.feil == 0 -> {
+                val v = s.verdi as? Int ?: return emptyList()
+                if (v == 3) gammel = true
+                t.modus = Bw.modus(v, gammel)
+            }
+            s.ns == Bw.STOY && s.id == 0x02 -> {
+                val ut = mutableListOf<ByteArray>()
+                when (s.feil) {
+                    0 -> venter = null
+                    3 -> t.melding = "Øreproppene er opptatt. Prøv igjen."
+                    6, 8 -> if (!gammel) {
+                        gammel = true
+                        venter?.let { ut.add(Bw.sett(Bw.STOY, 0x02, Bw.verdi(it, true))) }
+                    } else t.melding = "Øreproppene godtok ikke modusen."
+                }
+                ut.add(Bw.be(Bw.STOY, 0x01))
+                return ut
+            }
+            s.ns == Bw.BATTERI && s.id == 0x17 && s.feil == 0 -> {
+                val liste = (s.verdi as? List<*>)?.map { it as? Int }.orEmpty()
+                t.venstre = liste.getOrNull(0)
+                t.hoyre = liste.getOrNull(1)
+                t.etui = liste.getOrNull(2)
+            }
+            s.ns == Bw.ENHET && s.id == 0x01 && s.feil == 0 -> t.navn = s.verdi as? String ?: ""
+        }
+        return emptyList()
+    }
 }

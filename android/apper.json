@@ -20,5 +20,5 @@
   {"modul": "kamera", "navn": "Kamera", "pakke": "me.arnee.kamera", "ikon": "webcam", "farge": "yellow", "om": "Se og styr et Reolink-kamera, og bla i historikken på minnekortet. Snakker bare med kameraet, uten sky.", "adb": []},
   {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
   {"modul": "waddle", "navn": "Waddle", "pakke": "me.arnee.waddle", "ikon": "message", "farge": "bright-magenta", "om": "Meldinger, kart og SOS med Waddle-gruppen.", "adb": []},
-  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting og batteri for Bowers & Wilkins-ørepropper. Hurtigknapper.", "adb": []}
+  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []}
 ]

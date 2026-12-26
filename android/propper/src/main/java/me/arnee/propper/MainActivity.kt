@@ -4,12 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.StatusBarManager
-import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.provider.Settings
 import android.widget.LinearLayout
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
@@ -18,6 +18,7 @@ import me.arnee.felles.Deler
 class MainActivity : Activity() {
     private val tilganger = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     private val endret: () -> Unit = { if (!isFinishing) vis() }
+    private var velger = false
 
     private fun harTilgang() = tilganger.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
@@ -45,10 +46,10 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Slik virker det")
             .setMessage(
-                "Appen styrer Bowers & Wilkins-ørepropper som Pi8 over Bluetooth, uten B&W-appen.\n\n" +
-                    "Ha øreproppene ute av etuiet og koblet til telefonen. Første gang søker appen etter dem, og etterpå husker den hvilke det var.\n\n" +
+                "Appen styrer ørepropper over Bluetooth, uten produsentens app. Støttet nå: ${Drivere.alle.joinToString(", ") { it.merke }}.\n\n" +
+                    "Par øreproppene med telefonen som vanlig først. Velg dem her, og ha dem ute av etuiet. Lukk produsentens app, for den kan holde på forbindelsen.\n\n" +
                     "Hurtigknappene ligger i hurtiginnstillingene: én for hver modus. Trykk Legg til hurtigknapper, eller dra ned fra toppen to ganger, trykk på blyanten og dra dem inn.\n\n" +
-                    "Hva berøringene på øreproppene gjør, kan ikke endres herfra ennå."
+                    "Under Knapper ser du hva hvert trykk gjør på hver side, der øreproppene forteller det. Trykk på en rad for å endre den."
             )
             .setPositiveButton("OK", null)
             .show()
@@ -58,9 +59,9 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT < 33) return
         val sb = getSystemService(StatusBarManager::class.java)
         val fliser = listOf(
-            Triple(StoyFlis::class.java, "Støydemping", R.drawable.ic_headphone),
-            Triple(LyttFlis::class.java, "Gjennomlytting", R.drawable.ic_audio_waveform),
-            Triple(AvFlis::class.java, "Normal", R.drawable.ic_volume_x),
+            Triple(StoyFlis::class.java, Modus.STOY.navn, R.drawable.ic_headphone),
+            Triple(LyttFlis::class.java, Modus.LYTT.navn, R.drawable.ic_audio_waveform),
+            Triple(AvFlis::class.java, Modus.AV.navn, R.drawable.ic_volume_x),
         )
         fun neste(i: Int) {
             val (klasse, navn, ikon) = fliser.getOrNull(i) ?: return
@@ -69,11 +70,32 @@ class MainActivity : Activity() {
         neste(0)
     }
 
+    private fun undersok(navn: String, tjenester: List<String>) {
+        val tekst = "$navn\n" + tjenester.joinToString("\n").ifEmpty { "Ingen tjenester lagret. Koble til enheten og prøv igjen." }
+        AlertDialog.Builder(this)
+            .setTitle(navn)
+            .setMessage(tekst)
+            .setPositiveButton("Kopier") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("tjenester", tekst))
+            }
+            .setNegativeButton("Lukk", null)
+            .show()
+    }
+
     private fun prosent(v: Int?) = if (v == null || v !in 0..100) "–" else "$v %"
+
+    private fun endreKnapp(k: Knapp) {
+        AlertDialog.Builder(this)
+            .setTitle("${k.side.navn}, ${k.trykk.navn.lowercase()}")
+            .setItems(k.valg.map { it.navn }.toTypedArray()) { _, i -> Propper.settKnapp(k, k.valg[i].verdi) }
+            .setNegativeButton("Avbryt", null)
+            .show()
+    }
 
     private fun vis() {
         val ui = WaddleUi
         val k = this
+        val bred = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             addView(Deler.tittel(k, "Ørepropper", "info-box", "Hjelp") { hjelp() })
             if (!harTilgang()) {
@@ -83,26 +105,74 @@ class MainActivity : Activity() {
                 })
                 return@apply
             }
-            addView(ui.text(k, Propper.status.ifEmpty { "Kobler til …" }, muted = true))
-            val valgt = Propper.modus ?: Propper.sist(k)
+            val valgt = Propper.valgt(k)
+            if (valgt == null || velger) {
+                val paret = Propper.paret(k)
+                addView(ui.box(k).apply {
+                    addView(ui.text(k, "Velg øreproppene", WaddleTokens.TEXT_LG, bold = true))
+                    if (paret.isEmpty()) addView(ui.text(k, "Fant ingen parede ørepropper appen kan styre. Par dem i Bluetooth-innstillingene først. Støttet: ${Drivere.alle.joinToString(", ") { it.merke }}.", muted = true))
+                    paret.forEachIndexed { i, e ->
+                        if (i > 0) addView(ui.divider(k))
+                        addView(Deler.klikkbar(ui.listRow(k, e.navn, e.driver.merke, iconName = if (e.adresse == valgt?.adresse) "check" else "headphone")) {
+                            velger = false
+                            Propper.velgEnhet(k, e)
+                            vis()
+                        })
+                    }
+                    addView(ui.button(k, "Bluetooth-innstillinger") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+                    val andre = Propper.andre(k)
+                    if (andre.isNotEmpty()) {
+                        addView(ui.text(k, "Andre parede enheter. Trykk for å se hvilke tjenester de har, så kan støtte legges til.", WaddleTokens.TEXT_SM, muted = true))
+                        andre.forEach { (navn, tjenester) ->
+                            addView(Deler.klikkbar(ui.listRow(k, navn, "Ikke støttet ennå")) { undersok(navn, tjenester) })
+                        }
+                    }
+                    if (valgt != null) addView(ui.button(k, "Avbryt") {
+                        velger = false
+                        vis()
+                    })
+                })
+                return@apply
+            }
+            val t = Propper.tilstand
+            val d = Propper.driver ?: valgt.driver
+            addView(Deler.klikkbar(ui.listRow(k, t.navn.ifEmpty { valgt.navn }, listOfNotNull(d.merke, Propper.status.ifEmpty { null }, t.melding).joinToString("\n"), iconName = "headphone")) {
+                velger = true
+                vis()
+            })
+            val modus = t.modus ?: Propper.sist(k)
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Modus", WaddleTokens.TEXT_LG, bold = true))
-                Modus.entries.forEach { m ->
-                    addView(ui.button(k, m.navn, primary = m == valgt) { Propper.velg(k, m) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                }
+                d.moduser.forEach { m -> addView(ui.button(k, m.navn, primary = m == modus) { Propper.velg(k, m) }, bred) }
             })
-            if (Propper.batteri.isNotEmpty()) addView(ui.box(k).apply {
+            val batteri = listOfNotNull(
+                t.venstre?.let { "Venstre" to it },
+                t.hoyre?.let { "Høyre" to it },
+                t.samlet?.let { (if (t.etui != null) "Øreproppen" else "Batteri") to it },
+                t.etui?.let { "Etui" to it },
+            )
+            if (batteri.isNotEmpty()) addView(ui.box(k).apply {
                 addView(ui.text(k, "Batteri", WaddleTokens.TEXT_LG, bold = true))
-                addView(ui.listRow(k, "Venstre", prosent(Propper.batteri.getOrNull(0))))
-                addView(ui.listRow(k, "Høyre", prosent(Propper.batteri.getOrNull(1))))
-                addView(ui.listRow(k, "Etui", prosent(Propper.batteri.getOrNull(2))))
+                batteri.forEach { (navn, v) -> addView(ui.listRow(k, navn, prosent(v))) }
+            })
+            val knapper = d.knapper(t)
+            if (knapper.isNotEmpty()) addView(ui.box(k).apply {
+                addView(ui.text(k, "Knapper", WaddleTokens.TEXT_LG, bold = true))
+                Side.entries.forEach { side ->
+                    val rader = knapper.filter { it.side == side }
+                    if (rader.isEmpty()) return@forEach
+                    addView(ui.text(k, side.navn, WaddleTokens.TEXT_SM, muted = true))
+                    rader.forEach { kn ->
+                        val navn = kn.valg.firstOrNull { it.verdi == kn.verdi }?.navn ?: if (kn.verdi == null) "Henter" else "Ukjent (${kn.verdi})"
+                        addView(Deler.klikkbar(ui.listRow(k, kn.trykk.navn, navn)) { if (Propper.koblet) endreKnapp(kn) })
+                    }
+                }
             })
             if (!Propper.koblet) addView(ui.button(k, "Prøv igjen") {
                 Propper.kobleFra()
                 Propper.koble(k)
             })
             if (Build.VERSION.SDK_INT >= 33) addView(ui.button(k, "Legg til hurtigknapper") { leggTilFliser() })
-            if (Propper.koblet) addView(ui.button(k, "Bluetooth-innstillinger") { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) })
         }
         ui.screen(this, innhold)
     }
