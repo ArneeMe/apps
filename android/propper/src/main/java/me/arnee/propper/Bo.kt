@@ -26,7 +26,10 @@ class BoDriver : Driver {
 
     override fun rammer(buffer: ByteArrayOutputStream) = Gaia.del(buffer)
 
+    private val gaia1 = byteArrayOf(0xFF.toByte(), 1, 0, 0, 0, 0x0A, 3, 0)
+
     override fun start(t: Tilstand) = listOf(
+        gaia1,
         ramme(0x0000), ramme(0x0001), ramme(0x0007, 0x02), ramme(0x0007, 0x0D),
         ramme(0x1A00), ramme(0x0403), ramme(0x0404),
     ) + oppdater(t)
