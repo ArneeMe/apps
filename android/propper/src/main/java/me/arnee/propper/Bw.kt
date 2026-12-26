@@ -108,7 +108,8 @@ class BwDriver : Driver {
 
     override fun passer(navn: String) = Regex("^(B&W |Bowers.*)?P[ix]\\d", RegexOption.IGNORE_CASE).containsMatchIn(navn.trim())
 
-    override fun passerAnnonse(navn: String, tjenester: List<java.util.UUID>) = Bw.TJENESTE in tjenester || passer(navn) || navn.contains("BW")
+    override fun passerAnnonse(navn: String, tjenester: List<java.util.UUID>) =
+        Bw.TJENESTE in tjenester || Regex("P[ix]\\d|Bowers|B&W|BW", RegexOption.IGNORE_CASE).containsMatchIn(navn)
 
     override fun start(t: Tilstand): List<ByteArray> {
         gammel = false

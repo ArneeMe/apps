@@ -82,6 +82,18 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun visLogg() {
+        val tekst = synchronized(Propper.logg) { Propper.logg.joinToString("\n") }.ifEmpty { "Tom." }
+        AlertDialog.Builder(this)
+            .setTitle("Logg")
+            .setMessage(tekst)
+            .setPositiveButton("Kopier") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("logg", tekst))
+            }
+            .setNegativeButton("Lukk", null)
+            .show()
+    }
+
     private fun prosent(v: Int?) = if (v == null || v !in 0..100) "–" else "$v %"
 
     private fun endreKnapp(k: Knapp) {
@@ -173,6 +185,7 @@ class MainActivity : Activity() {
                 Propper.koble(k)
             })
             if (Build.VERSION.SDK_INT >= 33) addView(ui.button(k, "Legg til hurtigknapper") { leggTilFliser() })
+            addView(ui.button(k, "Vis logg") { visLogg() })
         }
         ui.screen(this, innhold)
     }

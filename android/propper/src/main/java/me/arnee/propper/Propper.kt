@@ -112,7 +112,20 @@ object Propper {
         }
     }
 
+    val logg = ArrayDeque<String>()
+
+    fun logg(linje: String) {
+        val tid = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        synchronized(logg) {
+            logg.addLast("$tid $linje")
+            while (logg.size > 300) logg.removeFirst()
+        }
+    }
+
+    private fun hex(b: ByteArray) = b.joinToString(" ") { "%02X".format(it) }
+
     private fun sett(tekst: String) {
+        logg("status: $tekst")
         status = tekst
         endret()
     }
@@ -120,6 +133,7 @@ object Propper {
     fun velg(k: Context, m: Modus) {
         app = k.applicationContext
         venter = m
+        logg("velg ${m.name}, koblet $koblet")
         val d = driver
         if (koblet && d != null) send(d.settModus(tilstand, m)) else koble(k)
         if (lyttere.isEmpty()) {
@@ -151,7 +165,7 @@ object Propper {
             is Transport.Rfcomm -> rfcomm(a.getRemoteDevice(e.adresse), t.tjeneste)
             is Transport.Ble -> {
                 kandidater.clear()
-                val husket = if (t.sok) prefs().getString("ble", null) else e.adresse
+                val husket = if (t.sok) prefs().getString("ble", null) ?: e.adresse else e.adresse
                 husket?.let { runCatching { a.getRemoteDevice(it) }.getOrNull()?.let { d -> kandidater.add(d) } }
                 if (kandidater.isNotEmpty()) neste() else if (t.sok) sok(e.driver) else sett("Fant ikke øreproppene.")
             }
@@ -203,7 +217,9 @@ object Propper {
         val callback = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) {
                 val navn = r.scanRecord?.deviceName ?: r.device.name ?: ""
-                if (d.passerAnnonse(navn, r.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty())) funnet[r.device.address] = r.device to r.rssi
+                val tjenester = r.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty()
+                if (d.passerAnnonse(navn, tjenester) && r.device.address !in funnet) logg("fant «$navn» ${r.rssi} dBm ${tjenester.joinToString()}")
+                if (d.passerAnnonse(navn, tjenester)) funnet[r.device.address] = r.device to r.rssi
             }
         }
         skanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
@@ -274,7 +290,8 @@ object Propper {
         val s = sokkel ?: return
         if (driver?.enOmGangen == true && underveis) return
         val r = rko.removeFirstOrNull() ?: return
-        skriver.execute { runCatching { s.outputStream.write(r); s.outputStream.flush() } }
+        logg("→ ${hex(r)}")
+        skriver.execute { runCatching { s.outputStream.write(r); s.outputStream.flush() }.onFailure { logg("skrivefeil: ${it.message}") } }
         if (driver?.enOmGangen == true) {
             underveis = true
             hoved.removeCallbacks(svarTid)
@@ -299,6 +316,7 @@ object Propper {
     }
 
     private fun skrivBle(data: ByteArray) {
+        logg("→ ${hex(data)}")
         val g = gatt
         val c = kar
         if (g == null || c == null) return videre()
@@ -333,6 +351,7 @@ object Propper {
     }
 
     private fun motta(ramme: ByteArray) {
+        logg("← ${hex(ramme)}")
         val d = driver ?: return
         if (sokkel != null && d.erSvar(ramme)) {
             underveis = false
@@ -347,6 +366,7 @@ object Propper {
     }
 
     private fun klar(g: BluetoothGatt) {
+        g.services.forEach { sv -> logg("tjeneste ${sv.uuid}: ${sv.characteristics.joinToString { "${it.uuid.toString().take(8)}(${it.properties})" }}") }
         val t = driver?.transport as? Transport.Ble ?: return prov()
         val alle = g.services.flatMap { it.characteristics }
         val c = alle.firstOrNull { it.uuid == t.skriv } ?: return prov()
@@ -365,6 +385,7 @@ object Propper {
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, ny: Int) {
+            logg("gatt ${g.device.address.takeLast(5)} status $status tilstand $ny")
             hoved.post {
                 if (g != gatt) return@post
                 if (ny == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
@@ -380,10 +401,12 @@ object Propper {
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (status != BluetoothGatt.GATT_SUCCESS) logg("skrivefeil gatt $status")
             hoved.post { if (g == gatt && !utenSvar) videre() }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            logg("varsler ${d.characteristic.uuid.toString().take(8)} status $status")
             hoved.post { if (g == gatt) videre() }
         }
 
