@@ -21,19 +21,43 @@ class MainActivity : Activity() {
 
     private fun harTilgang() = tilganger.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+    private val hoved = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val prov = object : Runnable {
+        override fun run() {
+            if (harTilgang() && !Propper.koblet) {
+                Propper.finnKoblede(this@MainActivity)
+                Propper.koble(this@MainActivity)
+            }
+            hoved.postDelayed(this, 15_000)
+        }
+    }
+
+    private val bluetooth = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            hoved.removeCallbacks(prov)
+            hoved.postDelayed(prov, 1_500)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         Propper.lytt(this, endret)
-        if (harTilgang()) {
-            Propper.finnKoblede(this)
-            Propper.koble(this)
-            Propper.oppdater()
+        if (harTilgang()) Propper.oppdater()
+        val filter = android.content.IntentFilter().apply {
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
         }
+        registerReceiver(bluetooth, filter)
+        hoved.post(prov)
         vis()
     }
 
     override fun onPause() {
         super.onPause()
+        hoved.removeCallbacks(prov)
+        runCatching { unregisterReceiver(bluetooth) }
         Propper.glem(endret)
     }
 
