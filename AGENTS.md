@@ -39,6 +39,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `propper/` (heter Ørepropper): styrer ørepropper uten produsentens app: støydemping, gjennomlytting eller normal, batteri og hva trykkene gjør. Hvert merke er en `Driver` (`Enhet.kt`) med egen fil: `Bw.kt` (Bowers & Wilkins, RPC over BLE), `Sennheiser.kt` (GAIA v3 over RFCOMM, Momentum True Wireless 3/4 og Momentum 4) og `Jabra.kt` (GNP over RFCOMM, Elite-serien som 75t). `Propper.kt` eier forbindelsen og køen, og `MainActivity.kt` tegner bare `Tilstand`, så skjermen kan endres uten å røre protokollene. Driverne sender bare kommandoer de kjenner, og farlige kommandoer (fastvare, tilbakestilling, avparing) er sperret. Notater om protokollene ligger i `protokoller/`. Andre parede enheter kan undersøkes uten å skrive noe til dem, som start på nye drivere (B&O har ingen kjent protokoll ennå).
   - `hoyttalere/` (heter Høyttalere): styrer høyttalere fra Bluesound og Sonos på hjemmenettet. Se Høyttalere under.
   - `koder/` (heter Koder): engangskoder (TOTP) for innlogging i to trinn, uten nett. Se Koder under.
+  - `nett/` (heter Nett): wifi-signalet, nettene rundt og enhetene på nettet. Se Nett under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
   - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. CI legger slike apper i `andre.json` på releasen, ikke i `apper.json`, fordi eldre Butikk krever `versjon` på alle apper i `apper.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
   - `ikoner.py`: lager app-ikonet til hver modul fra `apper.json`. Plate i appens farge, symbol og strek, og pingvinen som titter opp fra kanten. Kjør `python3 android/ikoner.py ~/Code/design` og commit det som endrer seg.
@@ -214,6 +215,14 @@ Gjenstår:
 - `Laast.kt` ber om skjermlåsen når appen åpnes, og igjen etter 30 sekunder borte. Skjermbilder er sperret.
 - `Kopi.kt` er sikkerhetskopien: JSON med `salt`, `iv` og `data` i base64. Nøkkelen er PBKDF2-SHA256 av passordet med antallet `runder`, og `data` er AES-256-GCM. Kopien skrives på nytt ved hver endring, og leses tilbake for å sjekke at den kan åpnes.
 - `Qr.kt` og `SkannActivity.kt` er kopiert fra `pass`. Rettes en feil i den ene, må den rettes i den andre.
+
+## Nett
+
+- Arne sa ja til posisjon. Android krever `ACCESS_FINE_LOCATION`, og at posisjon er slått på, for å vise navn på nett. Appen leser aldri posisjonen.
+- `Wifi.kt` er kanaler, bånd og råd om rolig kanal: støyen er summen av signalet fra andre nett som overlapper, uten egne nett med samme navn. `Graf.kt` tegner dem, ditt nett i aksentfarge og resten i grått. Lista under viser det samme.
+- `Enheter.kt` prøver hver adresse i nettet (/24) med ping og seks porter. Navnene kommer fra mDNS, UPnP og navneoppslag hos ruteren. UPnP-beskrivelser hentes bare fra enheten som svarte. Portene i `Porter` sjekkes først når du åpner en enhet.
+- Android skjuler MAC-adresser for apper, så produsenten kan ikke slås opp, og enhetene kan ikke kjennes igjen når de bytter adresse.
+- Ikke prøvd på telefon ennå. Ikke laget: hastighetstest og varsel om nye enheter.
 
 ## Ikke laget ennå
 
