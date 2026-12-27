@@ -2,7 +2,7 @@
   {"modul": "verktoy", "navn": "Nattmodus", "pakke": "me.arnee.verktoy", "ikon": "moon", "farge": "blue", "om": "Lysstyrke, temperatur og rødt filter. Tidsplan og hurtigknapp.", "adb": ["adb shell pm grant me.arnee.verktoy android.permission.WRITE_SECURE_SETTINGS", "adb shell appops set me.arnee.verktoy SYSTEM_ALERT_WINDOW allow"]},
   {"modul": "sovn", "navn": "Søvntimer", "pakke": "me.arnee.sovn", "ikon": "hourglass", "farge": "magenta", "om": "Stopper media og slår av skjermen etter en stund. Hurtigknapp.", "adb": []},
   {"modul": "notater", "navn": "Notater", "pakke": "me.arnee.notater", "ikon": "notes", "farge": "yellow", "om": "Notater og oppgaver som ren tekst. Synker med en mappe, for eksempel Syncthing.", "adb": []},
-  {"modul": "avganger", "navn": "Avganger", "pakke": "me.arnee.avganger", "ikon": "bus", "farge": "red", "om": "Neste avganger fra stoppene dine, fra Entur.", "adb": []},
+  {"modul": "avganger", "navn": "Avganger", "pakke": "me.arnee.avganger", "ikon": "bus", "farge": "red", "om": "Neste avganger fra stoppene dine, og ledige bysykler i nærheten. Fra Entur.", "adb": []},
   {"modul": "utklipp", "navn": "Utklipp", "pakke": "me.arnee.utklipp", "ikon": "clipboard", "farge": "cyan", "om": "Tekst og utklipp mellom telefon og PC. Kryptert på enheten.", "adb": []},
   {"modul": "sms", "navn": "Meldinger", "pakke": "me.arnee.sms", "ikon": "message", "farge": "green", "om": "SMS og MMS med bilder og grupper. Må være standard SMS-app.", "adb": []},
   {"modul": "vaer", "navn": "Vær", "pakke": "me.arnee.vaer", "ikon": "cloud-sun", "farge": "bright-yellow", "om": "Været for stedene dine, fra MET Norge.", "adb": []},
@@ -20,5 +20,7 @@
   {"modul": "kamera", "navn": "Kamera", "pakke": "me.arnee.kamera", "ikon": "webcam", "farge": "yellow", "om": "Se og styr et Reolink-kamera, og bla i historikken på minnekortet. Snakker bare med kameraet, uten sky.", "adb": []},
   {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
   {"modul": "waddle", "navn": "Waddle", "pakke": "me.arnee.waddle", "ikon": "message", "farge": "bright-magenta", "om": "Meldinger, kart og SOS med Waddle-gruppen.", "adb": []},
-  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []}
+  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []},
+  {"modul": "hoyttalere", "navn": "Høyttalere", "pakke": "me.arnee.hoyttalere", "ikon": "volume-3", "farge": "bright-cyan", "om": "Styr Bluesound-høyttalere hjemme: volum, musikk, forvalg, innganger og grupper. Uten sky.", "adb": []},
+  {"modul": "koder", "navn": "Koder", "pakke": "me.arnee.koder", "ikon": "key-solid", "farge": "bright-green", "om": "Engangskoder for innlogging i to trinn. Uten nett, låst med skjermlåsen og med kryptert sikkerhetskopi.", "adb": []}
 ]
