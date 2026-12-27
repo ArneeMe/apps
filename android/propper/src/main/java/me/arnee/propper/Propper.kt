@@ -167,7 +167,7 @@ object Propper {
 
     fun glem(lytter: () -> Unit) {
         lyttere.remove(lytter)
-        if (lyttere.isEmpty()) hoved.postDelayed(slipp, 120_000)
+        if (lyttere.isEmpty()) hoved.postDelayed(slipp, if (kartlegger) 200_000 else 120_000)
     }
 
     private val slipp = Runnable { kobleFra() }
@@ -216,6 +216,43 @@ object Propper {
     fun settKnapp(k: Knapp, verdi: Int) {
         val d = driver ?: return
         if (koblet) send(d.settKnapp(tilstand, k, verdi))
+    }
+
+    var kartlegger = false
+        private set
+    private val lest = mutableMapOf<String, String>()
+    private val STANDARD = "-0000-1000-8000-00805f9b34fb"
+
+    private fun egne() = gatt?.services.orEmpty().filter { !it.uuid.toString().endsWith(STANDARD) || it.uuid.toString().startsWith("0000fe") }.flatMap { it.characteristics }
+
+    fun kartlegg(pa: Boolean) {
+        kartlegger = pa && gatt != null && koblet
+        hoved.removeCallbacks(runde)
+        if (!kartlegger) {
+            logg("kartlegging av")
+            return endret()
+        }
+        logg("kartlegging på: gjør endringer i produsentens app nå")
+        lest.clear()
+        egne().filter { it.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0 }.forEach { varsle(it) }
+        hoved.post(runde)
+        hoved.postDelayed({ if (kartlegger) kartlegg(false) }, 180_000)
+        endret()
+    }
+
+    private val runde = object : Runnable {
+        override fun run() {
+            if (!kartlegger || gatt == null) return
+            egne().filter { it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0 }.forEach { c -> kjor { if (gatt?.readCharacteristic(c) != true) videre() } }
+            hoved.postDelayed(this, 2_000)
+        }
+    }
+
+    private fun lestVerdi(c: BluetoothGattCharacteristic, v: ByteArray) {
+        val navn = "${c.uuid.toString().take(8)}#${"%02x".format(c.instanceId)}"
+        val h = hex(v)
+        if (lest[navn] != h) logg("les $navn = $h")
+        lest[navn] = h
     }
 
     fun oppdater() {
@@ -349,6 +386,8 @@ object Propper {
         underveis = false
         hoved.removeCallbacks(svarTid)
         status = ""
+        kartlegger = false
+        hoved.removeCallbacks(runde)
     }
 
     private fun send(rammer: List<ByteArray>) {
@@ -504,7 +543,31 @@ object Propper {
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            hoved.post { if (g == gatt) motta(value) }
+            hoved.post {
+                if (g != gatt) return@post
+                if (kartlegger) logg("varsel ${c.uuid.toString().take(8)}#${"%02x".format(c.instanceId)}")
+                motta(value)
+            }
+        }
+
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            hoved.post {
+                if (g != gatt) return@post
+                if (status == BluetoothGatt.GATT_SUCCESS) lestVerdi(c, value)
+                videre()
+            }
+        }
+
+        @Deprecated("Android 12")
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (Build.VERSION.SDK_INT >= 33) return
+            @Suppress("DEPRECATION")
+            val v = c.value ?: ByteArray(0)
+            hoved.post {
+                if (g != gatt) return@post
+                if (status == BluetoothGatt.GATT_SUCCESS) lestVerdi(c, v)
+                videre()
+            }
         }
 
         @Deprecated("Android 12")
