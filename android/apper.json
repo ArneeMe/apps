@@ -25,5 +25,6 @@
   {"modul": "koder", "navn": "Koder", "pakke": "me.arnee.koder", "ikon": "key-solid", "farge": "bright-green", "om": "Engangskoder for innlogging i to trinn. Uten nett, låst med skjermlåsen og med kryptert sikkerhetskopi.", "adb": []},
   {"modul": "nett", "navn": "Nett", "pakke": "me.arnee.nett", "ikon": "wifi", "farge": "yellow", "om": "Signal og fart på wifi, hvilke kanaler som er rolige, og hvilke enheter som er på nettet.", "adb": []},
   {"modul": "kalkulator", "navn": "Kalkulator", "pakke": "me.arnee.kalkulator", "ikon": "calculator", "farge": "bright-blue", "om": "Enkel og avansert kalkulator med historikk. Funksjoner, brøk, heksadesimalt og prosent.", "adb": []},
-  {"modul": "galleri", "navn": "Galleri", "pakke": "me.arnee.galleri", "ikon": "images", "farge": "magenta", "om": "Bilder og video på telefonen, etter måned og mappe. Zoom, deling og papirkurv. Uten nett.", "adb": []}
+  {"modul": "galleri", "navn": "Galleri", "pakke": "me.arnee.galleri", "ikon": "images", "farge": "magenta", "om": "Bilder og video på telefonen, etter måned og mappe. Zoom, deling og papirkurv. Uten nett.", "adb": []},
+  {"modul": "pdf", "navn": "PDF", "pakke": "me.arnee.pdf", "ikon": "book-open", "farge": "bright-red", "om": "Les PDF-er. Zoom, mørke sider og hopp til side. Husker hvor du var. Uten nett.", "adb": []}
 ]
