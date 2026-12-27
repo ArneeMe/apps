@@ -200,6 +200,15 @@ class MainActivity : Activity() {
             })
             if (Build.VERSION.SDK_INT >= 33) addView(ui.button(k, "Legg til hurtigknapper") { leggTilFliser() })
             addView(ui.button(k, "Vis logg") { visLogg() })
+            if (Propper.koblet && d.transport is Transport.Ble) addView(ui.button(k, if (Propper.kartlegger) "Stopp kartlegging" else "Kartlegg innstillinger", primary = Propper.kartlegger) {
+                if (!Propper.kartlegger) AlertDialog.Builder(k)
+                    .setTitle("Kartlegg innstillinger")
+                    .setMessage("Appen leser alt øreproppene viser hvert annet sekund, i tre minutter, og skriver endringer i loggen. Den skriver ingenting til dem.\n\nÅpne produsentens app nå og endre én innstilling om gangen, med noen sekunders mellomrom. Skriv ned rekkefølgen. Kom så tilbake hit, trykk Vis logg og Kopier.")
+                    .setPositiveButton("Start") { _, _ -> Propper.kartlegg(true) }
+                    .setNegativeButton("Avbryt", null)
+                    .show()
+                else Propper.kartlegg(false)
+            })
         }
         ui.screen(this, innhold)
     }
