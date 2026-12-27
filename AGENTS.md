@@ -39,6 +39,8 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `propper/` (heter Ørepropper): styrer ørepropper uten produsentens app: støydemping, gjennomlytting eller normal, batteri og hva trykkene gjør. Hvert merke er en `Driver` (`Enhet.kt`) med egen fil: `Bw.kt` (Bowers & Wilkins, RPC over BLE), `Sennheiser.kt` (GAIA v3 over RFCOMM, Momentum True Wireless 3/4 og Momentum 4) og `Jabra.kt` (GNP over RFCOMM, Elite-serien som 75t). `Propper.kt` eier forbindelsen og køen, og `MainActivity.kt` tegner bare `Tilstand`, så skjermen kan endres uten å røre protokollene. Driverne sender bare kommandoer de kjenner, og farlige kommandoer (fastvare, tilbakestilling, avparing) er sperret. Notater om protokollene ligger i `protokoller/`. Andre parede enheter kan undersøkes uten å skrive noe til dem, som start på nye drivere (B&O har ingen kjent protokoll ennå).
   - `hoyttalere/` (heter Høyttalere): styrer høyttalere fra Bluesound og Sonos på hjemmenettet. Se Høyttalere under.
   - `koder/` (heter Koder): engangskoder (TOTP) for innlogging i to trinn, uten nett. Se Koder under.
+  - `kalkulator/` (heter Kalkulator): enkel og avansert modus. `Motor.kt` leser og regner ut stykket med `BigDecimal` og 34 siffer, og viser 12. Funksjoner som sinus går gjennom `Double` med 15. Prosent etter pluss og minus gjelder tallet foran, så 200+10% er 220. Trykk på svaret for brøk, heksadesimalt og binært. Historikken er de 100 siste.
+  - `galleri/` (heter Galleri): bilder og video fra `MediaStore`. Se Galleri under.
   - `nett/` (heter Nett): wifi-signalet, nettene rundt og enhetene på nettet. Se Nett under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
   - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. CI legger slike apper i `andre.json` på releasen, ikke i `apper.json`, fordi eldre Butikk krever `versjon` på alle apper i `apper.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
@@ -223,6 +225,14 @@ Gjenstår:
 - `Enheter.kt` prøver hver adresse i nettet (/24) med ping og seks porter. Navnene kommer fra mDNS, UPnP og navneoppslag hos ruteren. UPnP-beskrivelser hentes bare fra enheten som svarte. Portene i `Porter` sjekkes først når du åpner en enhet.
 - Android skjuler MAC-adresser for apper, så produsenten kan ikke slås opp, og enhetene kan ikke kjennes igjen når de bytter adresse.
 - Ikke prøvd på telefon ennå. Ikke laget: hastighetstest og varsel om nye enheter.
+
+## Galleri
+
+- Arne sa ja til å lese bilder og video. Appen har ikke `INTERNET`.
+- `Media.kt` leser alt fra `MediaStore` og deler det i måneder. `Smaa.kt` henter små bilder, de siste først.
+- Slett flytter til Androids papirkurv (`createTrashRequest`), og Android spør brukeren hver gang. Papirkurven ligger under Mapper.
+- `VisActivity` er alltid mørk. `Bla.kt` blar mellom bildene og holder bare naboene i minnet. `Foto.kt` dekoder ned til 3200 punkter, og `Film.kt` er bygd opp som spilleren i Kamera: bildet i full bredde, kontroller oppå, 10 sekunder fram og tilbake, spoling og fart.
+- Krever Android 11. Ikke prøvd på telefon ennå. Ikke laget: redigering, favoritter og søk.
 
 ## Ikke laget ennå
 

@@ -7,7 +7,6 @@ for a in *.apk; do adb install -r -g "$a" || echo "kunne ikke installere $a"; do
 cd ..
 adb shell pm grant me.arnee.verktoy android.permission.WRITE_SECURE_SETTINGS || true
 adb shell appops set me.arnee.verktoy SYSTEM_ALERT_WINDOW allow || true
-adb shell pm grant me.arnee.gratone android.permission.WRITE_SECURE_SETTINGS || true
 adb shell cmd role add-role-holder android.app.role.SMS me.arnee.sms || true
 adb shell cmd role add-role-holder android.app.role.DIALER me.arnee.telefon || true
 adb shell settings put global window_animation_scale 0

@@ -23,5 +23,7 @@
   {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []},
   {"modul": "hoyttalere", "navn": "Høyttalere", "pakke": "me.arnee.hoyttalere", "ikon": "volume-3", "farge": "bright-cyan", "om": "Styr høyttalere fra Bluesound og Sonos hjemme: volum, musikk, favoritter, innganger og grupper. Uten sky.", "adb": []},
   {"modul": "koder", "navn": "Koder", "pakke": "me.arnee.koder", "ikon": "key-solid", "farge": "bright-green", "om": "Engangskoder for innlogging i to trinn. Uten nett, låst med skjermlåsen og med kryptert sikkerhetskopi.", "adb": []},
-  {"modul": "nett", "navn": "Nett", "pakke": "me.arnee.nett", "ikon": "wifi", "farge": "yellow", "om": "Signal og fart på wifi, hvilke kanaler som er rolige, og hvilke enheter som er på nettet.", "adb": []}
+  {"modul": "nett", "navn": "Nett", "pakke": "me.arnee.nett", "ikon": "wifi", "farge": "yellow", "om": "Signal og fart på wifi, hvilke kanaler som er rolige, og hvilke enheter som er på nettet.", "adb": []},
+  {"modul": "kalkulator", "navn": "Kalkulator", "pakke": "me.arnee.kalkulator", "ikon": "calculator", "farge": "bright-blue", "om": "Enkel og avansert kalkulator med historikk. Funksjoner, brøk, heksadesimalt og prosent.", "adb": []},
+  {"modul": "galleri", "navn": "Galleri", "pakke": "me.arnee.galleri", "ikon": "images", "farge": "magenta", "om": "Bilder og video på telefonen, etter måned og mappe. Zoom, deling og papirkurv. Uten nett.", "adb": []}
 ]
