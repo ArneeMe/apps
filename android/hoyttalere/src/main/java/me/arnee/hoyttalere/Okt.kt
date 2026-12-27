@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 class Spiller(val adresse: String) {
+    val merke = Merke.av(adresse)
     @Volatile var status: Status? = null
     @Volatile var synk: Synk? = null
     @Volatile var lest = 0L
@@ -18,8 +20,9 @@ class Spiller(val adresse: String) {
 
     val navn get() = synk?.navn ?: adresse
     val iGruppe get() = synk?.let { it.leder != null || it.folgere.isNotEmpty() } == true
-    val volum get() = onsket ?: (if (iGruppe) synk?.volum else status?.volum) ?: -1
-    val dempet get() = (if (iGruppe) synk?.dempet else status?.dempet) == true
+    val volum get() = onsket ?: (if (synkVolum) synk?.volum else status?.volum) ?: -1
+    val dempet get() = (if (synkVolum) synk?.dempet else status?.dempet) == true
+    private val synkVolum get() = iGruppe && synk!!.volum >= 0
 
     fun sekunder(): Int {
         val s = status ?: return 0
@@ -95,11 +98,11 @@ object Okt {
             while (r == runde) {
                 val start = SystemClock.elapsedRealtime()
                 try {
-                    val status = Bluos.status(adresse, etag)
+                    val status = s.merke.status(adresse, etag)
                     if (r != runde) break
                     les(s, status)
                     etag = status.etag.ifEmpty { null }
-                    Thread.sleep(maxOf(0, 1_000 - (SystemClock.elapsedRealtime() - start)))
+                    Thread.sleep(maxOf(0, (if (etag == null) 2_000 else 1_000) - (SystemClock.elapsedRealtime() - start)))
                 } catch (e: IOException) {
                     if (r != runde) break
                     etag = null
@@ -114,13 +117,14 @@ object Okt {
     }
 
     private fun les(s: Spiller, status: Status) {
-        val synk = Bluos.synk(s.adresse)
+        val synk = s.merke.synk(s.adresse)
         s.status = status
         s.synk = synk
         s.lest = SystemClock.elapsedRealtime()
         s.svarer = true
         kjente.values.filter { it !== s && it.synk?.mac == synk.mac && !it.svarer }.forEach { kjente.remove(it.adresse) }
         if (prefs().getString(synk.mac, null) != s.adresse) prefs().edit().putString(synk.mac, s.adresse).apply()
+        synk.andre.forEach { folg(it, runde) }
         varsle()
     }
 
@@ -130,7 +134,7 @@ object Okt {
 
     fun leggTil(adresse: String, svar: (Boolean) -> Unit) {
         arbeid.execute {
-            val synk = runCatching { Bluos.synk(adresse) }.getOrNull()
+            val synk = runCatching { Merke.av(adresse).synk(adresse) }.getOrNull()
             if (synk != null) folg(adresse, runde)
             hoved.post { svar(synk != null) }
         }
@@ -140,10 +144,10 @@ object Okt {
         arbeid.execute {
             val feil = runCatching {
                 handling()
-                les(s, Bluos.status(s.adresse))
+                les(s, s.merke.status(s.adresse, null))
             }.isFailure
             hoved.post {
-                melding = if (feil) "${s.navn} svarte ikke. Prøv igjen." else ""
+                if (feil) Toast.makeText(app, "${s.navn} svarte ikke. Prøv igjen.", Toast.LENGTH_SHORT).show()
                 endret?.invoke()
             }
         }
@@ -158,9 +162,9 @@ object Okt {
             val feil = runCatching {
                 while (s.onsket != sendt) {
                     sendt = s.onsket ?: break
-                    Bluos.volum(s.adresse, sendt)
+                    s.merke.volum(s.adresse, sendt)
                 }
-                les(s, Bluos.status(s.adresse))
+                les(s, s.merke.status(s.adresse, null))
             }.isFailure
             hoved.post {
                 s.sender = false
@@ -170,7 +174,7 @@ object Okt {
                     return@post
                 }
                 s.onsket = null
-                melding = if (feil) "${s.navn} svarte ikke. Prøv igjen." else ""
+                if (feil) Toast.makeText(app, "${s.navn} svarte ikke. Prøv igjen.", Toast.LENGTH_SHORT).show()
                 endret?.invoke()
             }
         }
@@ -179,13 +183,12 @@ object Okt {
     fun gruppe(leder: Spiller, folger: Spiller, med: Boolean) = gjor(leder) {
         val na = folger.synk?.leder
         if (med) {
-            if (na != null && na != leder.adresse) Bluos.fjern(na, folger.adresse)
-            Bluos.leggTil(leder.adresse, folger.adresse)
+            if (na != null && na != leder.adresse) leder.merke.fjern(na, folger.adresse)
+            leder.merke.leggTil(leder.adresse, folger.adresse)
         } else {
-            Bluos.fjern(leder.adresse, folger.adresse)
+            leder.merke.fjern(leder.adresse, folger.adresse)
         }
-        Thread.sleep(500)
-        les(folger, Bluos.status(folger.adresse))
+        les(folger, folger.merke.status(folger.adresse, null))
     }
 
     fun <T> hent(les: () -> T, svar: (T?) -> Unit) {

@@ -16,15 +16,20 @@ import java.util.concurrent.TimeUnit
 class Finn(context: Context, private val funnet: (String) -> Unit) {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
     private val hoved = Handler(Looper.getMainLooper())
-    private val ko = ArrayDeque<NsdServiceInfo>()
+    private val ko = ArrayDeque<Pair<Merke, NsdServiceInfo>>()
     private var opptatt = false
-    private var lytter: NsdManager.DiscoveryListener? = null
+    private val lyttere = ArrayList<NsdManager.DiscoveryListener>()
 
     fun start() {
+        lytt(Bluos, "_musc._tcp")
+        lytt(Sonos, "_sonos._tcp")
+    }
+
+    private fun lytt(merke: Merke, tjeneste: String) {
         val l = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
                 hoved.post {
-                    ko.add(info)
+                    ko.add(merke to info)
                     neste()
                 }
             }
@@ -35,18 +40,18 @@ class Finn(context: Context, private val funnet: (String) -> Unit) {
             override fun onStartDiscoveryFailed(type: String, kode: Int) {}
             override fun onStopDiscoveryFailed(type: String, kode: Int) {}
         }
-        if (runCatching { nsd.discoverServices("_musc._tcp", NsdManager.PROTOCOL_DNS_SD, l) }.isSuccess) lytter = l
+        if (runCatching { nsd.discoverServices(tjeneste, NsdManager.PROTOCOL_DNS_SD, l) }.isSuccess) lyttere += l
     }
 
     fun stopp() {
-        lytter?.let { runCatching { nsd.stopServiceDiscovery(it) } }
-        lytter = null
+        lyttere.forEach { runCatching { nsd.stopServiceDiscovery(it) } }
+        lyttere.clear()
         ko.clear()
     }
 
     private fun neste() {
         if (opptatt) return
-        val info = ko.removeFirstOrNull() ?: return
+        val (merke, info) = ko.removeFirstOrNull() ?: return
         opptatt = true
         val ferdig = {
             hoved.post {
@@ -59,7 +64,7 @@ class Finn(context: Context, private val funnet: (String) -> Unit) {
             nsd.resolveService(info, object : NsdManager.ResolveListener {
                 override fun onServiceResolved(s: NsdServiceInfo) {
                     val ip = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses.firstOrNull { it is Inet4Address } else s.host
-                    if (ip != null && Bluos.privat(ip)) funnet("${ip.hostAddress}:${s.port}")
+                    if (ip != null && Bluos.privat(ip)) funnet("${ip.hostAddress}:${if (merke == Sonos) Sonos.port else s.port}")
                     ferdig()
                 }
 
@@ -91,12 +96,12 @@ class Finn(context: Context, private val funnet: (String) -> Unit) {
                     .distinct()
             }.getOrDefault(emptyList())
             val traader = Executors.newFixedThreadPool(32)
-            alle.forEach { ip ->
+            Merke.ALLE.flatMap { m -> alle.map { m to it } }.forEach { (merke, ip) ->
                 traader.execute {
-                    val adresse = "$ip:${Bluos.PORT}"
+                    val adresse = "$ip:${merke.port}"
                     runCatching {
-                        Socket().use { it.connect(InetSocketAddress(ip, Bluos.PORT), 700) }
-                        Bluos.synk(adresse)
+                        Socket().use { it.connect(InetSocketAddress(ip, merke.port), 700) }
+                        merke.synk(adresse)
                         funnet(adresse)
                     }
                 }

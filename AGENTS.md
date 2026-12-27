@@ -19,7 +19,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `verktoy/` (`me.arnee.verktoy`, heter Nattmodus): lysstyrke, temperatur og rødt filter, tidsplan og hurtigknapp. Pakkenavnet er beholdt så installasjon og adb-tilganger lever videre. adb-tilgangen og tidsplanen forklares bak info-ikonet.
   - `sovn/`: søvntimer. Stopper media og låser skjermen, 40 minutter som standard. Hurtigknapp. Hurtigknappen bruker siste tid som er valgt i appen, 40 minutter til noe annet er valgt.
   - `notater/`: notater og oppgaver som ren tekst i appens filer. Kan synke begge veier med en valgt mappe, for eksempel en Syncthing-mappe. Nyeste fil vinner, og slettinger følger med. Titler leses fra første linje og huskes til filen endres.
-  - `avganger/`: neste avganger fra egne stopp, fra Entur sitt åpne API. Siste avganger lagres i `avganger.json` og vises med en gang ved oppstart, uten dem som alt har gått, mens nye hentes. Fullt viser de ti neste med klokkeslett, plattform, forsinkelse, innstilte og avvik. Kjapt viser én rad per linje og retning med minutter til de tre neste, og åtte rader før Vis alle. Begge bygger på samme kall (`Entur.les` og `Entur.linjer`), som gjentas hvert 30. sekund mens appen vises. Sykkelikonet på et stopp viser bysyklene innen 600 meter fra stoppet, og valget huskes per stopp. `Bysykkel.kt` leser dem fra Entur sitt mobilitets-API og tar bare med fysiske stasjoner med sykler, så Voi, Ryde og bildeling faller ut. Appen bruker ikke posisjonen til telefonen.
+  - `avganger/`: neste avganger fra egne stopp, fra Entur sitt åpne API. Siste avganger lagres i `avganger.json` og vises med en gang ved oppstart, uten dem som alt har gått, mens nye hentes. Forsiden viser de tre neste fra hvert stopp. Trykk på et stopp for `StoppActivity` med de 20 neste, klokkeslett, plattform, forsinkelse, innstilte, avvik og bysykler innen 600 meter, der valget huskes per stopp. `Data.kt` eier avgangene og henter dem hvert 30. sekund mens appen vises. `Bysykkel.kt` leser dem fra Entur sitt mobilitets-API og tar bare med fysiske stasjoner med sykler, så Voi, Ryde og bildeling faller ut. Appen bruker ikke posisjonen til telefonen.
   - `utklipp/`: tekst og utklipp mellom telefon og PC. Se Utklipp under. Nøkkelen og meldingene huskes i minnet, og historikken leses i bakgrunnen. PC-oppsettet forklares bak info-ikonet, og appen spør før den bytter kobling.
   - `sms/` (heter Meldinger): SMS- og MMS-app som kan være standard. `Pdu.kt` leser og bygger MMS-pakkene og har tester i `src/test`. `Mms.kt` henter, lagrer og sender gjennom Androids MMS-tjeneste, som selv kjenner operatørens oppsett. Lista lagres i `samtaler.json` med navn, så den vises med en gang ved oppstart, og de tre øverste samtalene hentes på forhånd. En samtale leser bare de 300 nyeste meldingene og laster bare bildene som vises.
   - `vaer/`: været for egne steder fra MET Norge, med stedssøk fra Kartverket. Siste varsel lagres i `varsler.json` og vises med en gang ved oppstart, uten timer som har gått. Været øverst kommer fra MET sitt nåvarsel (nowcast), med vanlig varsel som reserve utenfor Norden.
@@ -37,7 +37,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `kamera/` (heter Kamera): se og styr et Reolink TrackMix over det lokale nettet, og spill av opptak fra minnekortet. Se Kamera under.
   - `waddle/`: Waddle-appen for telefonen: meldinger, kart og SOS med Waddle-gruppen. Kotlin-skjermene ligger her, men nettverkskoden i C++ ligger i ArneeMe/waddleos (`phone/cpp`), fordi den deles med T5-enhetene. CI sjekker ut waddleos ved siden av og bygger den med NDK. Lokalt peker `WADDLEOS` på en waddleos-mappe. Versjonen teller commits både her og i waddleos sin nettverkskode. Etter en endring i waddleos bygges appen på nytt med «Run workflow» eller neste push her. Bygget stopper hvis navnene på funksjonene i `Mesh.kt` ikke passer med C++-koden.
   - `propper/` (heter Ørepropper): styrer ørepropper uten produsentens app: støydemping, gjennomlytting eller normal, batteri og hva trykkene gjør. Hvert merke er en `Driver` (`Enhet.kt`) med egen fil: `Bw.kt` (Bowers & Wilkins, RPC over BLE), `Sennheiser.kt` (GAIA v3 over RFCOMM, Momentum True Wireless 3/4 og Momentum 4) og `Jabra.kt` (GNP over RFCOMM, Elite-serien som 75t). `Propper.kt` eier forbindelsen og køen, og `MainActivity.kt` tegner bare `Tilstand`, så skjermen kan endres uten å røre protokollene. Driverne sender bare kommandoer de kjenner, og farlige kommandoer (fastvare, tilbakestilling, avparing) er sperret. Notater om protokollene ligger i `protokoller/`. Andre parede enheter kan undersøkes uten å skrive noe til dem, som start på nye drivere (B&O har ingen kjent protokoll ennå).
-  - `hoyttalere/` (heter Høyttalere): styrer Bluesound-høyttalere på hjemmenettet. Se Høyttalere under.
+  - `hoyttalere/` (heter Høyttalere): styrer høyttalere fra Bluesound og Sonos på hjemmenettet. Se Høyttalere under.
   - `koder/` (heter Koder): engangskoder (TOTP) for innlogging i to trinn, uten nett. Se Koder under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
   - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. CI legger slike apper i `andre.json` på releasen, ikke i `apper.json`, fordi eldre Butikk krever `versjon` på alle apper i `apper.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
@@ -51,6 +51,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
 
 - Farger, avstand og fonter kommer fra `WaddleTokens` og `WaddleUi`. Ingen hex eller rå tall i UI. Unntaket er Attester, som bruker `AttestTokens` og `Attest`.
 - Oppdater designet med `~/Code/design/scripts/sync-app.sh android/felles`, og commit det som endrer seg.
+- Siden skal ikke hoppe når noe trykkes. `WaddleUi.screen` bytter innholdet på plass og beholder rullingen. Har skjermen flere sider eller faner, send med `page`, så starter en ny side øverst. Dra ned for å oppdatere er `WaddleUi.refreshable`. Dette er ikke lagt inn i arneeme/design ennå, så `sync-app.sh` vil overskrive det.
 - Aldri tegn pingvinen selv. Én per skjerm. Skaler med hele tall uten utjevning.
 - UI-tekst er norsk, kort og tørr. Knapper er verb.
 - Én app per ting. En ny app er en ny modul: kopier `build.gradle.kts` fra en annen app, bytt navn, legg den i `settings.gradle.kts` og `apper.json` med `ikon` og `farge`, og kjør `ikoner.py`.
@@ -194,14 +195,16 @@ Gjenstår:
 
 ## Høyttalere
 
-- Bluesound først. Sonos står på et annet nett og er ikke laget ennå.
+- `Merke` er grensesnittet mot et merke, med `Bluos` og `Sonos`. Porten i adressen avgjør hvilket: 1400 er Sonos.
 - `Bluos.kt` er BluOS-API-et: HTTP og XML på port 11000, uten innlogging, med `pyblu` som referanse. Bare private adresser godtas.
-- `Finn.kt` finner høyttalerne med mDNS (`_musc._tcp`). Svarer ingen på 4 sekunder, prøver den alle adressene i nettet. Adressen kan også skrives inn.
-- `Okt.kt` følger hver høyttaler med lang forespørsel på `/Status` så lenge appen vises, og husker adressene per MAC. Volumet sendes ett kall om gangen, og bare siste verdi.
-- `Side.kt` er felles for skjermene. Den tegner bare på nytt når noe er endret, og aldri mens en glider dras.
+- `Sonos.kt` er UPnP (SOAP) på port 1400, med `SoCo` som referanse. Én høyttaler kjenner alle i samme anlegg (`GetZoneGroupState`), så resten følger med. Høyttalere som er skjult i et par eller en hjemmekino, vises ikke. Favoritter som ikke er radio, legges bakerst i køen og spilles derfra, så køen ikke tømmes. Sonos har en innstilling som kan slå av UPnP, og da svarer ikke høyttaleren.
+- `Finn.kt` finner høyttalerne med mDNS (`_musc._tcp` og `_sonos._tcp`). Svarer ingen på 4 sekunder, prøver den alle adressene i nettet. Adressen kan også skrives inn.
+- `Okt.kt` følger hver høyttaler så lenge appen vises, BluOS med lang forespørsel og Sonos hvert andre sekund, og husker adressene per MAC eller UUID. Volumet sendes ett kall om gangen, og bare siste verdi.
+- `Side.kt` er felles for skjermene. Den tegner bare på nytt når noe er endret, og aldri mens fingeren er på skjermen. Boksen øverst i `SpillerActivity` har fast høyde, så ingenting flytter seg når kilden byttes.
 - Plateomslag hentes bare fra høyttaleren. Omslag som ligger på internett, vises ikke.
-- `BluosTest` bruker en falsk høyttaler. Ikke prøvd på en ekte ennå.
-- Ikke laget: Sonos, søk i musikk, køen, og flere spillere i samme boks (`_musp._tcp`).
+- Grupper går bare mellom høyttalere av samme merke.
+- `BluosTest` og `SonosTest` bruker falske høyttalere. Ikke prøvd på ekte ennå.
+- Ikke laget: søk i musikk, køen, og flere BluOS-spillere i samme boks (`_musp._tcp`).
 
 ## Koder
 

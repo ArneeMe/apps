@@ -5,9 +5,11 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -54,11 +56,11 @@ class SpillerActivity : Side() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent) = volumtast(Okt.spiller(adresse), keyCode) || super.onKeyDown(keyCode, event)
 
     private fun hentValg() {
-        Okt.hent({ Bluos.forvalg(adresse) }) {
+        Okt.hent({ Merke.av(adresse).forvalg(adresse) }) {
             forvalg = it
             vis()
         }
-        Okt.hent({ Bluos.innganger(adresse) }) {
+        Okt.hent({ Merke.av(adresse).innganger(adresse) }) {
             innganger = it
             vis()
         }
@@ -67,8 +69,10 @@ class SpillerActivity : Side() {
     private fun hentBilde(sti: String?) {
         if (sti == bildesti) return
         bildesti = sti
-        bilde = null
-        if (sti == null || !sti.startsWith("/")) return
+        if (sti == null || !sti.startsWith("/")) {
+            bilde = null
+            return
+        }
         Okt.hent({
             val data = Bluos.hent(adresse, sti, ventetid = 10_000)
             val mal = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -77,7 +81,7 @@ class SpillerActivity : Side() {
                 inSampleSize = maxOf(1, minOf(mal.outWidth, mal.outHeight) / 500)
             })
         }) {
-            if (sti == bildesti && it != null) {
+            if (sti == bildesti) {
                 bilde = it
                 vis()
             }
@@ -117,69 +121,72 @@ class SpillerActivity : Side() {
                 addView(ui.text(k, "Følger ${Okt.spiller(leder)?.navn ?: "en gruppe"}. Musikken styres derfra.", muted = true))
                 if (s.volum >= 0) addView(volum(s))
                 addView(ui.button(k, "Ta ut av gruppa") {
-                    Okt.gjor(s) {
-                        Bluos.fjern(leder, s.adresse)
-                        Thread.sleep(500)
-                    }
+                    Okt.gjor(s) { s.merke.fjern(leder, s.adresse) }
                 })
                 return@apply
             }
             hentBilde(status.bilde)
             addView(spiller(s, status))
             addView(grupper(s))
-            liste("Forvalg", forvalg, s)
+            liste(if (s.merke == Sonos) "Favoritter" else "Forvalg", forvalg, s)
             liste("Innganger", innganger, s)
             addView(ui.text(k, synk.modell, WaddleTokens.TEXT_SM, muted = true))
         }
     }
 
+    private fun synlig(v: View, synlig: Boolean) = v.apply { visibility = if (synlig) View.VISIBLE else View.INVISIBLE }
+
     private fun spiller(s: Spiller, status: Status) = WaddleUi.box(this).apply {
         val ui = WaddleUi
         val k = this@SpillerActivity
-        bilde?.let { b ->
-            addView(ImageView(k).apply {
-                setImageBitmap(b)
-                adjustViewBounds = true
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                maxHeight = ui.dp(k, 280)
+        val side = ui.dp(k, 240)
+        addView(FrameLayout(k).apply {
+            val b = bilde
+            addView(if (b != null) ImageView(k).apply { setImageBitmap(b) } else ui.icon(k, "music", 48, ui.palette(k).border), FrameLayout.LayoutParams(if (b != null) side else ui.dp(k, 48), if (b != null) side else ui.dp(k, 48), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, side))
+        val linjer = status.linjer.ifEmpty { listOf("Spiller ikke") }
+        repeat(3) { i ->
+            addView(ui.text(k, linjer.getOrElse(i) { " " }, if (i == 0) WaddleTokens.TEXT_LG else WaddleTokens.TEXT_BASE, bold = i == 0, muted = i > 0).apply {
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
             })
         }
-        if (status.linjer.isEmpty()) addView(ui.text(k, "Spiller ikke", muted = true))
-        status.linjer.forEachIndexed { i, t -> addView(ui.text(k, t, if (i == 0) WaddleTokens.TEXT_LG else WaddleTokens.TEXT_BASE, bold = i == 0, muted = i > 0)) }
-        if (status.lengde > 0) {
-            if (status.kanSpole) addView(glider(status.lengde, s.sekunder(), "Spol", { tid?.text = klokke(it, status.lengde) }) { sek ->
-                Okt.gjor(s) { Bluos.hent(s.adresse, "/Play", "seek" to "$sek") }
-            }.also { linje = it })
-            addView(ui.text(k, klokke(s.sekunder(), status.lengde), WaddleTokens.TEXT_SM, muted = true).also { tid = it })
-        }
+        val harLengde = status.lengde > 0
+        addView(synlig(glider(maxOf(1, status.lengde), s.sekunder(), "Spol", { tid?.text = klokke(it, status.lengde) }) { sek ->
+            Okt.gjor(s) { s.merke.spol(s.adresse, sek) }
+        }.also {
+            it.isEnabled = status.kanSpole
+            linje = it
+        }, harLengde))
+        addView(synlig(ui.text(k, klokke(s.sekunder(), status.lengde), WaddleTokens.TEXT_SM, muted = true).also { tid = it }, harLengde))
         addView(ui.row(k, WaddleTokens.SPACE_4).apply {
             gravity = Gravity.CENTER
-            status.forrige?.let { sti -> addView(knapp(k, "chevron-left", "Forrige") { Okt.gjor(s) { Bluos.hent(s.adresse, sti) } }) }
+            addView(synlig(knapp(k, "chevron-left", "Forrige") { Okt.gjor(s) { s.merke.hopp(s.adresse, status.forrige!!) } }, status.forrige != null))
             addView(knapp(k, if (status.spiller) "pause" else "play", if (status.spiller) "Pause" else "Spill", 48) {
-                Okt.gjor(s) { Bluos.hent(s.adresse, if (status.spiller) "/Pause" else "/Play") }
+                Okt.gjor(s) { if (status.spiller) s.merke.pause(s.adresse) else s.merke.spill(s.adresse) }
             })
-            status.neste?.let { sti -> addView(knapp(k, "chevron-right", "Neste") { Okt.gjor(s) { Bluos.hent(s.adresse, sti) } }) }
+            addView(synlig(knapp(k, "chevron-right", "Neste") { Okt.gjor(s) { s.merke.hopp(s.adresse, status.neste!!) } }, status.neste != null))
         })
         if (s.volum >= 0) addView(volum(s))
         addView(ui.divider(k))
-        if (!status.direkte && !status.inngang) {
-            addView(Deler.verdi(k, "Bland", if (status.stokk) "På" else "Av") {
-                Okt.gjor(s) { Bluos.hent(s.adresse, "/Shuffle", "state" to if (status.stokk) "0" else "1") }
-            })
-            addView(Deler.verdi(k, "Gjenta", listOf("Køen", "Sporet").getOrElse(status.gjenta) { "Av" }) {
+        addView(Deler.verdi(k, "Bland", if (!status.kanBlande) "Ikke her" else if (status.stokk) "På" else "Av", if (!status.kanBlande) null else {
+            { Okt.gjor(s) { s.merke.stokk(s.adresse, status, !status.stokk) } }
+        }))
+        addView(Deler.verdi(k, "Gjenta", if (!status.kanBlande) "Ikke her" else listOf("Køen", "Sporet").getOrElse(status.gjenta) { "Av" }, if (!status.kanBlande) null else {
+            {
                 val neste = mapOf(2 to 0, 0 to 1)[status.gjenta] ?: 2
-                Okt.gjor(s) { Bluos.hent(s.adresse, "/Repeat", "state" to "$neste") }
-            })
-        }
+                Okt.gjor(s) { s.merke.gjenta(s.adresse, status, neste) }
+            }
+        }))
         addView(Deler.verdi(k, "Slå av etter", if (status.soving > 0) "${status.soving} min" else "Av") {
-            Okt.gjor(s) { Bluos.hent(s.adresse, "/Sleep") }
+            Okt.gjor(s) { s.merke.sov(s.adresse, status) }
         })
     }
 
     private fun grupper(s: Spiller): View {
         val ui = WaddleUi
         val k = this
-        val andre = Okt.alle().filter { it.adresse != s.adresse }
+        val andre = Okt.alle().filter { it.adresse != s.adresse && it.merke == s.merke }
         if (andre.isEmpty()) return View(k).apply { visibility = View.GONE }
         return ui.box(k).apply {
             addView(ui.text(k, "Spill også på", WaddleTokens.TEXT_LG, bold = true))
@@ -200,7 +207,7 @@ class SpillerActivity : Side() {
             addView(ui.text(k, tittel, WaddleTokens.TEXT_LG, bold = true))
             valg.forEach { v ->
                 addView(Deler.klikkbar(ui.listRow(k, v.navn, iconName = "play")) {
-                    Okt.gjor(s) { Bluos.hent(s.adresse, v.sti, v.param) }
+                    Okt.gjor(s) { s.merke.velg(s.adresse, v) }
                 })
             }
         })

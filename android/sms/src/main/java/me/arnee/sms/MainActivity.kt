@@ -191,7 +191,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        ui.screen(this, innhold)
+        ui.screen(this, innhold, visArkiv)
     }
 
     override fun onBackPressed() {

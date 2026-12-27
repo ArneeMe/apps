@@ -1,14 +1,21 @@
 package me.arnee.design
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.Button
@@ -16,6 +23,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.abs
 
 object WaddleUi {
     class Palette(val bg: Int, val surface: Int, val border: Int, val text: Int, val muted: Int, val accent: Int, val onAccent: Int)
@@ -121,10 +129,114 @@ object WaddleUi {
             addView(lines, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-    fun screen(activity: Activity, content: View) {
+    private class Screen(context: Context) : ScrollView(context) {
+        var page: Any? = null
+        var onRefresh: (() -> Unit)? = null
+        private var refreshing = false
+        private var pulling = false
+        private var startX = 0f
+        private var startY = 0f
+        private var offset = 0f
+        private var animator: ValueAnimator? = null
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val rest = dp(context, WaddleTokens.SPACE_12).toFloat()
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette(context).muted
+            typeface = font(context)
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, WaddleTokens.TEXT_SM, resources.displayMetrics)
+            textAlign = Paint.Align.CENTER
+        }
+
+        fun refreshing(value: Boolean) {
+            if (refreshing == value) return
+            refreshing = value
+            if (!pulling) slide(if (value) rest else 0f)
+        }
+
+        private fun move(value: Float) {
+            offset = value
+            getChildAt(0)?.translationY = value
+            invalidate()
+        }
+
+        private fun slide(to: Float) {
+            animator?.cancel()
+            animator = ValueAnimator.ofFloat(offset, to).apply {
+                duration = WaddleTokens.MOTION_BASE
+                addUpdateListener { move(it.animatedValue as Float) }
+                start()
+            }
+        }
+
+        override fun onViewAdded(child: View) {
+            super.onViewAdded(child)
+            child.translationY = offset
+        }
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            val refresh = onRefresh ?: return super.dispatchTouchEvent(e)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = e.x
+                    startY = e.y
+                    pulling = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val y = e.y - startY
+                    if (scrollY > 0 && !pulling) {
+                        startX = e.x
+                        startY = e.y
+                    } else if (!pulling && !refreshing && y > slop && y > abs(e.x - startX)) {
+                        pulling = true
+                        animator?.cancel()
+                        val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                        super.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                    }
+                    if (pulling) {
+                        move((y - slop).coerceIn(0f, rest * 4) / 2)
+                        return true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pulling) {
+                    pulling = false
+                    val chosen = e.actionMasked == MotionEvent.ACTION_UP && offset >= rest
+                    if (chosen) refreshing = true
+                    slide(if (chosen) rest else 0f)
+                    if (chosen) refresh()
+                    return true
+                }
+            }
+            return pulling || super.dispatchTouchEvent(e)
+        }
+
+        override fun dispatchDraw(canvas: Canvas) {
+            super.dispatchDraw(canvas)
+            if (offset <= 0f) return
+            val value = if (refreshing) "Oppdaterer" else if (offset >= rest) "Slipp for å oppdatere" else "Dra ned for å oppdatere"
+            label.alpha = (255 * minOf(1f, offset / rest)).toInt()
+            canvas.drawText(value, width / 2f, paddingTop + offset / 2, label)
+        }
+    }
+
+    fun refreshable(activity: Activity, refreshing: Boolean, onRefresh: () -> Unit) {
+        val screen = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? Screen ?: return
+        screen.onRefresh = onRefresh
+        screen.refreshing(refreshing)
+    }
+
+    fun screen(activity: Activity, content: View, page: Any? = null) {
         val p = palette(activity)
+        (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? Screen)?.let { old ->
+            old.removeAllViews()
+            old.addView(content)
+            if (old.page != page) old.scrollTo(0, 0)
+            old.page = page
+            return
+        }
         val pad = dp(activity, WaddleTokens.SPACE_4)
-        val scroll = ScrollView(activity).apply {
+        val scroll = Screen(activity).apply {
+            this.page = page
             setBackgroundColor(p.bg)
             addView(content)
             setPadding(pad, pad, pad, pad)

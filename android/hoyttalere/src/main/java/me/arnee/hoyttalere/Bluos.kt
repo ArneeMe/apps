@@ -24,14 +24,11 @@ data class Status(
     val stokk: Boolean,
     val gjenta: Int,
     val soving: Int,
-    val tjeneste: String,
-    val direkte: Boolean,
-    val handlinger: Map<String, String>,
+    val neste: String?,
+    val forrige: String?,
+    val kanBlande: Boolean,
 ) {
     val spiller get() = tilstand == "play" || tilstand == "stream" || tilstand == "connecting"
-    val inngang get() = tjeneste == "Capture"
-    val neste get() = if (direkte) handlinger["skip"] else if (inngang) null else "/Skip"
-    val forrige get() = if (direkte) handlinger["back"] else if (inngang) null else "/Back"
 }
 
 data class Synk(
@@ -43,12 +40,52 @@ data class Synk(
     val dempet: Boolean,
     val leder: String?,
     val folgere: List<String>,
+    val andre: List<String> = emptyList(),
 )
 
 data class Valg(val navn: String, val sti: String, val param: Pair<String, String>)
 
-object Bluos {
+interface Merke {
+    val navn: String
+    val port: Int
+    fun status(adresse: String, etag: String?): Status
+    fun synk(adresse: String): Synk
+    fun forvalg(adresse: String): List<Valg>
+    fun innganger(adresse: String): List<Valg>
+    fun velg(adresse: String, valg: Valg)
+    fun spill(adresse: String)
+    fun pause(adresse: String)
+    fun hopp(adresse: String, sti: String)
+    fun spol(adresse: String, sekunder: Int)
+    fun volum(adresse: String, niva: Int)
+    fun demp(adresse: String, pa: Boolean)
+    fun stokk(adresse: String, status: Status, pa: Boolean)
+    fun gjenta(adresse: String, status: Status, verdi: Int)
+    fun sov(adresse: String, status: Status)
+    fun leggTil(leder: String, folger: String)
+    fun fjern(leder: String, folger: String)
+
+    companion object {
+        val ALLE = listOf(Bluos, Sonos)
+
+        fun av(adresse: String) = if (adresse.endsWith(":${Sonos.port}")) Sonos else Bluos
+    }
+}
+
+internal fun xml(data: ByteArray, navn: String): Element {
+    val rot = try {
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(data)).documentElement
+    } catch (e: org.xml.sax.SAXException) {
+        throw IOException("Uventet svar", e)
+    }
+    if (rot?.tagName?.substringAfter(":") != navn) throw IOException("Uventet svar")
+    return rot
+}
+
+object Bluos : Merke {
     const val PORT = 11000
+    override val navn = "Bluesound"
+    override val port = PORT
 
     fun adresse(tekst: String): String? {
         val t = tekst.trim().removePrefix("http://").removeSuffix("/")
@@ -78,36 +115,50 @@ object Bluos {
         }
     }
 
-    fun status(adresse: String, etag: String? = null, vent: Int = 10): Status =
+    fun status(adresse: String, etag: String?, vent: Int): Status =
         if (etag == null) lesStatus(hent(adresse, "/Status"))
         else lesStatus(hent(adresse, "/Status", "timeout" to "$vent", "etag" to etag, ventetid = (vent + 5) * 1_000))
 
-    fun synk(adresse: String, ventetid: Int = 5_000) = lesSynk(hent(adresse, "/SyncStatus", ventetid = ventetid), adresse)
+    override fun status(adresse: String, etag: String?) = status(adresse, etag, 10)
 
-    fun forvalg(adresse: String) = lesForvalg(hent(adresse, "/Presets"))
+    override fun synk(adresse: String) = lesSynk(hent(adresse, "/SyncStatus"), adresse)
 
-    fun innganger(adresse: String) = lesInnganger(hent(adresse, "/RadioBrowse", "service" to "Capture"))
+    override fun forvalg(adresse: String) = lesForvalg(hent(adresse, "/Presets"))
 
-    fun volum(adresse: String, niva: Int) = hent(adresse, "/Volume", "level" to "${niva.coerceIn(0, 100)}", "tell_slaves" to "0")
+    override fun innganger(adresse: String) = lesInnganger(hent(adresse, "/RadioBrowse", "service" to "Capture"))
 
-    fun demp(adresse: String, pa: Boolean) = hent(adresse, "/Volume", "mute" to if (pa) "1" else "0", "tell_slaves" to "0")
+    override fun velg(adresse: String, valg: Valg) = kjor(adresse, valg.sti, valg.param)
 
-    private fun gruppe(leder: String, sti: String, folger: String) =
-        hent(leder, sti, "slave" to folger.substringBeforeLast(":"), "port" to folger.substringAfterLast(":"), ventetid = 15_000)
+    override fun spill(adresse: String) = kjor(adresse, "/Play")
 
-    fun leggTil(leder: String, folger: String) = gruppe(leder, "/AddSlave", folger)
+    override fun pause(adresse: String) = kjor(adresse, "/Pause")
 
-    fun fjern(leder: String, folger: String) = gruppe(leder, "/RemoveSlave", folger)
+    override fun hopp(adresse: String, sti: String) = kjor(adresse, sti)
 
-    private fun rot(data: ByteArray, navn: String): Element {
-        val rot = try {
-            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(data)).documentElement
-        } catch (e: org.xml.sax.SAXException) {
-            throw IOException("Uventet svar", e)
-        }
-        if (rot?.tagName != navn) throw IOException("Uventet svar")
-        return rot
+    override fun spol(adresse: String, sekunder: Int) = kjor(adresse, "/Play", "seek" to "$sekunder")
+
+    override fun volum(adresse: String, niva: Int) = kjor(adresse, "/Volume", "level" to "${niva.coerceIn(0, 100)}", "tell_slaves" to "0")
+
+    override fun demp(adresse: String, pa: Boolean) = kjor(adresse, "/Volume", "mute" to if (pa) "1" else "0", "tell_slaves" to "0")
+
+    override fun stokk(adresse: String, status: Status, pa: Boolean) = kjor(adresse, "/Shuffle", "state" to if (pa) "1" else "0")
+
+    override fun gjenta(adresse: String, status: Status, verdi: Int) = kjor(adresse, "/Repeat", "state" to "$verdi")
+
+    override fun sov(adresse: String, status: Status) = kjor(adresse, "/Sleep")
+
+    private fun kjor(adresse: String, sti: String, vararg param: Pair<String, String>) {
+        hent(adresse, sti, *param)
     }
+
+    private fun gruppe(leder: String, sti: String, folger: String) {
+        hent(leder, sti, "slave" to folger.substringBeforeLast(":"), "port" to folger.substringAfterLast(":"), ventetid = 15_000)
+        Thread.sleep(500)
+    }
+
+    override fun leggTil(leder: String, folger: String) = gruppe(leder, "/AddSlave", folger)
+
+    override fun fjern(leder: String, folger: String) = gruppe(leder, "/RemoveSlave", folger)
 
     private fun Element.barn(navn: String): List<Element> =
         (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }.filter { it.tagName == navn }
@@ -117,8 +168,11 @@ object Bluos {
     private fun Element.tall(navn: String) = tekst(navn).toDoubleOrNull()?.toInt()
 
     fun lesStatus(data: ByteArray): Status {
-        val s = rot(data, "status")
+        val s = xml(data, "status")
         fun linje(tittel: String, reserve: String) = s.tekst(tittel).ifEmpty { s.tekst(reserve) }
+        val direkte = s.barn("streamUrl").isNotEmpty()
+        val inngang = s.tekst("service") == "Capture"
+        val handlinger = s.barn("actions").flatMap { it.barn("action") }.filter { it.getAttribute("url").startsWith("/") }.associate { it.getAttribute("name") to it.getAttribute("url") }
         return Status(
             etag = s.getAttribute("etag"),
             tilstand = s.tekst("state"),
@@ -132,14 +186,14 @@ object Bluos {
             stokk = s.tekst("shuffle") == "1",
             gjenta = s.tall("repeat") ?: 2,
             soving = s.tall("sleep") ?: 0,
-            tjeneste = s.tekst("service"),
-            direkte = s.barn("streamUrl").isNotEmpty(),
-            handlinger = s.barn("actions").flatMap { it.barn("action") }.filter { it.getAttribute("url").startsWith("/") }.associate { it.getAttribute("name") to it.getAttribute("url") },
+            neste = if (direkte) handlinger["skip"] else if (inngang) null else "/Skip",
+            forrige = if (direkte) handlinger["back"] else if (inngang) null else "/Back",
+            kanBlande = !direkte && !inngang,
         )
     }
 
     fun lesSynk(data: ByteArray, adresse: String): Synk {
-        val s = rot(data, "SyncStatus")
+        val s = xml(data, "SyncStatus")
         return Synk(
             adresse = adresse,
             mac = s.getAttribute("mac").ifEmpty { adresse },
@@ -152,9 +206,9 @@ object Bluos {
         )
     }
 
-    fun lesForvalg(data: ByteArray) = rot(data, "presets").barn("preset").map { Valg(it.getAttribute("name"), "/Preset", "id" to it.getAttribute("id")) }
+    fun lesForvalg(data: ByteArray) = xml(data, "presets").barn("preset").map { Valg(it.getAttribute("name"), "/Preset", "id" to it.getAttribute("id")) }
 
-    fun lesInnganger(data: ByteArray) = rot(data, "radiotime").barn("item").filter { it.getAttribute("URL").isNotEmpty() }.map {
+    fun lesInnganger(data: ByteArray) = xml(data, "radiotime").barn("item").filter { it.getAttribute("URL").isNotEmpty() }.map {
         Valg(it.getAttribute("text").ifEmpty { it.getAttribute("id") }, "/Play", "url" to URLDecoder.decode(it.getAttribute("URL").replace("+", "%2B"), "UTF-8"))
     }
 }

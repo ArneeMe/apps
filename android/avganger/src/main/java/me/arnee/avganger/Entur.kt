@@ -52,15 +52,15 @@ object Entur {
     private const val FELT = "expectedDepartureTime aimedDepartureTime realtime cancellation quay { publicCode } destinationDisplay { frontText } serviceJourney { line { publicCode transportMode } } situations { summary { language value } }"
 
     fun avganger(id: String): List<Avgang> {
-        val sporring = """{ stopPlace(id: "$id") { neste: estimatedCalls(numberOfDepartures: 10, includeCancelledTrips: true) { $FELT } linjer: estimatedCalls(numberOfDepartures: 100, numberOfDeparturesPerLineAndDestinationDisplay: 3, timeRange: 7200) { $FELT } } }"""
+        val sporring = """{ stopPlace(id: "$id") { estimatedCalls(numberOfDepartures: 20, includeCancelledTrips: true) { $FELT } } }"""
         val svar = hent("https://api.entur.io/journey-planner/v3/graphql", JSONObject().put("query", sporring).toString())
         return les(svar.getJSONObject("data").getJSONObject("stopPlace"))
     }
 
-    fun les(stopp: JSONObject): List<Avgang> = listOf("neste", "linjer").flatMap { del ->
-        val kall = stopp.getJSONArray(del)
-        (0 until kall.length()).map { avgang(kall.getJSONObject(it)) }
-    }.distinctBy { listOf(it.linje, it.mot, it.planlagt, it.plattform) }.sortedBy { it.avreise }
+    fun les(stopp: JSONObject): List<Avgang> {
+        val kall = stopp.getJSONArray("estimatedCalls")
+        return (0 until kall.length()).map { avgang(kall.getJSONObject(it)) }.sortedBy { it.avreise }
+    }
 
     private fun tid(k: JSONObject, felt: String) = OffsetDateTime.parse(k.getString(felt)).toInstant().toEpochMilli()
 
@@ -84,8 +84,6 @@ object Entur {
             },
         )
     }
-
-    fun linjer(avganger: List<Avgang>): List<List<Avgang>> = avganger.filter { !it.innstilt }.groupBy { it.linje to it.mot }.values.map { it.take(3) }
 
     private fun posisjon(id: String): Pair<Double, Double> {
         val svar = hent("https://api.entur.io/journey-planner/v3/graphql", JSONObject().put("query", """{ stopPlace(id: "$id") { latitude longitude } }""").toString())

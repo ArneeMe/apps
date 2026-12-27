@@ -235,7 +235,7 @@ class MainActivity : Activity() {
             }
             if (fane != "tastatur") addView(ui.text(k, if (Data.innstilling(k, "trykk", "ring") == "ring") "Trykk for å ringe. Hold inne for å endre nummeret først." else "Trykk for å legge nummeret i tastaturet.", WaddleTokens.TEXT_SM, muted = true))
             if (fane == "kontakter") addView(ui.text(k, "Trykk på stjerna for å legge kontakten øverst på tastaturet.", WaddleTokens.TEXT_SM, muted = true))
-        })
+        }, fane)
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.ScrollView)?.isFillViewport = true
         Deler.tastatur(this)
     }
