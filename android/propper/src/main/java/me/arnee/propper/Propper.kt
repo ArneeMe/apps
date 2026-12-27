@@ -450,10 +450,10 @@ object Propper {
     }
 
     private fun klar(g: BluetoothGatt) {
-        g.services.forEach { sv -> logg("tjeneste ${sv.uuid}: ${sv.characteristics.joinToString { "${it.uuid.toString().take(8)}(${it.properties})" }}") }
+        g.services.forEach { sv -> logg("tjeneste ${sv.uuid}: ${sv.characteristics.joinToString { "${it.uuid}#${"%02x".format(it.instanceId)}(${it.properties})" }}") }
         val t = driver?.transport as? Transport.Ble ?: return prov()
         val alle = g.services.flatMap { it.characteristics }
-        val c = alle.firstOrNull { it.uuid == t.skriv } ?: return prov()
+        val c = alle.firstOrNull { it.uuid == t.skriv } ?: t.skrivHandle?.let { h -> alle.firstOrNull { it.instanceId == h } } ?: return prov()
         hoved.removeCallbacks(tidsavbrudd)
         kar = c
         koblet = true
@@ -462,6 +462,7 @@ object Propper {
         tilstand.adresse = valgt(app)?.adresse ?: ""
         hoved.postDelayed({ if (koblet) igjen = 0 }, 10_000)
         t.les.forEach { u -> alle.firstOrNull { it.uuid == u }?.let { varsle(it) } }
+        t.lesHandles.forEach { h -> alle.firstOrNull { it.instanceId == h && it.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0 }?.let { varsle(it) } }
         driver?.let { dr ->
             send(dr.start(tilstand))
             venter?.let { send(dr.settModus(tilstand, it)) }

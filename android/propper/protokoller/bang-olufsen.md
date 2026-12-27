@@ -247,3 +247,24 @@ start `7E` and end `7E` with a CRC, they may be HDLC (yahdlc framing). [I]
 ```
 
 Til sammenligning har B&W Pi8 de samme Qualcomm-tjenestene `eb04`–`eb07`, iAP2 (`00000000-deca-fade-deca-deafdecacaff`) og ingen `931c7e8a`. Kandidaten for B&O-styring er derfor `931c7e8a…` over RFCOMM, eller `eb04`–`eb07`. Neste steg er en HCI-logg fra B&O-appen.
+
+## Første spor fra en filtrert HCI-logg (Beoplay EX, 2026-12-27)
+
+Loggen var Androids filtrerte `btsnooz` (pakker kuttet etter 15–17 byte), men viste dette på en BLE-forbindelse mens B&O-appen ble brukt (støydemping → gjennomlytting → av):
+
+```
+→ ATT Write Request  handle 0x0049  10 00
+→ ATT Write Request  handle 0x0049  10 01
+→ ATT Write Request  handle 0x0049  10 02
+→ ATT Write Request  handle 0x0058  00 00 01 …   (kvitteres med notify på 0x0058)
+→ ATT Write Request  handle 0x004c  23 12 d9 …   (kuttet)
+→ ATT Write Request  handle 0x0049  10 01
+→ ATT Write Request  handle 0x0049  10 00
+→ ATT Write Request  handle 0x0049  01
+→ ATT Read           handle 0x0049  → 03 00 00 00
+← ATT Notify         handle 0x0049  03 00 00
+← ATT Notify         handle 0x0055  4c 02 / 4b 02 …  (synker sakte, trolig batteri)
+← ATT Notify         handle 0x005e  01 03 00
+```
+
+Antakelse i `Bo.kt`: `10 00` = støydemping, `10 01` = gjennomlytting, `10 02` = av, skrevet til karakteristikken med handle 0x49. Ingen RFCOMM-trafikk på `931c7e8a` ble sett. UUID-ene til karakteristikkene står i appens logg etter første tilkobling.

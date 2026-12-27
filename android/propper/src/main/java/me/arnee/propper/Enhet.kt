@@ -26,7 +26,7 @@ class Tilstand {
 }
 
 sealed class Transport {
-    class Ble(val skriv: UUID, val les: List<UUID>, val sok: Boolean) : Transport()
+    class Ble(val skriv: UUID?, val les: List<UUID>, val sok: Boolean, val skrivHandle: Int? = null, val lesHandles: List<Int> = emptyList()) : Transport()
     class Rfcomm(val tjeneste: UUID) : Transport()
 }
 
