@@ -59,7 +59,7 @@ class MainActivity : Side() {
         val ui = WaddleUi
         val k = this@MainActivity
         addView(ui.row(k).apply {
-            addView(ui.text(k, if (s.sykkel) s.navn.substringBeforeLast(", ") else s.navn, WaddleTokens.TEXT_LG, bold = true), fyll())
+            addView(ui.text(k, s.navn.substringBeforeLast(", "), WaddleTokens.TEXT_LG, bold = true), fyll())
             when {
                 redigerer -> {
                     addView(pil(false, s, plass > 0))

@@ -21,7 +21,7 @@ class StoppActivity : Side() {
         val pa = Data.harSykler(stopp)
         val liste = Data.avganger(stopp)
         return ui.column(k, WaddleTokens.SPACE_6).apply {
-            addView(Deler.tittel(k, intent.getStringExtra("navn").orEmpty().substringBefore(",")))
+            addView(Deler.tittel(k, intent.getStringExtra("navn").orEmpty().substringBeforeLast(", ")))
             addView(ui.box(k).apply {
                 when {
                     liste.isNullOrEmpty() && stopp in Data.feil -> addView(ui.text(k, "Fikk ikke hentet avganger. Sjekk nettet, og dra ned for å prøve igjen.", muted = true))
