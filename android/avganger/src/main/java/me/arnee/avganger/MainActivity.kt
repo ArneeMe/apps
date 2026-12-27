@@ -5,10 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
@@ -27,6 +35,14 @@ class MainActivity : Activity() {
     private var sokTekst = ""
     private var sokMelding: String? = null
     private var redigerer = false
+    private val utvidet = mutableSetOf<String>()
+    private val hoved = Handler(Looper.getMainLooper())
+    private val tikk = object : Runnable {
+        override fun run() {
+            if (!redigerer && stopp().isNotEmpty()) oppdater()
+            hoved.postDelayed(this, 30_000)
+        }
+    }
 
     private fun lager() = getSharedPreferences("avganger", Context.MODE_PRIVATE)
 
@@ -70,7 +86,7 @@ class MainActivity : Activity() {
                 json.keys().asSequence().associateWith { id ->
                     val liste = json.getJSONArray(id)
                     (0 until liste.length()).map { liste.getJSONObject(it) }
-                        .map { Avgang(it.getString("linje"), it.getString("mot"), it.getLong("avreise"), it.getBoolean("sanntid")) }
+                        .map { Avgang(it.getString("linje"), it.getString("mot"), it.getLong("avreise"), it.getBoolean("sanntid"), it.optLong("planlagt", it.getLong("avreise")), it.optBoolean("innstilt"), it.optString("plattform"), it.optBoolean("tog")) }
                         .filter { it.avreise >= na }
                 }.filterValues { it.isNotEmpty() }
             }.getOrNull() ?: return@Thread
@@ -91,7 +107,7 @@ class MainActivity : Activity() {
         skriver.execute {
             val json = JSONObject()
             kopi.forEach { (id, liste) ->
-                json.put(id, JSONArray(liste.map { JSONObject().put("linje", it.linje).put("mot", it.mot).put("avreise", it.avreise).put("sanntid", it.sanntid) }))
+                json.put(id, JSONArray(liste.map { JSONObject().put("linje", it.linje).put("mot", it.mot).put("avreise", it.avreise).put("sanntid", it.sanntid).put("planlagt", it.planlagt).put("innstilt", it.innstilt).put("plattform", it.plattform).put("tog", it.tog) }))
             }
             runCatching { fil().writeText(json.toString()) }
         }
@@ -100,6 +116,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         oppdater()
+        hoved.postDelayed(tikk, 30_000)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        hoved.removeCallbacks(tikk)
     }
 
     private fun oppdater() {
@@ -138,6 +160,88 @@ class MainActivity : Activity() {
                 vis()
             }
         }.start()
+    }
+
+    private fun full() = lager().getBoolean("full", true)
+
+    private fun visning() = WaddleUi.row(this).apply {
+        listOf(false to "Kjapt", true to "Fullt").forEach { (full, navn) ->
+            addView(WaddleUi.button(this@MainActivity, navn, primary = full() == full) {
+                lager().edit().putBoolean("full", full).apply()
+                vis()
+            }.apply { isSelected = full() == full }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+    }
+
+    private fun klokke(tid: Long) = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(tid).atZone(ZoneId.systemDefault()))
+
+    private fun linje(tekst: String) = WaddleUi.text(this, tekst, bold = true)
+
+    private fun linjebredde() = LinearLayout.LayoutParams(WaddleUi.dp(this, WaddleTokens.SPACE_12), LinearLayout.LayoutParams.WRAP_CONTENT)
+
+    private fun fyll() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+
+    private fun fullRad(a: Avgang) = WaddleUi.row(this, WaddleTokens.SPACE_3).apply {
+        val ui = WaddleUi
+        val k = this@MainActivity
+        gravity = Gravity.TOP
+        addView(linje(a.linje), linjebredde())
+        addView(ui.column(k, WaddleTokens.SPACE_1).apply {
+            addView(ui.text(k, a.mot, muted = a.innstilt))
+            addView(ui.text(k, listOfNotNull(
+                klokke(if (a.innstilt) a.planlagt else a.avreise),
+                a.plattform.ifEmpty { null }?.let { if (a.tog) "spor $it" else "plattform $it" },
+                if (a.innstilt || a.forsinket == 0) null else if (a.forsinket > 0) "${a.forsinket} min forsinket" else "${-a.forsinket} min for tidlig",
+            ).joinToString(", "), WaddleTokens.TEXT_SM, muted = true))
+        }, fyll())
+        addView(ui.text(k, if (a.innstilt) "Innstilt" else tid(a.minutter), bold = a.innstilt, muted = !a.sanntid && !a.innstilt))
+    }
+
+    private fun kjappRad(neste: List<Avgang>) = WaddleUi.row(this, WaddleTokens.SPACE_1).apply {
+        val ui = WaddleUi
+        val k = this@MainActivity
+        addView(linje(neste[0].linje), linjebredde())
+        addView(ui.text(k, neste[0].mot).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        }, fyll())
+        repeat(3) { i ->
+            val a = neste.getOrNull(i)
+            addView(ui.text(k, if (a == null) "" else if (a.minutter <= 0) "nå" else "${a.minutter}", bold = i == 0, muted = a?.sanntid == false).apply {
+                gravity = Gravity.END
+            }, LinearLayout.LayoutParams(ui.dp(k, WaddleTokens.SPACE_8), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        contentDescription = "${neste[0].linje} ${neste[0].mot}, ${neste.joinToString(", ") { tid(it.minutter) }}"
+    }
+
+    private fun LinearLayout.kjapt(id: String, liste: List<Avgang>) {
+        val linjer = Entur.linjer(liste)
+        val vises = if (id in utvidet) linjer else linjer.take(LINJER)
+        addView(WaddleUi.text(this@MainActivity, "min", WaddleTokens.TEXT_SM, muted = true).apply { gravity = Gravity.END })
+        vises.forEach { addView(kjappRad(it)) }
+        if (linjer.size > LINJER) addView(WaddleUi.button(this@MainActivity, if (id in utvidet) "Vis færre" else "Vis alle ${linjer.size}") {
+            if (!utvidet.remove(id)) utvidet.add(id)
+            vis()
+        })
+    }
+
+    private fun LinearLayout.fullt(liste: List<Avgang>) {
+        val neste = liste.take(10)
+        neste.forEach { addView(fullRad(it)) }
+        neste.flatMap { a -> a.avvik.map { it to a.linje } }.groupBy({ it.first }, { it.second }).entries.take(3).forEach { (tekst, linjer) ->
+            addView(WaddleUi.listRow(this@MainActivity, tekst, "Linje ${linjer.distinct().joinToString(", ")}", iconName = "square-alert"))
+        }
+    }
+
+    private fun kjappeSykler(id: String): TextView {
+        val liste = sykler[id]
+        val s = liste?.firstOrNull { it.sykler > 0 }
+        return WaddleUi.text(this, when {
+            id in sykkelfeil -> "Fikk ikke hentet bysykler."
+            liste == null -> "Henter bysykler"
+            s == null -> "Ingen ledige bysykler innen ${Bysykkel.RADIUS} m."
+            else -> "${if (s.sykler == 1) "1 bysykkel" else "${s.sykler} bysykler"} på ${s.navn}, ${s.meter} m"
+        }, WaddleTokens.TEXT_SM, muted = s == null)
     }
 
     private fun tid(minutter: Long) = when {
@@ -208,6 +312,7 @@ class MainActivity : Activity() {
                 sokMelding = null
                 vis()
             })
+            if (stopp().isNotEmpty() && !redigerer) addView(visning())
             stopp().forEach { s ->
                 addView(ui.box(k).apply {
                     val pa = s.id in medSykler()
@@ -222,21 +327,16 @@ class MainActivity : Activity() {
                             Deler.klikkbar(this) { velgSykler(s.id) }
                         })
                     })
-                    val liste = avganger[s.id]
+                    val liste = avganger[s.id]?.filter { it.avreise > System.currentTimeMillis() - 30_000 }
                     if (s.id in fraLager && s.id !in feil) addView(ui.text(k, "Oppdaterer", muted = true))
                     when {
                         s.id in feil -> addView(ui.text(k, "Fikk ikke hentet avganger. Sjekk nettet og trykk Oppdater.", muted = true))
                         liste == null -> addView(ui.text(k, "Henter", muted = true))
                         liste.isEmpty() -> addView(ui.text(k, "Ingen avganger nå.", muted = true))
-                        else -> liste.forEach { a ->
-                            addView(ui.row(k, WaddleTokens.SPACE_3).apply {
-                                addView(ui.text(k, a.linje, bold = true), LinearLayout.LayoutParams(WaddleUi.dp(k, WaddleTokens.SPACE_12), LinearLayout.LayoutParams.WRAP_CONTENT))
-                                addView(ui.text(k, a.mot), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                                addView(ui.text(k, tid(a.minutter), muted = !a.sanntid))
-                            })
-                        }
+                        full() -> fullt(liste)
+                        else -> kjapt(s.id, liste)
                     }
-                    if (pa) addView(bysykler(s.id))
+                    if (pa) addView(if (full()) bysykler(s.id) else kjappeSykler(s.id))
                     if (redigerer) addView(ui.button(k, "Fjern ${s.navn.substringBefore(",")}") {
                         lagre(stopp().filter { it.id != s.id })
                         vis()
@@ -279,5 +379,9 @@ class MainActivity : Activity() {
         ui.screen(this, innhold)
         Deler.tastatur(this)
         rulle()?.let { r -> r.post { r.scrollTo(0, y) } }
+    }
+
+    private companion object {
+        const val LINJER = 8
     }
 }
