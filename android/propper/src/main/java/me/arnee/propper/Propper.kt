@@ -203,7 +203,10 @@ object Propper {
         venter = m
         logg("velg ${m.name}, koblet $koblet")
         val d = driver
-        if (koblet && d != null) send(d.settModus(tilstand, m)) else koble(k)
+        if (koblet && d != null) {
+            send(d.settModus(tilstand, m))
+            endret()
+        } else koble(k)
         if (lyttere.isEmpty()) {
             hoved.removeCallbacks(slipp)
             hoved.postDelayed(slipp, 60_000)
