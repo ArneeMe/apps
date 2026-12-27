@@ -6,15 +6,13 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import me.arnee.design.WaddleTokens
 import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 abstract class Side : Activity() {
-    private var drar = false
+    private var beror = false
     private var sist: Any? = null
 
     abstract fun modell(): Any?
@@ -34,31 +32,30 @@ abstract class Side : Activity() {
     }
 
     fun vis(tving: Boolean = false) {
-        if (drar || isDestroyed) return
+        if (beror || isDestroyed) return
         val ny = modell()
         if (!tving && ny == sist) return
         sist = ny
-        val y = rulle()?.scrollY ?: 0
         WaddleUi.screen(this, innhold())
         Deler.tastatur(this)
-        rulle()?.let { r -> r.post { r.scrollTo(0, y) } }
     }
 
-    private fun rulle() = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? ScrollView
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) beror = true
+        val tatt = super.dispatchTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) window.decorView.post {
+            beror = false
+            vis()
+        }
+        return tatt
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     fun glider(maks: Int, verdi: Int, navn: String, endret: (Int) -> Unit, sluppet: (Int) -> Unit = {}) =
         Deler.glider(this, maks, verdi, endret).apply {
             contentDescription = navn
             setOnTouchListener { v, e ->
-                if (e.actionMasked == MotionEvent.ACTION_DOWN) drar = true
-                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                    drar = false
-                    v.post {
-                        if (e.actionMasked != MotionEvent.ACTION_CANCEL) sluppet(progress)
-                        vis()
-                    }
-                }
+                if (e.actionMasked == MotionEvent.ACTION_UP) v.post { sluppet(progress) }
                 false
             }
         }
@@ -67,7 +64,7 @@ abstract class Side : Activity() {
         val k = this@Side
         addView(knapp(k, if (s.dempet) "volume-x" else "volume-2", if (s.dempet) "Slå på lyden på ${s.navn}" else "Demp ${s.navn}") {
             val pa = !s.dempet
-            Okt.gjor(s) { Bluos.demp(s.adresse, pa) }
+            Okt.gjor(s) { s.merke.demp(s.adresse, pa) }
         })
         val tall = WaddleUi.text(k, "${s.volum}", bold = true)
         addView(glider(100, s.volum, "Volum på ${s.navn}", {

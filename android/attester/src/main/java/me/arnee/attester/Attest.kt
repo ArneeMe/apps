@@ -8,6 +8,7 @@ import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.Button
@@ -147,9 +148,21 @@ object Attest {
             }
         }
 
-    fun skjerm(activity: Activity, innhold: View) {
+    private class Rull(context: Context) : ScrollView(context) {
+        var side: Any? = null
+    }
+
+    fun skjerm(activity: Activity, innhold: View, side: Any? = null) {
+        (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? Rull)?.let { gammel ->
+            gammel.removeAllViews()
+            gammel.addView(innhold)
+            if (gammel.side != side) gammel.scrollTo(0, 0)
+            gammel.side = side
+            return
+        }
         val pad = dp(activity, AttestTokens.AVSTAND_4)
-        val rull = ScrollView(activity).apply {
+        val rull = Rull(activity).apply {
+            this.side = side
             setBackgroundColor(AttestTokens.PAPIR)
             addView(innhold)
             setPadding(pad, pad, pad, pad)

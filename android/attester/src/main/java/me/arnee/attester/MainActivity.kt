@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             else -> ko(innhold, o)
         }
         melding?.let { innhold.addView(Attest.tekst(k, it, farge = AttestTokens.DEMPET)) }
-        Attest.skjerm(this, innhold)
+        Attest.skjerm(this, innhold, listOf(Api.innlogget(k), o?.slug, velgOrg, valgt?.id))
     }
 
     private fun innlogging(innhold: LinearLayout) {

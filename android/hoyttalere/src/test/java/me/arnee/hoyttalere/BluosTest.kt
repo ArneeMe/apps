@@ -53,7 +53,7 @@ class BluosTest {
         assertTrue(s.spiller)
         assertNull(s.forrige)
         assertEquals("/Action?service=X&skip=1", s.neste)
-        assertEquals(setOf("skip"), s.handlinger.keys)
+        assertFalse(s.kanBlande)
         assertEquals(-1, s.volum)
     }
 

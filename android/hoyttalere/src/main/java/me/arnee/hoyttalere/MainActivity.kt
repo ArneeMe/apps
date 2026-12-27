@@ -24,7 +24,7 @@ class MainActivity : Side() {
             if (Okt.melding.isNotEmpty()) addView(ui.text(k, Okt.melding))
             alle.forEach { addView(boks(it)) }
             if (Okt.soker) addView(ui.text(k, "Søker …", muted = true))
-            if (!Okt.soker && alle.isEmpty()) addView(ui.text(k, "Fant ingen Bluesound-høyttalere. Telefonen må være på samme nett som dem.", muted = true))
+            if (!Okt.soker && alle.isEmpty()) addView(ui.text(k, "Fant ingen høyttalere fra Bluesound eller Sonos. Telefonen må være på samme nett som dem.", muted = true))
             if (!Okt.soker) addView(ui.button(k, "Skriv inn adresse") { adresse() })
         }
     }
@@ -45,7 +45,7 @@ class MainActivity : Side() {
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (leder == null && status != null) {
                 addView(knapp(k, if (status.spiller) "pause" else "play", if (status.spiller) "Pause ${s.navn}" else "Spill på ${s.navn}") {
-                    Okt.gjor(s) { Bluos.hent(s.adresse, if (status.spiller) "/Pause" else "/Play") }
+                    Okt.gjor(s) { if (status.spiller) s.merke.pause(s.adresse) else s.merke.spill(s.adresse) }
                 })
             }
         })
@@ -56,19 +56,26 @@ class MainActivity : Side() {
         val felt = Deler.felt(this, "192.168.1.50").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
         AlertDialog.Builder(this)
             .setTitle("Adressen til høyttaleren")
-            .setMessage("Den står i BluOS-appen under Hjelp og diagnostikk.")
+            .setMessage("Den står i BluOS-appen under Hjelp og diagnostikk, eller i Sonos-appen under Om systemet.")
             .setView(felt)
             .setPositiveButton("Legg til") { _, _ ->
-                val a = Bluos.adresse(felt.text.toString())
-                if (a == null) {
+                val tekst = felt.text.toString().trim().trimEnd('/')
+                val a = Merke.ALLE.mapNotNull { Bluos.adresse(if (Regex(":\\d+$").containsMatchIn(tekst)) tekst else "$tekst:${it.port}") }.distinct()
+                if (a.isEmpty()) {
                     Okt.melding = "Skriv en adresse i hjemmenettet, for eksempel 192.168.1.50."
                     vis()
                 } else {
                     Okt.melding = "Kobler til …"
                     vis()
-                    Okt.leggTil(a) { ok ->
-                        Okt.melding = if (ok) "" else "Fant ingen Bluesound-høyttaler på $a."
-                        vis()
+                    var igjen = a.size
+                    var fant = false
+                    a.forEach { adresse ->
+                        Okt.leggTil(adresse) { ok ->
+                            fant = fant || ok
+                            igjen--
+                            Okt.melding = if (fant) "" else if (igjen > 0) "Kobler til …" else "Fant ingen høyttaler på $tekst."
+                            vis()
+                        }
                     }
                 }
             }
