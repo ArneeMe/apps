@@ -20,5 +20,7 @@
   {"modul": "kamera", "navn": "Kamera", "pakke": "me.arnee.kamera", "ikon": "webcam", "farge": "yellow", "om": "Se og styr et Reolink-kamera, og bla i historikken på minnekortet. Snakker bare med kameraet, uten sky.", "adb": []},
   {"modul": "butikk", "navn": "Butikk", "pakke": "me.arnee.butikk", "ikon": "store", "farge": "bright-red", "om": "Installerer og oppdaterer appene herfra.", "adb": []},
   {"modul": "waddle", "navn": "Waddle", "pakke": "me.arnee.waddle", "ikon": "message", "farge": "bright-magenta", "om": "Meldinger, kart og SOS med Waddle-gruppen.", "adb": []},
-  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []}
+  {"modul": "propper", "navn": "Ørepropper", "pakke": "me.arnee.propper", "ikon": "headphone", "farge": "cyan", "om": "Støydemping, gjennomlytting, batteri og knapper for ørepropper fra Bowers & Wilkins, Sennheiser og Jabra. Hurtigknapper.", "adb": []},
+  {"modul": "hoyttalere", "navn": "Høyttalere", "pakke": "me.arnee.hoyttalere", "ikon": "volume-3", "farge": "bright-cyan", "om": "Styr Bluesound-høyttalere hjemme: volum, musikk, forvalg, innganger og grupper. Uten sky.", "adb": []},
+  {"modul": "koder", "navn": "Koder", "pakke": "me.arnee.koder", "ikon": "key-solid", "farge": "bright-green", "om": "Engangskoder for innlogging i to trinn. Uten nett, låst med skjermlåsen og med kryptert sikkerhetskopi.", "adb": []}
 ]

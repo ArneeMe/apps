@@ -37,6 +37,8 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `kamera/` (heter Kamera): se og styr et Reolink TrackMix over det lokale nettet, og spill av opptak fra minnekortet. Se Kamera under.
   - `waddle/`: Waddle-appen for telefonen: meldinger, kart og SOS med Waddle-gruppen. Kotlin-skjermene ligger her, men nettverkskoden i C++ ligger i ArneeMe/waddleos (`phone/cpp`), fordi den deles med T5-enhetene. CI sjekker ut waddleos ved siden av og bygger den med NDK. Lokalt peker `WADDLEOS` på en waddleos-mappe. Versjonen teller commits både her og i waddleos sin nettverkskode. Etter en endring i waddleos bygges appen på nytt med «Run workflow» eller neste push her. Bygget stopper hvis navnene på funksjonene i `Mesh.kt` ikke passer med C++-koden.
   - `propper/` (heter Ørepropper): styrer ørepropper uten produsentens app: støydemping, gjennomlytting eller normal, batteri og hva trykkene gjør. Hvert merke er en `Driver` (`Enhet.kt`) med egen fil: `Bw.kt` (Bowers & Wilkins, RPC over BLE), `Sennheiser.kt` (GAIA v3 over RFCOMM, Momentum True Wireless 3/4 og Momentum 4) og `Jabra.kt` (GNP over RFCOMM, Elite-serien som 75t). `Propper.kt` eier forbindelsen og køen, og `MainActivity.kt` tegner bare `Tilstand`, så skjermen kan endres uten å røre protokollene. Driverne sender bare kommandoer de kjenner, og farlige kommandoer (fastvare, tilbakestilling, avparing) er sperret. Notater om protokollene ligger i `protokoller/`. Andre parede enheter kan undersøkes uten å skrive noe til dem, som start på nye drivere (B&O har ingen kjent protokoll ennå).
+  - `hoyttalere/` (heter Høyttalere): styrer Bluesound-høyttalere på hjemmenettet. Se Høyttalere under.
+  - `koder/` (heter Koder): engangskoder (TOTP) for innlogging i to trinn, uten nett. Se Koder under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
   - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. CI legger slike apper i `andre.json` på releasen, ikke i `apper.json`, fordi eldre Butikk krever `versjon` på alle apper i `apper.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
   - `ikoner.py`: lager app-ikonet til hver modul fra `apper.json`. Plate i appens farge, symbol og strek, og pingvinen som titter opp fra kanten. Kjør `python3 android/ikoner.py ~/Code/design` og commit det som endrer seg.
@@ -189,6 +191,26 @@ Gjenstår:
 - Testene i `src/test` bruker `FalsktKamera`, et simulert kamera med HTTP og RTSP. Testvideoene er laget med ffmpeg.
 - Ikke prøvd på et ekte kamera ennå: strømadressene, tele-linsen, lagring av posisjoner og nedlasting av klipp.
 - Ikke laget: varsler, toveislyd, autosporing, HTTPS og innebygd VPN.
+
+## Høyttalere
+
+- Bluesound først. Sonos står på et annet nett og er ikke laget ennå.
+- `Bluos.kt` er BluOS-API-et: HTTP og XML på port 11000, uten innlogging, med `pyblu` som referanse. Bare private adresser godtas.
+- `Finn.kt` finner høyttalerne med mDNS (`_musc._tcp`). Svarer ingen på 4 sekunder, prøver den alle adressene i nettet. Adressen kan også skrives inn.
+- `Okt.kt` følger hver høyttaler med lang forespørsel på `/Status` så lenge appen vises, og husker adressene per MAC. Volumet sendes ett kall om gangen, og bare siste verdi.
+- `Side.kt` er felles for skjermene. Den tegner bare på nytt når noe er endret, og aldri mens en glider dras.
+- Plateomslag hentes bare fra høyttaleren. Omslag som ligger på internett, vises ikke.
+- `BluosTest` bruker en falsk høyttaler. Ikke prøvd på en ekte ennå.
+- Ikke laget: Sonos, søk i musikk, køen, og flere spillere i samme boks (`_musp._tcp`).
+
+## Koder
+
+- Tillatelser: bare `CAMERA`, for å skanne. Appen har ikke `INTERNET`.
+- `Kode.kt` regner ut kodene etter RFC 6238 og er testet mot eksemplene der. `Lenke.kt` leser `otpauth://`, flytting fra Google Authenticator og filer med slike lenker, som eksport fra Proton Authenticator. HOTP og Steam støttes ikke.
+- `Lager.kt` lagrer kodene i `koder.bin`, kryptert med en nøkkel i Android Keystore. Nøkkelen er ikke bundet til skjermlåsen, for da ville kodene gå tapt når låsen byttes.
+- `Laast.kt` ber om skjermlåsen når appen åpnes, og igjen etter 30 sekunder borte. Skjermbilder er sperret.
+- `Kopi.kt` er sikkerhetskopien: JSON med `salt`, `iv` og `data` i base64. Nøkkelen er PBKDF2-SHA256 av passordet med antallet `runder`, og `data` er AES-256-GCM. Kopien skrives på nytt ved hver endring, og leses tilbake for å sjekke at den kan åpnes.
+- `Qr.kt` og `SkannActivity.kt` er kopiert fra `pass`. Rettes en feil i den ene, må den rettes i den andre.
 
 ## Ikke laget ennå
 
