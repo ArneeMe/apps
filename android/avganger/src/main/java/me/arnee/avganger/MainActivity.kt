@@ -2,7 +2,11 @@ package me.arnee.avganger
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import java.io.File
 import java.util.concurrent.Executors
@@ -17,6 +21,8 @@ class MainActivity : Activity() {
     private val feil = mutableSetOf<String>()
     private val fraLager = mutableSetOf<String>()
     private val skriver = Executors.newSingleThreadExecutor()
+    private val sykler = mutableMapOf<String, List<Stasjon>>()
+    private val sykkelfeil = mutableSetOf<String>()
     private var treff: List<Stopp> = emptyList()
     private var sokTekst = ""
     private var sokMelding: String? = null
@@ -29,6 +35,28 @@ class MainActivity : Activity() {
 
     private fun lagre(liste: List<Stopp>) {
         lager().edit().putString("stopp", liste.joinToString("\n") { "${it.id}|${it.navn}" }).apply()
+    }
+
+    private fun medSykler(): Set<String> = lager().getStringSet("sykler", emptySet())!!
+
+    private fun velgSykler(id: String) {
+        val pa = id !in medSykler()
+        lager().edit().putStringSet("sykler", if (pa) medSykler() + id else medSykler() - id).apply()
+        if (pa) hentSykler(id)
+        vis()
+    }
+
+    private fun hentSykler(id: String) {
+        Thread {
+            val resultat = runCatching { Entur.bysykler(id) }
+            runOnUiThread {
+                resultat.onSuccess {
+                    sykler[id] = it
+                    sykkelfeil.remove(id)
+                }.onFailure { sykkelfeil.add(id) }
+                vis()
+            }
+        }.start()
     }
 
     private fun fil() = File(filesDir, "avganger.json")
@@ -89,6 +117,7 @@ class MainActivity : Activity() {
                     vis()
                 }
             }.start()
+            if (s.id in medSykler()) hentSykler(s.id)
         }
     }
 
@@ -116,9 +145,61 @@ class MainActivity : Activity() {
         else -> "$minutter min"
     }
 
+    private fun maler(sykler: Int, plasser: Int) = WaddleUi.row(this, WaddleTokens.SPACE_1 / 2).apply {
+        val p = WaddleUi.palette(this@MainActivity)
+        val (fulle, tomme) = Bysykkel.ruter(sykler, plasser)
+        repeat(fulle + tomme) { i ->
+            addView(View(this@MainActivity).apply { setBackgroundColor(if (i < fulle) p.accent else p.border) }, LinearLayout.LayoutParams(0, WaddleUi.dp(this@MainActivity, WaddleTokens.SPACE_3), 1f))
+        }
+    }
+
+    private fun stasjon(s: Stasjon) = Deler.klikkbar(WaddleUi.column(this, WaddleTokens.SPACE_2).apply {
+        val ui = WaddleUi
+        val k = this@MainActivity
+        val pad = ui.dp(k, WaddleTokens.SPACE_2)
+        setPadding(0, pad, 0, pad)
+        addView(ui.row(k, WaddleTokens.SPACE_3).apply {
+            addView(ui.text(k, s.navn), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(ui.text(k, when (s.sykler) {
+                0 -> "Tom"
+                1 -> "1 sykkel"
+                else -> "${s.sykler} sykler"
+            }, bold = s.sykler > 0, muted = s.sykler == 0))
+        })
+        if (s.plasser != null && s.sykler + s.plasser > 0) addView(maler(s.sykler, s.plasser))
+        addView(ui.text(k, listOfNotNull(
+            "${s.meter} m",
+            if (s.elsykler > 0) "${s.elsykler} med motor" else null,
+            when (s.plasser) {
+                null -> null
+                0 -> "ingen plass til retur"
+                else -> "${s.plasser} ${if (s.plasser == 1) "ledig plass" else "ledige plasser"}"
+            },
+        ).joinToString(", "), WaddleTokens.TEXT_SM, muted = true))
+    }) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${s.lat},${s.lon}?q=${s.lat},${s.lon}(${Uri.encode(s.navn)})"))) }
+    }
+
+    private fun bysykler(id: String) = WaddleUi.column(this).apply {
+        val ui = WaddleUi
+        val k = this@MainActivity
+        val liste = sykler[id]
+        addView(ui.divider(k))
+        addView(ui.text(k, "Bysykler", bold = true))
+        when {
+            id in sykkelfeil -> addView(ui.text(k, "Fikk ikke hentet bysykler. Sjekk nettet og trykk Oppdater.", muted = true))
+            liste == null -> addView(ui.text(k, "Henter", muted = true))
+            liste.isEmpty() -> addView(ui.text(k, "Ingen bysykler innen ${Bysykkel.RADIUS} m.", muted = true))
+            else -> liste.forEach { addView(stasjon(it)) }
+        }
+    }
+
+    private fun rulle() = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
+        val y = rulle()?.scrollY ?: 0
         val innhold = ui.column(k, WaddleTokens.SPACE_6).apply {
             val leggTil = redigerer || stopp().isEmpty()
             addView(Deler.tittel(k, "Avganger", if (redigerer) "check" else "pencil", if (redigerer) "Ferdig" else "Rediger stopp") {
@@ -129,7 +210,18 @@ class MainActivity : Activity() {
             })
             stopp().forEach { s ->
                 addView(ui.box(k).apply {
-                    addView(ui.text(k, s.navn, WaddleTokens.TEXT_LG, bold = true))
+                    val pa = s.id in medSykler()
+                    addView(ui.row(k).apply {
+                        addView(ui.text(k, s.navn, WaddleTokens.TEXT_LG, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        val side = ui.dp(k, WaddleTokens.SPACE_12)
+                        val pad = ui.dp(k, WaddleTokens.SPACE_3)
+                        addView(ui.icon(k, "bike", color = if (pa) ui.palette(k).accent else ui.palette(k).muted).apply {
+                            layoutParams = LinearLayout.LayoutParams(side, side)
+                            setPadding(pad, pad, pad, pad)
+                            contentDescription = if (pa) "Skjul bysykler" else "Vis bysykler"
+                            Deler.klikkbar(this) { velgSykler(s.id) }
+                        })
+                    })
                     val liste = avganger[s.id]
                     if (s.id in fraLager && s.id !in feil) addView(ui.text(k, "Oppdaterer", muted = true))
                     when {
@@ -144,6 +236,7 @@ class MainActivity : Activity() {
                             })
                         }
                     }
+                    if (pa) addView(bysykler(s.id))
                     if (redigerer) addView(ui.button(k, "Fjern ${s.navn.substringBefore(",")}") {
                         lagre(stopp().filter { it.id != s.id })
                         vis()
@@ -185,5 +278,6 @@ class MainActivity : Activity() {
         }
         ui.screen(this, innhold)
         Deler.tastatur(this)
+        rulle()?.let { r -> r.post { r.scrollTo(0, y) } }
     }
 }

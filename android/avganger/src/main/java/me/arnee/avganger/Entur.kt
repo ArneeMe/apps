@@ -52,4 +52,16 @@ object Entur {
             )
         }
     }
+
+    private fun posisjon(id: String): Pair<Double, Double> {
+        val svar = hent("https://api.entur.io/journey-planner/v3/graphql", JSONObject().put("query", """{ stopPlace(id: "$id") { latitude longitude } }""").toString())
+        val s = svar.getJSONObject("data").getJSONObject("stopPlace")
+        return s.getDouble("latitude") to s.getDouble("longitude")
+    }
+
+    fun bysykler(id: String): List<Stasjon> {
+        val (lat, lon) = posisjon(id)
+        val svar = hent("https://api.entur.io/mobility/v2/graphql", JSONObject().put("query", Bysykkel.sporring(lat, lon)).toString())
+        return Bysykkel.les(svar.getJSONObject("data"), lat, lon)
+    }
 }
