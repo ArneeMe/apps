@@ -43,6 +43,22 @@ class BysykkelTest {
     }
 
     @Test
+    fun valgteStasjoner() {
+        val data = JSONObject("""{"stations":[${stasjon("A", 0).replaceFirst("{", "{\"id\":\"YOS:Station:1\",\"system\":{\"name\":{\"translation\":[{\"language\":\"nb\",\"value\":\"Oslo Bysykkel\"}]}},")},null]}""")
+        assertNull(Bysykkel.lesValgte(data).getValue("YOS:Station:1").meter)
+        val s = Bysykkel.lesAlle(data).single()
+        assertEquals("sykkel:YOS:Station:1" to "A, Oslo Bysykkel", s.id to s.navn)
+        assertEquals(true, s.sykkel)
+    }
+
+    @Test
+    fun sokIStasjoner() {
+        val alle = listOf("Ved Aker Brygge, Oslo Bysykkel", "Aker Brygge 1, Oslo Bysykkel", "Torget, Bergen Bysykkel").map { Stopp(it, it) }
+        assertEquals(listOf("Aker Brygge 1, Oslo Bysykkel", "Ved Aker Brygge, Oslo Bysykkel"), Bysykkel.treff(alle, "aker brygge").map { it.navn })
+        assertEquals(1, Bysykkel.treff(alle, "bergen torget").size)
+    }
+
+    @Test
     fun ruteneHarPlass() {
         assertEquals(4 to 6, Bysykkel.ruter(4, 6))
         assertEquals(1 to 23, Bysykkel.ruter(1, 99))

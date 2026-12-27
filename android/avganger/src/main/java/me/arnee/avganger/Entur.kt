@@ -6,7 +6,13 @@ import java.net.URLEncoder
 import java.time.OffsetDateTime
 import org.json.JSONObject
 
-class Stopp(val id: String, val navn: String)
+class Stopp(val id: String, val navn: String) {
+    val sykkel get() = id.startsWith(SYKKEL)
+
+    companion object {
+        const val SYKKEL = "sykkel:"
+    }
+}
 
 class Avgang(
     val linje: String,
@@ -91,9 +97,14 @@ object Entur {
         return s.getDouble("latitude") to s.getDouble("longitude")
     }
 
+    private fun mobilitet(sporring: String) = hent("https://api.entur.io/mobility/v2/graphql", JSONObject().put("query", sporring).toString()).getJSONObject("data")
+
+    fun stasjoner(ider: List<String>) = Bysykkel.lesValgte(mobilitet(Bysykkel.sporring(ider)))
+
+    fun alleStasjoner() = Bysykkel.lesAlle(mobilitet(Bysykkel.sporringAlle()))
+
     fun bysykler(id: String): List<Stasjon> {
         val (lat, lon) = posisjon(id)
-        val svar = hent("https://api.entur.io/mobility/v2/graphql", JSONObject().put("query", Bysykkel.sporring(lat, lon)).toString())
-        return Bysykkel.les(svar.getJSONObject("data"), lat, lon)
+        return Bysykkel.les(mobilitet(Bysykkel.sporring(lat, lon)), lat, lon)
     }
 }

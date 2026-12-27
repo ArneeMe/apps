@@ -6,24 +6,40 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
-class Stasjon(val navn: String, val lat: Double, val lon: Double, val meter: Int, val sykler: Int, val elsykler: Int, val plasser: Int?)
+class Stasjon(val navn: String, val lat: Double, val lon: Double, val meter: Int?, val sykler: Int, val elsykler: Int, val plasser: Int?)
 
 object Bysykkel {
     const val RADIUS = 600
+    private const val FELT = "id system { id name { translation { language value } } } name { translation { language value } } lat lon isVirtualStation isInstalled isRenting isReturning numDocksAvailable vehicleTypesAvailable { count vehicleType { formFactor propulsionType } }"
+    private val SYSTEMER = listOf("oslobysykkel", "bergenbysykkel", "trondheimbysykkel", "kolumbusbysykkel")
     private val FORMER = setOf("BICYCLE", "CARGO_BICYCLE")
 
     fun sporring(lat: Double, lon: Double) =
-        """{ stations(lat: $lat, lon: $lon, range: $RADIUS) { name { translation { language value } } lat lon isVirtualStation isInstalled isRenting isReturning numDocksAvailable vehicleTypesAvailable { count vehicleType { formFactor propulsionType } } } }"""
+        """{ stations(lat: $lat, lon: $lon, range: $RADIUS) { $FELT } }"""
+
+    fun sporring(ider: List<String>) = """{ stations(ids: [${ider.joinToString(", ") { "\"$it\"" }}]) { $FELT } }"""
+
+    fun sporringAlle() = """{ stations(lat: 62.5, lon: 9.5, range: 1500000, systems: [${SYSTEMER.joinToString(", ") { "\"$it\"" }}]) { id system { name { translation { language value } } } name { translation { language value } } } }"""
+
+    fun lesValgte(data: JSONObject): Map<String, Stasjon> = stasjoner(data).mapNotNull { s -> stasjon(s, null)?.let { s.getString("id") to it } }.toMap()
+
+    fun lesAlle(data: JSONObject): List<Stopp> = stasjoner(data).map { Stopp(Stopp.SYKKEL + it.getString("id"), "${navn(it)}, ${navn(it.getJSONObject("system"))}") }
+
+    fun treff(alle: List<Stopp>, tekst: String): List<Stopp> {
+        val ord = tekst.lowercase().split(" ").filter { it.isNotEmpty() }
+        return alle.filter { s -> ord.all { it in s.navn.lowercase() } }.sortedWith(compareBy({ !it.navn.startsWith(tekst, true) }, { it.navn.lowercase() })).take(8)
+    }
+
+    private fun stasjoner(data: JSONObject): List<JSONObject> = data.optJSONArray("stations")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it) } }.orEmpty()
 
     fun les(data: JSONObject, lat: Double, lon: Double): List<Stasjon> {
-        val liste = data.optJSONArray("stations") ?: return emptyList()
-        val alle = (0 until liste.length()).mapNotNull { stasjon(liste.getJSONObject(it), lat, lon) }.sortedBy { it.meter }
+        val alle = stasjoner(data).mapNotNull { stasjon(it, lat to lon) }.sortedBy { it.meter }
         val naermest = alle.take(3)
         val ledig = alle.firstOrNull { it.sykler > 0 }
         return if (ledig == null || ledig in naermest) naermest else naermest.take(2) + ledig
     }
 
-    private fun stasjon(s: JSONObject, lat: Double, lon: Double): Stasjon? {
+    private fun stasjon(s: JSONObject, fra: Pair<Double, Double>?): Stasjon? {
         if (s.optBoolean("isVirtualStation") || !s.optBoolean("isInstalled", true)) return null
         val typer = s.optJSONArray("vehicleTypesAvailable") ?: return null
         val sykler = (0 until typer.length()).map { typer.getJSONObject(it) }.filter { it.getJSONObject("vehicleType").getString("formFactor") in FORMER }
@@ -33,7 +49,7 @@ object Bysykkel {
         val sLat = s.getDouble("lat")
         val sLon = s.getDouble("lon")
         return Stasjon(
-            navn(s), sLat, sLon, avstand(lat, lon, sLat, sLon),
+            navn(s), sLat, sLon, fra?.let { avstand(it.first, it.second, sLat, sLon) },
             antall(sykler), antall(sykler.filter { it.getJSONObject("vehicleType").optString("propulsionType").startsWith("ELECTRIC") }),
             when {
                 !s.optBoolean("isReturning", true) -> 0

@@ -1,7 +1,5 @@
 package me.arnee.avganger
 
-import android.content.Intent
-import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -64,41 +62,6 @@ class StoppActivity : Side() {
             ).joinToString(", "), WaddleTokens.TEXT_SM, muted = true))
         }, fyll())
         addView(ui.text(k, if (a.innstilt) "Innstilt" else tid(a.minutter), bold = a.innstilt, muted = !a.sanntid && !a.innstilt))
-    }
-
-    private fun maler(sykler: Int, plasser: Int) = WaddleUi.row(this, WaddleTokens.SPACE_1 / 2).apply {
-        val p = WaddleUi.palette(this@StoppActivity)
-        val (fulle, tomme) = Bysykkel.ruter(sykler, plasser)
-        repeat(fulle + tomme) { i ->
-            addView(View(this@StoppActivity).apply { setBackgroundColor(if (i < fulle) p.accent else p.border) }, LinearLayout.LayoutParams(0, WaddleUi.dp(this@StoppActivity, WaddleTokens.SPACE_3), 1f))
-        }
-    }
-
-    private fun stasjon(s: Stasjon) = Deler.klikkbar(WaddleUi.column(this, WaddleTokens.SPACE_2).apply {
-        val ui = WaddleUi
-        val k = this@StoppActivity
-        val pad = ui.dp(k, WaddleTokens.SPACE_2)
-        setPadding(0, pad, 0, pad)
-        addView(ui.row(k, WaddleTokens.SPACE_3).apply {
-            addView(ui.text(k, s.navn), fyll())
-            addView(ui.text(k, when (s.sykler) {
-                0 -> "Tom"
-                1 -> "1 sykkel"
-                else -> "${s.sykler} sykler"
-            }, bold = s.sykler > 0, muted = s.sykler == 0))
-        })
-        if (s.plasser != null && s.sykler + s.plasser > 0) addView(maler(s.sykler, s.plasser))
-        addView(ui.text(k, listOfNotNull(
-            "${s.meter} m",
-            if (s.elsykler > 0) "${s.elsykler} med motor" else null,
-            when (s.plasser) {
-                null -> null
-                0 -> "ingen plass til retur"
-                else -> "${s.plasser} ${if (s.plasser == 1) "ledig plass" else "ledige plasser"}"
-            },
-        ).joinToString(", "), WaddleTokens.TEXT_SM, muted = true))
-    }) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${s.lat},${s.lon}?q=${s.lat},${s.lon}(${Uri.encode(s.navn)})"))) }
     }
 
     private fun bysykler(id: String) = WaddleUi.column(this).apply {

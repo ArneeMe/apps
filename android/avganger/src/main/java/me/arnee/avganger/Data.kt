@@ -15,6 +15,7 @@ object Data {
     private var startet = false
     private val avganger = mutableMapOf<String, List<Avgang>>()
     val sykler = mutableMapOf<String, List<Stasjon>>()
+    val stasjoner = mutableMapOf<String, Stasjon>()
     val feil = mutableSetOf<String>()
     val sykkelfeil = mutableSetOf<String>()
     var endret: (() -> Unit)? = null
@@ -63,6 +64,15 @@ object Data {
         lager().edit().putString("stopp", liste.joinToString("\n") { "${it.id}|${it.navn}" }).apply()
     }
 
+    fun flytt(id: String, steg: Int) {
+        val liste = stopp().toMutableList()
+        val fra = liste.indexOfFirst { it.id == id }
+        val til = fra + steg
+        if (fra < 0 || til !in liste.indices) return
+        liste.add(til, liste.removeAt(fra))
+        lagre(liste)
+    }
+
     fun avganger(id: String) = avganger[id]?.filter { it.avreise > System.currentTimeMillis() - 30_000 }
 
     fun harSykler(id: String) = id in medSykler()
@@ -73,9 +83,25 @@ object Data {
         lager().edit().putStringSet("sykler", if (harSykler(id)) medSykler() - id else medSykler() + id).apply()
     }
 
-    fun hent(ider: List<String>, ferdig: () -> Unit) {
-        var igjen = ider.size
+    fun hent(alle: List<String>, ferdig: () -> Unit) {
+        val (sykkel, ider) = alle.partition { it.startsWith(Stopp.SYKKEL) }
+        var igjen = ider.size + if (sykkel.isEmpty()) 0 else 1
         if (igjen == 0) ferdig()
+        if (sykkel.isNotEmpty()) Thread {
+            val svar = runCatching { Entur.stasjoner(sykkel.map { it.removePrefix(Stopp.SYKKEL) }) }
+            hoved.post {
+                svar.onSuccess { funnet ->
+                    sykkel.forEach { id ->
+                        val s = funnet[id.removePrefix(Stopp.SYKKEL)]
+                        if (s == null) stasjoner.remove(id) else stasjoner[id] = s
+                    }
+                    feil.removeAll(sykkel.toSet())
+                    feil.addAll(sykkel.filter { it !in stasjoner })
+                }.onFailure { feil.addAll(sykkel) }
+                if (--igjen == 0) ferdig()
+                endret?.invoke()
+            }
+        }.start()
         ider.forEach { id ->
             val medSykler = harSykler(id)
             Thread {
