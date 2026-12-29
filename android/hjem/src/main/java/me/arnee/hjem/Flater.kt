@@ -241,17 +241,32 @@ class Oppheng(context: Context, private val hold: () -> Unit) : FrameLayout(cont
     }
 }
 
+interface Himmelbruk {
+    fun paaFugl(x: Float, y: Float): Boolean
+    fun kakk(x: Float, y: Float)
+    fun hold()
+    fun pek(rawX: Float, rawY: Float, slipp: Boolean)
+    fun skriver()
+    fun skrevet(streker: List<Strek>)
+}
+
 @SuppressLint("ViewConstructor")
-class TegneFlate(context: Context, private val trykk: (Float, Float) -> Unit, private val begynt: () -> Unit, private val ferdig: (List<Strek>) -> Unit) : View(context) {
+class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context) {
     private val maling = Paint().apply { color = WaddleTokens.Dark.ACCENT }
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val streker = ArrayList<ArrayList<Pair<Float, Float>>>()
     private var naa = ArrayList<Pair<Float, Float>>()
+    private var skriver = false
+    private var holder = false
     private val tolk = Runnable {
         val s = streker.toList()
         streker.clear()
         invalidate()
-        ferdig(s)
+        bruk.skrevet(s)
+    }
+    private val hold = Runnable {
+        holder = true
+        bruk.hold()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -259,19 +274,32 @@ class TegneFlate(context: Context, private val trykk: (Float, Float) -> Unit, pr
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 removeCallbacks(tolk)
+                skriver = false
+                holder = false
                 naa = arrayListOf(e.x to e.y)
+                if (streker.isEmpty() && bruk.paaFugl(e.x, e.y)) postDelayed(hold, 260)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (holder) {
+                    bruk.pek(e.rawX, e.rawY, false)
+                    return true
+                }
                 for (i in 0 until e.historySize) naa += e.getHistoricalX(i) to e.getHistoricalY(i)
                 naa += e.x to e.y
-                if (streker.none { it === naa } && hypot(e.x - naa[0].first, e.y - naa[0].second) > slop) {
+                if (!skriver && hypot(e.x - naa[0].first, e.y - naa[0].second) > slop) {
+                    skriver = true
+                    removeCallbacks(hold)
                     streker += naa
-                    begynt()
+                    bruk.skriver()
                 }
                 invalidate()
             }
-            MotionEvent.ACTION_UP -> if (streker.any { it === naa }) postDelayed(tolk, 650) else if (streker.isEmpty()) trykk(e.x, e.y) else postDelayed(tolk, 650)
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(hold)
+                if (holder) bruk.pek(e.rawX, e.rawY, true) else if (streker.isNotEmpty()) postDelayed(tolk, PAUSE) else bruk.kakk(e.x, e.y)
+            }
             MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(hold)
                 streker.clear()
                 invalidate()
             }
@@ -292,6 +320,10 @@ class TegneFlate(context: Context, private val trykk: (Float, Float) -> Unit, pr
                 c.drawRect(u - r, v - r, u + r, v + r, maling)
             }
         }
+    }
+
+    private companion object {
+        const val PAUSE = 550L
     }
 }
 

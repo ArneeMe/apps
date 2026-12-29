@@ -61,6 +61,10 @@ object Met {
 
     fun ved(p: List<Punkt>, tid: Long) = (p.lastOrNull { it.tid <= tid } ?: p.firstOrNull())?.vaer ?: UKJENT
 
+    fun framover(p: List<Punkt>, tid: Long, steg: Int = 3) = (1..3).map { tid / TIME * TIME + it * steg * TIME }.mapNotNull { t -> p.lastOrNull { it.tid <= t }?.takeIf { p.last().tid >= t }?.let { t to it.vaer } }
+
+    private const val TIME = 3_600_000L
+
     fun lagre(k: Context, p: List<Punkt>) = File(k.filesDir, "vaer.json").writeText(JSONArray(p.map { JSONArray(listOf(it.tid, it.vaer.slag.name, it.vaer.grader, it.vaer.vind)) }).toString())
 
     fun lagret(k: Context): List<Punkt> = runCatching {

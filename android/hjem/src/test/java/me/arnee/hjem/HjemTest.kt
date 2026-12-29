@@ -50,22 +50,59 @@ class HjemTest {
         assertEquals(Klaer.NATT, k(3.0, Slag.SKYET, 0, 1, 1))
     }
 
+    private fun s(vararg p: Int): Strek = p.toList().chunked(2).map { it[0].toFloat() to it[1].toFloat() }
+
+    private val haand = mapOf(
+        'S' to listOf(s(250, 330, 200, 310, 150, 340, 160, 385, 215, 410, 245, 445, 215, 485, 150, 475)),
+        'V' to listOf(s(120, 320, 190, 470, 260, 325)),
+        'N' to listOf(s(130, 470, 128, 320, 250, 470, 252, 322)),
+        'K' to listOf(s(140, 320, 142, 470), s(230, 322, 145, 400, 235, 468)),
+        'L' to listOf(s(150, 310, 152, 470, 250, 468)),
+        'P' to listOf(s(150, 320, 150, 480), s(150, 320, 230, 330, 235, 380, 150, 400)),
+        'M' to listOf(s(120, 470, 140, 320, 195, 420, 250, 320, 272, 470)),
+        'I' to listOf(s(150, 310, 153, 470)),
+        'A' to listOf(s(120, 470, 190, 315, 262, 472), s(150, 420, 235, 418)),
+        'O' to listOf(s(200, 310, 140, 350, 130, 410, 170, 470, 230, 468, 268, 410, 250, 340, 205, 312)),
+        'C' to listOf(s(250, 335, 190, 315, 140, 390, 190, 470, 250, 450)),
+    )
+
     @Test
     fun bokstaver() {
-        val alle = "1ABCDEFGHIKLMNPRSTVY".map { it.toString() }.toSet()
-        fun s(vararg p: Int): Strek = p.toList().chunked(2).map { it[0].toFloat() to it[1].toFloat() }
-        val prov = mapOf(
-            "S" to listOf(s(250, 330, 200, 310, 150, 340, 160, 385, 215, 410, 245, 445, 215, 485, 150, 475)),
-            "V" to listOf(s(120, 320, 190, 470, 260, 325)),
-            "N" to listOf(s(130, 470, 128, 320, 250, 470, 252, 322)),
-            "K" to listOf(s(140, 320, 142, 470), s(230, 322, 145, 400, 235, 468)),
-            "L" to listOf(s(150, 310, 152, 470, 250, 468)),
-            "P" to listOf(s(150, 320, 150, 480), s(150, 320, 230, 330, 235, 380, 150, 400)),
-            "M" to listOf(s(120, 470, 140, 320, 195, 420, 250, 320, 272, 470)),
-        )
-        prov.forEach { (b, q) -> assertEquals(b, Bokstav.tolk(q, alle).first()) }
-        assertEquals(listOf("A"), Bokstav.tolk(prov.getValue("S"), setOf("A", "?")))
-        assertTrue(Bokstav.tolk(listOf(s(5, 5)), alle).isNotEmpty())
+        haand.forEach { (b, q) -> assertEquals(b, Bokstav.avstander(q).minByOrNull { it.value }!!.key) }
+        assertTrue(Bokstav.avstander(listOf(s(5, 5))).isNotEmpty())
+    }
+
+    @Test
+    fun treBokstaverFinnerAppen() {
+        val apper = listOf("Signal", "Slack", "Snapchat", "Spotify", "Signering", "Proton Mail", "Proton Pass", "NRK", "NRK Radio", "Kalkulator", "Vivaldi", "Claude", "Klokke", "Åpne", "1Password")
+        fun finn(ord: String) = ord.map { Bokstav.avstander(haand.getValue(it)) }.let { q -> apper.minByOrNull { Bokstav.kostnad(it, q) } }
+        assertEquals(mapOf("SLA" to "Slack", "SPO" to "Spotify", "VIV" to "Vivaldi", "KAL" to "Kalkulator", "KLO" to "Klokke", "MAI" to "Proton Mail", "CLA" to "Claude", "SNA" to "Snapchat"), listOf("SLA", "SPO", "VIV", "KAL", "KLO", "MAI", "CLA", "SNA").associateWith { finn(it) })
+        assertEquals("Vivaldi", finn("VIN"))
+        assertTrue(Bokstav.kostnad("", listOf(Bokstav.avstander(haand.getValue('S')))) > .5)
+    }
+
+    @Test
+    fun widgetFaarMorkBunnOgLysTekst() {
+        val hvit = -1
+        val svart = 0xFF shl 24
+        val blaa = svart or 0x203060
+        fun etter(lys: Double, p: IntArray) = WaddleWidget.toner(p).let { (a, b) -> a * lys + b }
+        val lysWidget = IntArray(100) { if (it < 90) hvit else svart }
+        assertEquals(listOf(0.0, 1.0), listOf(etter(1.0, lysWidget), etter(0.0, lysWidget)))
+        val mork = IntArray(100) { if (it < 90) blaa else hvit }
+        assertEquals(0.0, etter((0x20 * .3 + 0x30 * .59 + 0x60 * .11) / 255, mork), .01)
+        assertEquals(1.0, etter(1.0, mork), .01)
+        assertEquals(1.0, etter(0.0, IntArray(100) { if (it < 80) 0 else svart }), .01)
+        assertEquals(1.0, etter(1.0, IntArray(100) { if (it < 80) 0 else hvit }), .01)
+        assertEquals(1f to 0f, WaddleWidget.toner(IntArray(100)))
+    }
+
+    @Test
+    fun vaeretFramover() {
+        val t = 3_600_000L
+        val p = (0L..12L).map { Punkt(it * t, Vaer(Slag.KLART, it.toInt(), 1)) }
+        assertEquals(listOf(5, 8, 11), Met.framover(p, 2 * t + 100).map { it.second.grader })
+        assertEquals(emptyList<Any>(), Met.framover(emptyList(), 0))
     }
 
     @Test

@@ -6,13 +6,6 @@ import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Modus(val navn: String, val hjelp: String) {
-    DYKK("Dykk", "Sveip opp, så dykker vi."),
-    KANT("Kant", "Dra tommelen langs høyre kant."),
-    TEGN("Tegn", "Tegn en stor bokstav på himmelen."),
-    RING("Ring", "Hold på meg."),
-}
-
 class Lager(k: Context) {
     private val p = k.applicationContext.getSharedPreferences("hjem", Context.MODE_PRIVATE)
 
@@ -31,9 +24,21 @@ class Lager(k: Context) {
     var avganger: Boolean
         get() = p.getBoolean("avganger", true)
         set(v) = p.edit().putBoolean("avganger", v).apply()
-    var modus: Modus
-        get() = Modus.entries.firstOrNull { it.name == p.getString("modus", null) } ?: Modus.DYKK
-        set(v) = p.edit().putString("modus", v.name).apply()
+    var vaerkort: Boolean
+        get() = p.getBoolean("vaerkort", true)
+        set(v) = p.edit().putBoolean("vaerkort", v).apply()
+    var ring: List<String>
+        get() = liste("ring").orEmpty()
+        set(v) = sett("ring", v.distinct().take(RINGPLASS))
+    var hele: List<String>
+        get() = liste("hele").orEmpty()
+        set(v) = sett("hele", v)
+    var egneFarger: List<String>
+        get() = liste("egneFarger").orEmpty()
+        set(v) = sett("egneFarger", v)
+    var hilst: Boolean
+        get() = p.getBoolean("hilst", false)
+        set(v) = p.edit().putBoolean("hilst", v).apply()
     var sted: Sted
         get() = p.getString("sted", null)?.split("|")?.takeIf { it.size == 3 }?.let { Sted(it[0], it[1].toDouble(), it[2].toDouble()) } ?: Met.OSLO
         set(v) = p.edit().putString("sted", "${v.navn.replace("|", " ")}|${v.lat}|${v.lon}").apply()
@@ -60,6 +65,10 @@ class Lager(k: Context) {
     fun ustabil() = liste("krasj").orEmpty().count { System.currentTimeMillis() - it.toLong() < 60_000 } >= 2
 
     fun glemKrasj() = p.edit().remove("krasj").apply()
+
+    companion object {
+        const val RINGPLASS = 8
+    }
 }
 
 class Bruk(private val teller: MutableMap<String, DoubleArray> = HashMap()) {

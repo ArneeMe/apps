@@ -1,7 +1,6 @@
 package me.arnee.hjem
 
 import android.app.Activity
-import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
@@ -12,7 +11,7 @@ import me.arnee.design.WaddleUi
 import me.arnee.felles.Deler
 
 class WidgetActivity : Activity() {
-    private val vert by lazy { AppWidgetHost(applicationContext, WIDGETVERT) }
+    private val vert by lazy { Vert(applicationContext) }
     private val awm by lazy { AppWidgetManager.getInstance(this) }
     private var id = 0
     private var info: AppWidgetProviderInfo? = null

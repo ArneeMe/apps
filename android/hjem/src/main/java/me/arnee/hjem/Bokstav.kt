@@ -77,12 +77,32 @@ object Bokstav {
 
     private fun naer(a: Strek, b: Strek) = a.sumOf { (u, v) -> b.minOf { (c, d) -> hypot(u - c, v - d) }.toDouble() } / N
 
-    fun tolk(streker: List<Strek>, mulige: Set<String>): List<String> {
+    fun avstander(streker: List<Strek>): Map<Char, Double> {
         val p = punkter(streker)
-        return maler.filterKeys { it in mulige }.map { (b, m) ->
+        return maler.entries.associate { (b, m) ->
             val f = naer(p, m)
             val t = naer(m, p)
-            b to max(f, t) + .3 * (f + t)
-        }.sortedBy { it.second }.take(4).map { it.first }
+            b[0] to max(f, t) + .3 * (f + t)
+        }
     }
+
+    private fun lik(c: Char) = when (c) {
+        'Å', 'Æ', 'Ä' -> 'A'
+        'É' -> 'E'
+        'Ö' -> 'Ø'
+        '0' -> 'O'
+        else -> c
+    }
+
+    private fun pris(ord: String, skrevet: List<Map<Char, Double>>) = skrevet.withIndex().sumOf { (i, a) -> (ord.getOrNull(i)?.let { a[lik(it)] } ?: MANGLER) * if (i == 0) FORST else 1.0 }
+
+    fun kostnad(navn: String, skrevet: List<Map<Char, Double>>): Double {
+        val ord = navn.uppercase().split(' ', '-', '.', '(').map { o -> o.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+        return ord.indices.minOfOrNull { i -> pris(ord.drop(i).joinToString(""), skrevet) + if (i > 0) ANNETORD else 0.0 } ?: (MANGLER * skrevet.size)
+    }
+
+    private const val MANGLER = .6
+    private const val FORST = 1.6
+    private const val ANNETORD = .06
+
 }

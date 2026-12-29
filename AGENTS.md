@@ -243,10 +243,14 @@ Gjenstår:
 - `Scene.kt` tegner alt i et lite bilde, ett punkt per 3 dp, og `SceneFlate` skalerer det opp uten utjevning, 20 bilder i sekundet mens skjermen vises. Med strømsparing eller uten animasjoner står scenen stille.
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
-- Fire måter å finne apper på, i `Modus`: Dykk, Kant, Tegn og Ring. Arne prøver dem på telefonen, og når én er valgt, skal resten bort.
+- Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
+- Skriving: `Bokstav.avstander` gir hver bokstav en avstand, og `kostnad` regner ut hvor godt en app passer med det som er skrevet. Den tredje bokstaven åpner alltid den beste, og den andre gjør det hvis valget er klart.
+- Ringen er appene brukeren har valgt under Innred eller dratt til pingvinen. Er ingen valgt, velger `Bruk`.
+- Alle lister over apper går gjennom `synlige()` eller `synlig()`, så skjulte apper bare finnes under Skjul apper i søket.
 - `Apper.kt` henter appene fra `LauncherApps`, også jobbprofil. Ikonene kommer fra `assets/ikoner.json`, som `hjem/ikoner.py` lager fra ikonpakken i designet og `apper.json`. Kjør den når en app kommer til. Apper uten eget ikon får sitt vanlige på en mørk plate.
 - `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
-- Widgeter er vanlige Android-widgeter i `AppWidgetHost`. Avganger er et eget kort: `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
+- Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` farger dem om med et filter: bakgrunnen blir mørk og teksten lys, uansett hvordan appen tegner dem. Skrift og oppsett kan ikke endres. Brukeren kan slå det av per widget.
+- Avganger og Været framover er egne kort. `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
 - Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
 - Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora, dra og slipp av widgeter.
 

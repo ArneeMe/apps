@@ -84,16 +84,21 @@ class InnredActivity : Activity() {
                     vis()
                 })
                 addView(ui.text(k, "Viser de to første stoppene i Avganger.", WaddleTokens.TEXT_SM, muted = true))
+                addView(Deler.verdi(k, "Været framover", if (lager.vaerkort) "På" else "Av") {
+                    lager.vaerkort = !lager.vaerkort
+                    vis()
+                })
             })
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Finne apper", WaddleTokens.TEXT_LG, bold = true))
-                Modus.entries.forEach { m ->
-                    addView(Deler.klikkbar(ui.listRow(k, m.navn, m.hjelp, iconName = if (lager.modus == m) "check" else "minus")) {
-                        lager.modus = m
-                        vis()
-                    })
-                }
-                addView(ui.text(k, "Hold på en app for å flytte den. Dra den opp for å skjule den eller åpne appinfo, der du kan avinstallere.", muted = true))
+                listOf(
+                    "Skriv over pingvinen" to "Tre store bokstaver åpner appen. Er to nok, går det av seg selv.",
+                    "Sveip opp under pingvinen" to "Alle appene ligger i havet.",
+                    "Hold på pingvinen" to "Dra til en app i ringen og slipp.",
+                    "Dra langs høyre kant" to "Finn bokstaven, skli inn på appen og slipp.",
+                ).forEach { (a, b) -> addView(ui.listRow(k, a, b)) }
+                addView(ui.button(k, "Velg apper i ringen") { startActivity(Intent(k, RingActivity::class.java)) })
+                addView(ui.text(k, "Hold på en app for å flytte den. Dra den til pingvinen for å legge den i ringen, eller helt opp for å skjule den.", muted = true))
             })
         })
         Deler.tastatur(k)
