@@ -52,6 +52,8 @@ class HjemTest {
 
     private fun s(vararg p: Int): Strek = p.toList().chunked(2).map { it[0].toFloat() to it[1].toFloat() }
 
+    private val bokstav = Bokstav(java.io.File("src/main/res/raw/bokstaver.bin").inputStream())
+
     private val haand = mapOf(
         'S' to listOf(s(250, 330, 200, 310, 150, 340, 160, 385, 215, 410, 245, 445, 215, 485, 150, 475)),
         'V' to listOf(s(120, 320, 190, 470, 260, 325)),
@@ -68,8 +70,8 @@ class HjemTest {
 
     @Test
     fun bokstaver() {
-        haand.forEach { (b, q) -> assertEquals(b, Bokstav.avstander(q).minByOrNull { it.value }!!.key) }
-        assertTrue(Bokstav.avstander(listOf(s(5, 5))).isNotEmpty())
+        haand.forEach { (b, q) -> assertEquals(b, bokstav.gjett(bokstav.sjanser(q))) }
+        assertTrue(bokstav.sjanser(listOf(s(5, 5))).all { it.isFinite() })
     }
 
     private val apper = listOf("Signal", "Slack", "Snapchat", "Spotify", "Signering", "Proton Mail", "Proton Pass", "NRK", "NRK Radio", "Kalkulator", "Vivaldi", "Claude", "Klokke", "Åpne", "1Password", "Avganger", "Kamera", "Kart", "Innstillinger", "Lichess", "Posten", "Notion", "Meldinger", "Telefon", "FINN", "Discord", "YouTube", "Entur", "Handelsbanken")
@@ -84,22 +86,22 @@ class HjemTest {
     fun helOrdFinnerAppen() {
         val ord = mapOf("SLA" to "Slack", "SPO" to "Spotify", "VIV" to "Vivaldi", "KAL" to "Kalkulator", "KLO" to "Klokke", "MAI" to "Proton Mail", "CLA" to "Claude", "SNA" to "Snapchat", "KAM" to "Kamera", "LIC" to "Lichess", "POS" to "Posten", "INN" to "Innstillinger", "SPOI" to "Spotify")
         for (steg in listOf(190, 0)) ord.forEach { (o, app) ->
-            val t = treff(Bokstav.les(skriv(o, steg), apper, pauser(o)))
+            val t = treff(bokstav.les(skriv(o, steg), apper, pauser(o)))
             assertEquals("$o med $steg mellom", app, t[0].first)
-            assertTrue("$o med $steg mellom: $t", t[1].second - t[0].second > .012)
+            assertTrue("$o med $steg mellom: $t", t[1].second - t[0].second > 1.0)
         }
-        assertEquals("SPO", Bokstav.les(skriv("SPO", 190), apper).bokstaver)
+        assertEquals("SPO", bokstav.les(skriv("SPO", 190), apper).bokstaver)
     }
 
     @Test
     fun usikkerNaarFlerePasser() {
-        val t = treff(Bokstav.les(skriv("P", 0), apper))
-        assertTrue(t[1].second - t[0].second < .05)
-        val s = treff(Bokstav.les(skriv("S", 0), apper))
+        val t = treff(bokstav.les(skriv("P", 0), apper))
+        assertTrue(t[1].second - t[0].second < 1.6)
+        val s = treff(bokstav.les(skriv("S", 0), apper))
         assertEquals(setOf("Signal", "Slack", "Snapchat", "Spotify", "Signering"), s.take(5).map { it.first }.toSet())
-        assertTrue(s[1].second - s[0].second < .05)
-        assertEquals(apper.size, Bokstav.les(emptyList(), apper).kostnader.size)
-        assertEquals("", Bokstav.les(skriv("S", 0), emptyList()).bokstaver)
+        assertTrue(s[1].second - s[0].second < 1.6)
+        assertEquals(apper.size, bokstav.les(emptyList(), apper).kostnader.size)
+        assertEquals("", bokstav.les(skriv("S", 0), emptyList()).bokstaver)
     }
 
     @Test

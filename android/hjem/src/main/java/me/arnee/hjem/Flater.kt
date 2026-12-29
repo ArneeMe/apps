@@ -91,6 +91,8 @@ class Rot(context: Context) : FrameLayout(context) {
         private set
     var sisteY = 0f
         private set
+    var fanger: (Float, Float) -> View? = { _, _ -> null }
+    private var fanget: View? = null
     var drar: ((MotionEvent) -> Unit)? = null
         set(v) {
             field = v
@@ -115,6 +117,11 @@ class Rot(context: Context) : FrameLayout(context) {
         drar?.let {
             it(e)
             return true
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) fanget = fanger(e.x, e.y)
+        fanget?.let {
+            e.offsetLocation(-it.left.toFloat(), -it.top.toFloat())
+            return it.dispatchTouchEvent(e)
         }
         return super.dispatchTouchEvent(e)
     }
@@ -262,7 +269,7 @@ interface Himmelbruk {
 
 @SuppressLint("ViewConstructor")
 class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context) {
-    private val maling = Paint().apply { color = WaddleTokens.Dark.ACCENT }
+    private val maling = Paint()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val streker = ArrayList<ArrayList<Pair<Float, Float>>>()
     private var naa = ArrayList<Pair<Float, Float>>()
@@ -312,7 +319,7 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
                 }
                 for (i in 0 until e.historySize) naa += e.getHistoricalX(i) to e.getHistoricalY(i)
                 naa += e.x to e.y
-                if (!skriver && hypot(e.x - naa[0].first, e.y - naa[0].second) > slop) {
+                if (!skriver && hypot(e.x - naa[0].first, e.y - naa[0].second) > if (opptatt) slop / 3 else slop) {
                     skriver = true
                     removeCallbacks(hold)
                     streker += naa
@@ -323,6 +330,11 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(hold)
+                if (!skriver && opptatt) {
+                    skriver = true
+                    streker += naa
+                    pauser += ned - opp
+                }
                 if (skriver) opp = e.eventTime
                 if (holder) bruk.pek(e.rawX, e.rawY, true) else if (streker.isNotEmpty()) {
                     sist = false
@@ -339,15 +351,15 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
 
     override fun onDraw(c: Canvas) {
         val rute = context.dp(3)
-        val r = rute * 2f
-        for (s in streker) for (i in s.indices) {
+        for ((farge, kant) in listOf(Farger.BLEKK to context.dp(1), WaddleTokens.Dark.ACCENT to 0)) for (s in streker) for (i in s.indices) {
+            maling.color = farge
             val (a, b) = s[i]
             val (x, y) = s[maxOf(0, i - 1)]
             val l = maxOf(1, (hypot(a - x, b - y) / rute).toInt())
             for (k in 0 until l) {
                 val u = ((x + (a - x) * k / l) / rute).toInt() * rute.toFloat()
                 val v = ((y + (b - y) * k / l) / rute).toInt() * rute.toFloat()
-                c.drawRect(u - r, v - r, u + r, v + r, maling)
+                c.drawRect(u - kant, v - kant, u + rute + kant, v + rute + kant, maling)
             }
         }
     }

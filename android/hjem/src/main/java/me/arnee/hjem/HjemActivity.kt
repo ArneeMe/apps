@@ -350,6 +350,7 @@ class HjemActivity : Activity() {
         rot.addView(fjern, ramme())
         rot.addView(skygge, ramme(dp(64), dp(64)))
         rot.kanDykke = { _, y -> dyp == 0f && finn.visibility != View.VISIBLE && tegnet.visibility != View.VISIBLE && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
+        rot.fanger = { _, y -> tegneflate.takeIf { it.opptatt && y > ver.bottom && y < dokk.top } }
         rot.dykk = { d, fart ->
             if (dyp == 0f) {
                 animasjon?.cancel()
@@ -653,7 +654,6 @@ class HjemActivity : Activity() {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(v: View, e: MotionEvent): Boolean {
-            if (e.actionMasked == MotionEvent.ACTION_DOWN && tegneflate.opptatt) return false
             val x = e.x + v.left
             val y = e.y + v.top
             when (e.actionMasked) {
@@ -735,18 +735,19 @@ class HjemActivity : Activity() {
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
     }
 
+    private val bokstav by lazy { Bokstav(resources.openRawResource(R.raw.bokstaver)) }
     private val skrevet = ArrayList<Strek>()
     private val pauser = ArrayList<Long>()
 
     private fun tolk(nye: List<Strek>, nyePauser: List<Long>, sist: Boolean): Boolean {
         val s = synlige()
         if (s.isEmpty()) return true
-        val lest = Bokstav.les(skrevet + nye, s.map { it.navn }, pauser + nyePauser)
+        val lest = bokstav.les(skrevet + nye, s.map { it.navn }, pauser + nyePauser)
         val faste = hjem.toSet()
-        val treff = s.mapIndexed { i, a -> a to lest.kostnader[i] - if (a.nokkel in faste) .015 else 0.0 }.sortedBy { it.second }
+        val treff = s.mapIndexed { i, a -> a to lest.kostnader[i] - if (a.nokkel in faste) .7 else 0.0 }.sortedBy { it.second }
         val forsprang = if (treff.size > 1) treff[1].second - treff[0].second else 1.0
         val nok = lest.bokstaver.length >= 3
-        if ((nok || sist) && forsprang > if (nok) .012 else .03) {
+        if ((nok || sist) && forsprang > if (nok) 1.0 else 1.6) {
             val a = treff[0].first
             lukkAlt()
             si(a.navn, 1_200)
@@ -756,7 +757,7 @@ class HjemActivity : Activity() {
         if (!sist) return false
         skrevet += nye
         pauser += nyePauser
-        visTegnet(lest.bokstaver, treff.filter { it.second < treff[0].second + .06 }.map { it.first }.take(8))
+        visTegnet(lest.bokstaver, treff.filter { it.second < treff[0].second + 3.5 }.map { it.first }.take(8))
         return true
     }
 
