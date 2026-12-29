@@ -349,13 +349,13 @@ class HjemActivity : Activity() {
         rot.addView(fjern, ramme())
         rot.addView(skygge, ramme(dp(64), dp(64)))
         rot.kanDykke = { _, y -> dyp == 0f && finn.visibility != View.VISIBLE && tegnet.visibility != View.VISIBLE && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
-        rot.dykk = { d, slutt ->
+        rot.dykk = { d, fart ->
             if (dyp == 0f) {
                 animasjon?.cancel()
                 hav.scrollTo(0, 0)
                 tyst()
             }
-            if (slutt) dykk(d > dp(64)) else settDyp((d * 1.6f).coerceIn(1f, rot.height.toFloat()))
+            if (fart != null) dykk(if (abs(fart) > dp(500)) fart > 0 else d > dp(64), fart * 1.6f) else settDyp((d * 1.6f).coerceIn(1f, rot.height.toFloat()))
         }
         rot.setOnApplyWindowInsetsListener { _, insets ->
             val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -494,26 +494,41 @@ class HjemActivity : Activity() {
 
     private fun settDyp(v: Float) {
         dyp = v
-        lag.translationY = -v
-        fugl.translationY = -v
-        kant.translationY = -v
-        val h = rot.height.toFloat()
+        if (v > 0) tyst()
+        val h = maxOf(1f, rot.height.toFloat())
+        val p = v / h
+        val oppe = (1 - p / .28f).coerceIn(0f, 1f)
+        for (f in listOf(lag, fugl, kant)) f.translationY = -v
+        lag.alpha = oppe
+        kant.alpha = oppe
+        innredKnapp.alpha = oppe
+        innredKnapp.visibility = if (oppe > 0) View.VISIBLE else View.INVISIBLE
         hav.translationY = h - v
         hav.visibility = if (v > 0) View.VISIBLE else View.INVISIBLE
-        opp.visibility = if (v > 0 && v >= h - 1) View.VISIBLE else View.GONE
-        val oppe = if (v > dp(20)) View.INVISIBLE else View.VISIBLE
-        innredKnapp.visibility = oppe
-        if (v > 0) scene.oppdater()
+        for (i in 0 until havInnhold.childCount) havInnhold.getChildAt(i).run {
+            val n = minOf(i, 9)
+            alpha = ((p - .42f - n * .035f) / .25f).coerceIn(0f, 1f)
+            translationY = (1 - p) * (1 - p) * dp(60) * n
+        }
+        val nede = ((p - .8f) / .2f).coerceIn(0f, 1f)
+        opp.visibility = if (nede > 0) View.VISIBLE else View.GONE
+        opp.alpha = nede
+        opp.translationY = (1 - nede) * dp(40)
+        scene.rest = (v % scene.punkt).toInt()
+        if (v > 0 || scene.scene?.dyp != 0) scene.oppdater()
     }
 
-    private fun dykk(ned: Boolean) {
+    private fun dykk(ned: Boolean, fart: Float = 0f) {
         animasjon?.cancel()
-        val h = rot.height.toFloat()
+        val h = maxOf(1f, rot.height.toFloat())
         val til = if (ned) h else 0f
-        if (dyp == til) return
+        val vei = til - dyp
+        if (vei == 0f) return
+        val tid = 220 + 480 * abs(vei) / h
+        val start = (fart * tid / 1_000 / vei * .3f).coerceIn(.05f, .9f)
         animasjon = ValueAnimator.ofFloat(dyp, til).apply {
-            duration = (60 + 260 * abs(til - dyp) / maxOf(1f, h)).toLong()
-            interpolator = android.view.animation.DecelerateInterpolator(1.5f)
+            duration = tid.toLong()
+            interpolator = android.view.animation.PathInterpolator(.3f, start, .35f, 1f)
             addUpdateListener { settDyp(it.animatedValue as Float) }
             start()
         }

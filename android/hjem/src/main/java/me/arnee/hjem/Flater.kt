@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
@@ -30,12 +31,13 @@ class SceneFlate(context: Context, private val fugl: List<String>) : View(contex
         private set
     var klargjor: (Scene) -> Unit = {}
     var paaTikk: (Int) -> Unit = {}
+    var rest = 0
     private var gaar = false
     private var teller = 0
     private val tikk = object : Runnable {
         override fun run() {
             teller++
-            oppdater()
+            oppdater(true)
             paaTikk(teller)
             if (gaar) postDelayed(this, if (scene?.rolig == true) 1_000 else 50)
         }
@@ -43,15 +45,15 @@ class SceneFlate(context: Context, private val fugl: List<String>) : View(contex
 
     override fun onSizeChanged(b: Int, h: Int, gb: Int, gh: Int) {
         if (b == 0 || h == 0) return
-        scene = Scene(fugl, (b + punkt - 1) / punkt, (h + punkt - 1) / punkt)
+        scene = Scene(fugl, (b + punkt - 1) / punkt, h / punkt)
         sjekkRo()
         oppdater()
     }
 
-    fun oppdater() {
+    fun oppdater(steg: Boolean = false) {
         val s = scene ?: return
         klargjor(s)
-        s.tegn()
+        s.tegn(steg)
         invalidate()
     }
 
@@ -74,7 +76,7 @@ class SceneFlate(context: Context, private val fugl: List<String>) : View(contex
 
     override fun onDraw(c: Canvas) {
         val s = scene ?: return
-        maal.set(0, 0, s.bredde * punkt, s.hoyde * punkt)
+        maal.set(0, -rest, s.bredde * punkt, s.hoyde * punkt - rest)
         c.drawBitmap(s.bilde, null, maal, ingen)
     }
 }
@@ -99,11 +101,17 @@ class Rot(context: Context) : FrameLayout(context) {
             }
         }
     var kanDykke: (Float, Float) -> Boolean = { _, _ -> false }
-    var dykk: (Float, Boolean) -> Unit = { _, _ -> }
+    var dykk: (Float, Float?) -> Unit = { _, _ -> }
+    private var fart: VelocityTracker? = null
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         sisteX = e.x
         sisteY = e.y
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            fart?.recycle()
+            fart = VelocityTracker.obtain()
+        }
+        fart?.addMovement(e)
         drar?.let {
             it(e)
             return true
@@ -136,10 +144,12 @@ class Rot(context: Context) : FrameLayout(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (begynner(e)) dykk(y0 - e.y, false)
+            MotionEvent.ACTION_MOVE -> if (begynner(e)) dykk(y0 - e.y, null)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dykker) {
                 dykker = false
-                dykk(if (e.actionMasked == MotionEvent.ACTION_UP) y0 - e.y else 0f, true)
+                fart?.computeCurrentVelocity(1_000)
+                val slapp = e.actionMasked == MotionEvent.ACTION_UP
+                dykk(if (slapp) y0 - e.y else 0f, if (slapp) -(fart?.yVelocity ?: 0f) else 0f)
             }
         }
         return true

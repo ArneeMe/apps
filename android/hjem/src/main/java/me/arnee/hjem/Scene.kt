@@ -77,7 +77,8 @@ object Farger {
     fun paa(f: Int) = if (Color.red(f) * .3 + Color.green(f) * .6 + Color.blue(f) * .1 > 105) BLEKK else PAPIR
 }
 
-class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
+class Scene(private val fugl: List<String>, val bredde: Int, private val flate: Int) {
+    val hoyde = flate + 2
     val bilde: Bitmap = Bitmap.createBitmap(bredde, hoyde, Bitmap.Config.ARGB_8888)
     private val lerret = Canvas(bilde)
     private val bak = Bitmap.createBitmap(bredde, hoyde, Bitmap.Config.ARGB_8888)
@@ -87,6 +88,8 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
     private var skydd = 0f
     private var n = 0
     private var hopp = 0
+    private var steg = true
+    private var staar = 0
     private val w = bredde
     private val h = hoyde
     var flakY = hoyde * 2 / 3
@@ -150,12 +153,16 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
         r(f, x, y + 4 * s, 22 * s, 3 * s)
     }
 
-    fun tegn() {
-        if (!rolig) n++
+    fun tegn(steg: Boolean) {
+        this.steg = steg && !rolig
+        if (this.steg) n++
         val p = Farger.himmel(sol, vaer.slag)
         val lys = Farger.lys(sol)
         val vann = Farger.bland(p[1], Farger.BLEKK, .45f)
-        if (dyp >= h) return hav(vann)
+        if (dyp >= flate) {
+            hav(vann)
+            return stup(1f)
+        }
         himmel(p)
         lerret.save()
         lerret.translate(0f, -dyp.toFloat())
@@ -163,8 +170,11 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
         himmellegemer(p, lys)
         landskap(p, lys, vann)
         lerret.restore()
-        if (dyp > 0) hav(vann)
-        if (!rolig) skydd += .05f + vaer.vind * .035f
+        if (dyp > 0) {
+            hav(vann)
+            stup(dyp.toFloat() / flate)
+        }
+        if (this.steg) skydd += .05f + vaer.vind * .035f
     }
 
     private fun himmellegemer(p: List<Int>, lys: Float) {
@@ -224,9 +234,10 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
         flak(p, lys, fx, fy)
         val kl = klaer
         val pust = if (hopp > 0) -(sin((14 - hopp) / 14.0 * PI) * 12).roundToInt() else 0
-        if (hopp > 0) hopp--
-        pingvin(fx - 30, fy - 47 + pust, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
-        if (kl == Klaer.NATT && !rolig) for (i in 0 until 3) {
+        if (hopp > 0 && steg) hopp--
+        staar = fy - 47 + pust
+        if (dyp == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+        if (kl == Klaer.NATT && !rolig && dyp == 0) for (i in 0 until 3) {
             val a = (n * .7f + i * 22) % 66
             val k = if (a > 40) 2 else 1
             val zx = (fx + 26 + a * .3f).roundToInt()
@@ -301,13 +312,18 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
     private fun hav(over: Int) {
         val vf = Farger.bland(over, Farger.HAV, .55f)
         val lag = listOf(0f, .25f, .45f, .62f, .78f, .9f, 1f).map { Farger.bland(vf, Farger.BLEKK, it) }
-        val topp = h - dyp
+        val topp = flate - dyp
+        if (topp > 0) for (x in 0 until w) {
+            val o = (2 + 1.6 * sin(x / 8.0 + dyp / 9.0 + n / 9.0) + sin(x / 3.7 - dyp / 6.0)).roundToInt().coerceAtLeast(0)
+            r(lag[0], x, topp - o, 1, o)
+            r(Farger.LYSBLAA, x, topp - o, 1, 1)
+        }
         for (y in max(0, topp) until h) {
             val t = min(lag.size - 1.001f, max(0f, (y - topp + rull) / 54f))
             val k = t.toInt()
             val e = t - k
             r(lag[k], 0, y, w, 1)
-            if (e > .45f) for (x in 0 until w) if ((e - .45f) / .55f > (BAYER[((y + rull) and 3) * 4 + (x and 3)] + .5f) / 16) r(lag[k + 1], x, y, 1, 1)
+            if (e > .45f) for (x in 0 until w) if ((e - .45f) / .55f > (BAYER[((y - topp + rull) and 3) * 4 + (x and 3)] + .5f) / 16) r(lag[k + 1], x, y, 1, 1)
         }
         for (i in 0 until 9) {
             val hoyre = i % 2 == 1
@@ -320,14 +336,48 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
             r(f, x + if (hoyre) -2 else 6, y + 3, 2, 1)
             r(Farger.BLEKK, x + if (hoyre) 4 else 1, y + 1, 1, 1)
         }
-        val fy = topp + 24 - rull + (sin(n / 11.0) * 2).roundToInt()
-        val fx = (w / 2 - 30 + sin(n / 26.0) * 6).roundToInt()
-        if (fy > -60 && fy < h) pingvin(fx, fy, Klaer.DYKK, Farger.GRAA)
+        val fx = w / 2 - 30
         for (i in 0 until 12) {
             val y = h - (fast(i, 70) * h + n * (.5f + fast(i, 71) * .5f)) % h
             val x = (if (i < 5) fx + 30f + i * 3 else fast(i, 72) * w) + (sin(n / 9.0 + i) * 2).toFloat()
             val s = if (i % 3 == 0) 2 else 1
             if (y > topp + 3) r(Farger.LYSBLAA, x, y, s, s)
+        }
+    }
+
+    private fun mykt(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+    private fun stup(p: Float) {
+        val topp = flate - dyp
+        val treff = flate * (1 - PLASK) - 38
+        val y = if (p < PLASK) (p / PLASK).let { staar + (treff - staar) * it * it - 26 * sin(it * PI).toFloat() }
+        else ((p - PLASK) / (1 - PLASK)).let { treff + (24 - treff) * mykt(it) + 30 * sin(it * PI).toFloat() * (1 - it) }
+        val bobler = mykt((p - PLASK) / (1 - PLASK))
+        val oy = (y - rull + sin(n / 11.0) * 2 * bobler).roundToInt()
+        val ox = (w / 2 - 30 + sin(n / 26.0) * 6 * bobler).roundToInt()
+        if (oy > -60) {
+            for ((fra, til, kl) in listOf(Triple(-1, topp, klaer), Triple(topp, h, Klaer.DYKK))) {
+                if (til <= 0 || fra >= til || fra < 0 && oy > topp) continue
+                lerret.save()
+                lerret.clipRect(0, fra, w, til)
+                pingvin(ox, oy, kl, if (kl == Klaer.DYKK) Farger.GRAA else Farger.RIM)
+                lerret.restore()
+            }
+        }
+        val s = (p - PLASK + .06f) / .34f
+        if (s <= 0 || s >= 1) return
+        for (i in 0 until 34) {
+            val side = fast(i, 80) * 2 - 1
+            val dy = (30 + 58 * fast(i, 81)) * (1 - abs(side) * .5f) * (4 * s * (1 - s)) - 10 * s
+            val x = w / 2 + side * (20 + 46 * s)
+            if (dy > 0) r(if (i % 3 == 0) Farger.PAPIR else Farger.LYSBLAA, x, topp - dy, if (i % 4 == 0) 2 else 1, if (i % 4 == 0) 2 else 1)
+        }
+        val skum = (sin(s * PI) * 34).toInt()
+        r(Farger.PAPIR, w / 2 - skum, topp - 3, skum * 2, 2)
+        r(Farger.LYSBLAA, w / 2 - skum - 5, topp - 1, skum * 2 + 10, 2)
+        for (i in 0 until 26) {
+            val by = oy + 44 - s * (20 + 70 * fast(i, 83)) + fast(i, 84) * 16
+            if (by > topp + 2) r(Farger.LYSBLAA, w / 2 + (fast(i, 82) * 2 - 1) * (16 + 22 * s), by, 1 + i % 3 / 2, 1 + i % 3 / 2)
         }
     }
 
@@ -472,6 +522,7 @@ class Scene(private val fugl: List<String>, val bredde: Int, val hoyde: Int) {
     }
 
     private companion object {
+        const val PLASK = .42f
         val BAYER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
         val MAANE = listOf(3 to 4, 2 to 4, 1 to 4, 0 to 4, 0 to 4, 0 to 4, 0 to 5, 1 to 5, 2 to 7, 3 to 5)
         val FISK = listOf("  ##  ", "##### ", "######", "##### ", "  ##  ")

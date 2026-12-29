@@ -241,6 +241,7 @@ Gjenstår:
 - Skissen Arne godkjente ligger på claude.ai/artifact/YVCkk6HNp2GNQYMJkD4LYH. Klær og vær følger MET, og kan ikke velges.
 - Tillatelser: bare `INTERNET`, til været. Stedet velges under Innred. Appen bruker ikke posisjon, og har ikke varseltilgang.
 - `Scene.kt` tegner alt i et lite bilde, ett punkt per 3 dp, og `SceneFlate` skalerer det opp uten utjevning, 20 bilder i sekundet mens skjermen vises. Med strømsparing eller uten animasjoner står scenen stille.
+- Dykket er en funksjon av hvor langt ned du er (`stup` og `settDyp`), så det følger fingeren begge veier. Bare tikket hvert 50. ms flytter vær og bølger.
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
 - Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
