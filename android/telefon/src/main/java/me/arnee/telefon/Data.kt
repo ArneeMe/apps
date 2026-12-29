@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class Anrop(val nummer: String, val navn: String?, val type: Int, val tid: Long, val varighet: Long)
 
-class Kontakt(val navn: String, val nummer: String, val etikett: String)
+class Kontakt(val navn: String, val nummer: String, val etikett: String, val arkivert: Boolean = false)
 
 object Data {
     private val navn = ConcurrentHashMap<String, String>()
@@ -50,17 +50,23 @@ object Data {
         return ut
     }
 
+    private fun arkiverte(k: Context): Set<Long> = runCatching {
+        val grupper = k.contentResolver.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id"), "title='Arkiv' AND deleted=0", null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toList() }.orEmpty()
+        if (grupper.isEmpty()) emptySet() else k.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf("contact_id"), "mimetype='vnd.android.cursor.item/group_membership' AND data1 IN (${grupper.joinToString(",")})", null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toSet() }.orEmpty()
+    }.getOrDefault(emptySet())
+
     fun kontakter(k: Context): List<Kontakt> {
         if (!har(k, Manifest.permission.READ_CONTACTS)) return emptyList()
+        val arkiv = arkiverte(k)
         val ut = ArrayList<Kontakt>()
         k.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL),
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL, ContactsContract.CommonDataKinds.Phone.CONTACT_ID),
             null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
         )?.use { c ->
             while (c.moveToNext()) {
                 val etikett = ContactsContract.CommonDataKinds.Phone.getTypeLabel(k.resources, c.getInt(2), c.getString(3)).toString()
-                ut.add(Kontakt(c.getString(0).orEmpty(), c.getString(1).orEmpty(), etikett))
+                ut.add(Kontakt(c.getString(0).orEmpty(), c.getString(1).orEmpty(), etikett, c.getLong(4) in arkiv))
             }
         }
         return ut.distinctBy { it.navn + "|" + it.nummer.filter { ch -> ch.isDigit() || ch == '+' } }

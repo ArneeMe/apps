@@ -63,8 +63,11 @@ data class Person(
     val navn: String
         get() = listOf(foran, fornavn, mellomnavn, etternavn, etter).filter { it.isNotBlank() }.joinToString(" ")
             .ifEmpty { visning.ifEmpty { kallenavn.ifEmpty { firma.ifEmpty { telefoner.firstOrNull()?.verdi ?: eposter.firstOrNull()?.verdi ?: "Uten navn" } } } }
+    val arkivert get() = ARKIV in grupper
     val tom get() = listOf(fornavn, mellomnavn, etternavn, kallenavn, firma, stilling, bursdag, notat).all { it.isBlank() } && rader.values.all { it.isEmpty() }
 }
+
+const val ARKIV = "Arkiv"
 
 object Nummer {
     fun kjerne(n: String): String {
@@ -139,7 +142,7 @@ fun endringer(gamle: List<Rad>, nye: List<Rad>): Endring {
     )
 }
 
-class Kort(val id: Long, val nokkel: String, val navn: String, val numre: List<String>, val eposter: List<String>, val ekstra: String = "", val favoritt: Boolean = false, val bilde: String? = null) {
+class Kort(val id: Long, val nokkel: String, val navn: String, val numre: List<String>, val eposter: List<String>, val ekstra: String = "", val favoritt: Boolean = false, val bilde: String? = null, val arkivert: Boolean = false) {
     private val soketekst = (listOf(navn, ekstra) + eposter).joinToString(" ").lowercase()
     private val sifre = numre.joinToString(" ") { Nummer.kjerne(it) }
 
@@ -157,13 +160,14 @@ object Duplikater {
         val far = HashMap<Long, Long>()
         fun rot(a: Long): Long = far[a]?.takeIf { it != a }?.let { rot(it) } ?: a
         val like = HashMap<String, ArrayList<Kort>>()
-        for (k in alle) {
+        val aktive = alle.filter { !it.arkivert }
+        for (k in aktive) {
             val navn = k.navn.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.trim()
             val nokler = k.numre.map { Nummer.kjerne(it) }.filter { it.length >= 8 } + k.eposter.map { it.lowercase() } + listOfNotNull(navn.takeIf { ' ' in it }?.let { "navn:$it" })
             for (n in nokler.toSet()) like.getOrPut(n) { ArrayList() } += k
         }
         for (l in like.values) if (l.size in 2..5) for (k in l.drop(1)) far[rot(k.id)] = rot(l[0].id)
-        return alle.groupBy { rot(it.id) }.values.filter { it.size > 1 && merke(it) !in ikke }
+        return aktive.groupBy { rot(it.id) }.values.filter { it.size > 1 && merke(it) !in ikke }
     }
 
     fun finnes(p: Person, medNavn: Map<String, List<Kort>>) = medNavn[p.navn.trim().lowercase()].orEmpty().any { k ->

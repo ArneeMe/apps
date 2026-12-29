@@ -246,7 +246,8 @@ Gjenstår:
 - Bruker Androids egen kontaktliste, så Telefon, Meldinger og andre apper ser det samme. Ingen egen lagring og ikke nett. Arne sa ja til `READ_CONTACTS` og `WRITE_CONTACTS`.
 - Redigering endrer bare radene som er endret (`endringer` i `Person.kt`). Samme nummer fra flere kilder vises én gang, og alle radene følger med. Kilder som ikke tar imot endringer, som kontakter fra Signal, er låst.
 - Duplikater kobles sammen med `AggregationExceptions`. Ingenting slettes, og koblingen kan løses opp fra kontakten.
-- `Vcard.kt` skriver 3.0 og leser 2.1, 3.0 og 4.0. Eksporten leses tilbake og telles før appen sier at den er i orden. Import hopper over dem som finnes med samme navn og numre. Grupper eksporteres som `CATEGORIES`, men importeres ikke.
+- `Vcard.kt` skriver 3.0 og leser 2.1, 3.0 og 4.0. Eksporten leses tilbake og telles før appen sier at den er i orden. Import hopper over dem som finnes med samme navn og numre. Grupper følger med som `CATEGORIES`.
+- Arkivet er en vanlig kontaktgruppe som heter Arkiv, så det overlever ny installasjon og følger med i eksporten. Arkiverte vises bare i søk, også i Telefon og Meldinger, som leser gruppen selv. Navnet vises fortsatt når de ringer.
 - Automatisk opplasting med Proton Drive CLI er utsatt. Den finnes bare for PC.
 - Svarer på `INSERT`, `EDIT`, `VIEW`, `PICK` og `INSERT_OR_EDIT`, så andre apper kan bruke den.
 

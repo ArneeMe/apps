@@ -247,14 +247,14 @@ class MainActivity : Activity() {
         boks.removeAllViews()
         val q = sok.trim().lowercase()
         val sifre = q.filter { it.isDigit() }
-        val liste = kontakter.filter { q.isEmpty() || it.navn.lowercase().contains(q) || (sifre.isNotEmpty() && it.nummer.filter { c -> c.isDigit() }.contains(sifre)) }.take(150)
+        val liste = kontakter.sortedBy { it.arkivert }.filter { (q.isNotEmpty() || !it.arkivert) && (q.isEmpty() || it.navn.lowercase().contains(q) || (sifre.isNotEmpty() && it.nummer.filter { c -> c.isDigit() }.contains(sifre))) }.take(150)
         if (liste.isEmpty()) {
             boks.addView(ui.text(k, if (!Data.har(k, android.Manifest.permission.READ_CONTACTS)) "Telefon får ikke lese kontaktene." else if (q.isNotEmpty()) "Ingen treff." else "Ingen kontakter.", muted = true))
             return
         }
         liste.forEachIndexed { i, c ->
             if (i > 0) boks.addView(ui.divider(k))
-            val rad = ui.listRow(k, c.navn, "${c.etikett} · ${c.nummer}", "user")
+            val rad = ui.listRow(k, c.navn, "${if (c.arkivert) "Arkivert · " else ""}${c.etikett} · ${c.nummer}", "user")
             val fav = Data.favoritt(k, c.nummer)
             val side = ui.dp(k, WaddleTokens.SPACE_12)
             val pad = ui.dp(k, WaddleTokens.SPACE_3)

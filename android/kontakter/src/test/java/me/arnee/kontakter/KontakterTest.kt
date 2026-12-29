@@ -26,6 +26,7 @@ class KontakterTest {
         assertTrue(t.split("\r\n").all { it.toByteArray().size <= 75 })
         val p = Vcard.les(t + Vcard.skriv(Person(fornavn = "Ola"))).also { assertEquals(2, it.size) }[0]
         assertArrayEquals(full.bilde, p.bilde)
+        assertTrue(Vcard.les(Vcard.skriv(full.copy(grupper = listOf(ARKIV)))).single().arkivert)
         assertEquals(full.copy(bilde = null, nokkel = ""), p.copy(bilde = null))
     }
 
@@ -106,7 +107,7 @@ class KontakterTest {
         fun k(id: Long, navn: String, vararg n: String, e: List<String> = emptyList()) = Kort(id, "n$id", navn, n.toList(), e, "Fiskebutikken")
         val l = listOf(k(1, "Kari Nordmann", "+47 41234567"), k(2, "Kari N", "412 34 567"), k(3, "Ola Hansen", "22334455"), k(4, "ola hansen", e = listOf("O@a.no")), k(5, "Ola", e = listOf("o@a.no")), k(6, "Per", "113"), k(7, "Pål", "113"))
         assertEquals(listOf(listOf(1L, 2L), listOf(3L, 4L, 5L)), Duplikater.finn(l, emptySet()).map { g -> g.map { it.id } })
-        assertEquals(1, Duplikater.finn(l, setOf(Duplikater.merke(l.take(2)))).size)
+        assertEquals(1, Duplikater.finn(l + Kort(8, "n8", "Kari Arkiv", listOf("41234567"), emptyList(), arkivert = true), setOf(Duplikater.merke(l.take(2)))).size)
         assertEquals(listOf(1L, 2L), l.filter { it.treff("4123") }.map { it.id })
         assertEquals(listOf(1L), l.filter { it.treff("nord kari") }.map { it.id })
         assertEquals(listOf(4L, 5L), l.filter { it.treff("o@a") }.map { it.id })

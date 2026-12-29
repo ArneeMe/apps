@@ -170,19 +170,25 @@ object Lager {
         return ut
     }
 
+    private fun arkiverte(k: Context): Set<Long> = runCatching {
+        val grupper = k.contentResolver.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id"), "title='Arkiv' AND deleted=0", null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toList() }.orEmpty()
+        if (grupper.isEmpty()) emptySet() else k.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf("contact_id"), "mimetype='vnd.android.cursor.item/group_membership' AND data1 IN (${grupper.joinToString(",")})", null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toSet() }.orEmpty()
+    }.getOrDefault(emptySet())
+
     fun kontakter(context: Context, tekst: String): List<Kontakt> {
         if (tekst.isBlank()) return emptyList()
-        val liste = mutableListOf<Kontakt>()
+        val arkiv = arkiverte(context)
+        val liste = mutableListOf<Pair<Boolean, Kontakt>>()
         runCatching {
             context.contentResolver.query(
                 Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(tekst)),
-                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.CONTACT_ID),
                 null, null, null,
             )?.use { c ->
-                while (c.moveToNext() && liste.size < 12) liste += Kontakt(c.getString(0) ?: "", c.getString(1) ?: "")
+                while (c.moveToNext() && liste.count { !it.first } < 12) liste += (c.getLong(2) in arkiv) to Kontakt(c.getString(0) ?: "", c.getString(1) ?: "")
             }
         }
-        return liste.distinctBy { it.nummer.filter { ch -> ch.isDigit() || ch == '+' } }
+        return liste.sortedBy { it.first }.map { it.second }.take(12).distinctBy { it.nummer.filter { ch -> ch.isDigit() || ch == '+' } }
     }
 
     private fun arkiv(context: Context) = context.getSharedPreferences("arkiv", Context.MODE_PRIVATE)

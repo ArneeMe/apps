@@ -92,6 +92,7 @@ class Lager(private val k: Context) {
                 }
             }
         }
+        val arkiv = arkiverte()
         val ut = ArrayList<Kort>()
         cr.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED, Contacts.PHOTO_THUMBNAIL_URI), null, null, null)?.use { c ->
             while (c.moveToNext()) {
@@ -99,11 +100,58 @@ class Lager(private val k: Context) {
                 val n = numre[id].orEmpty().distinctBy { Nummer.kjerne(it) }
                 val e = eposter[id].orEmpty().distinct()
                 val navn = c.getString(2)?.takeIf { it.isNotBlank() } ?: n.firstOrNull() ?: e.firstOrNull() ?: "Uten navn"
-                ut += Kort(id, c.getString(1).orEmpty(), navn, n, e, ekstra[id]?.toString().orEmpty(), c.getInt(3) == 1, c.getString(4))
+                ut += Kort(id, c.getString(1).orEmpty(), navn, n, e, ekstra[id]?.toString().orEmpty(), c.getInt(3) == 1, c.getString(4), id in arkiv)
             }
         }
         val nokler = ut.associate { it.id to norsk.getCollationKey(it.navn) }
         return ut.sortedWith(compareBy { nokler.getValue(it.id) })
+    }
+
+    private fun arkivgrupper(): Set<Long> = cr.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id"), "${ContactsContract.Groups.TITLE}=? AND ${ContactsContract.Groups.DELETED}=0", arrayOf(ARKIV), null)?.use { c ->
+        generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toSet()
+    }.orEmpty()
+
+    private fun iArkiv(grupper: Set<Long>) = "${Data.MIMETYPE}='${GroupMembership.CONTENT_ITEM_TYPE}' AND ${GroupMembership.GROUP_ROW_ID} IN (${grupper.joinToString(",")})"
+
+    private fun arkiverte(): Set<Long> {
+        val g = arkivgrupper().ifEmpty { return emptySet() }
+        return cr.query(Data.CONTENT_URI, arrayOf(Data.CONTACT_ID), iArkiv(g), null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toSet() }.orEmpty()
+    }
+
+    private fun gruppe(navn: String, konto: Konto): Long {
+        val (hvor, verdier) = if (konto.type == null) "${ContactsContract.Groups.ACCOUNT_TYPE} IS NULL" to arrayOf(navn) else "${ContactsContract.Groups.ACCOUNT_TYPE}=? AND ${ContactsContract.Groups.ACCOUNT_NAME}=?" to arrayOf(navn, konto.type, konto.navn.orEmpty())
+        cr.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id"), "${ContactsContract.Groups.TITLE}=? AND ${ContactsContract.Groups.DELETED}=0 AND $hvor", verdier, "_id")?.use { if (it.moveToFirst()) return it.getLong(0) }
+        val u = cr.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply {
+            put(ContactsContract.Groups.TITLE, navn)
+            put(ContactsContract.Groups.ACCOUNT_NAME, konto.navn)
+            put(ContactsContract.Groups.ACCOUNT_TYPE, konto.type)
+            put(ContactsContract.Groups.GROUP_VISIBLE, 1)
+        })
+        return ContentUris.parseId(checkNotNull(u))
+    }
+
+    fun arkiver(kontakter: List<Long>, inn: Boolean) {
+        val g = arkivgrupper()
+        val op = ArrayList<ContentProviderOperation>()
+        val ferdige = if (inn) arkiverte() else emptySet()
+        for (id in kontakter) {
+            if (!inn) {
+                if (g.isEmpty()) return
+                cr.query(Data.CONTENT_URI, arrayOf(Data._ID), "${Data.CONTACT_ID}=$id AND ${iArkiv(g)}", null, null)?.use { c -> while (c.moveToNext()) op += newDelete(rad(c.getLong(0))).build() }
+                continue
+            }
+            if (id in ferdige) continue
+            val alle = raw(id)
+            val mal = alle.firstOrNull { !it.laast }
+            if (mal != null) op += newInsert(Data.CONTENT_URI).withValue(Data.RAW_CONTACT_ID, mal.id).withValue(Data.MIMETYPE, GroupMembership.CONTENT_ITEM_TYPE).withValue(GroupMembership.GROUP_ROW_ID, gruppe(ARKIV, mal.konto)).build()
+            else {
+                var p: Person? = null
+                les(id) { p = it }
+                val ny = lagre(listOf(Person(fornavn = p?.fornavn.orEmpty(), etternavn = p?.etternavn.orEmpty().ifEmpty { p?.takeIf { it.fornavn.isBlank() }?.navn.orEmpty() }, grupper = listOf(ARKIV))), konto).first()
+                koble(listOf(ContentUris.parseId(ny)) + alle.map { it.id }, true)
+            }
+        }
+        op.chunked(400).forEach { cr.applyBatch(ContactsContract.AUTHORITY, ArrayList(it)) }
     }
 
     private val kolonner = arrayOf(Data._ID, Data.CONTACT_ID, Data.RAW_CONTACT_ID, Data.MIMETYPE, RawContacts.ACCOUNT_TYPE, Data.DISPLAY_NAME_PRIMARY, Data.STARRED, Data.LOOKUP_KEY) + (1..14).map { "data$it" }
@@ -290,6 +338,7 @@ class Lager(private val k: Context) {
     fun lagre(alle: List<Person>, til: Konto, framdrift: (Int) -> Unit = {}): List<Uri> {
         val ut = ArrayList<Uri>()
         var ferdig = 0
+        val grupper = HashMap<String, Long>()
         for (bunke in alle.chunked(PER_BUNKE)) {
             val op = ArrayList<ContentProviderOperation>()
             val starter = ArrayList<Int>()
@@ -304,6 +353,7 @@ class Lager(private val k: Context) {
                 if (p.firma.isNotBlank() || p.stilling.isNotBlank() || p.avdeling.isNotBlank()) op += rad(Organization.CONTENT_ITEM_TYPE).withValue(Organization.COMPANY, p.firma.ifBlank { null }).withValue(Organization.TITLE, p.stilling.ifBlank { null }).withValue(Organization.DEPARTMENT, p.avdeling.ifBlank { null }).build()
                 if (p.notat.isNotBlank()) op += rad(Note.CONTENT_ITEM_TYPE).withValue(Data.DATA1, p.notat).build()
                 if (p.bursdag.isNotBlank()) op += rad(Event.CONTENT_ITEM_TYPE).withValue(Event.START_DATE, p.bursdag).withValue(Event.TYPE, Event.TYPE_BIRTHDAY).build()
+                for (g in p.grupper) op += rad(GroupMembership.CONTENT_ITEM_TYPE).withValue(GroupMembership.GROUP_ROW_ID, grupper.getOrPut(g) { gruppe(g, til) }).build()
                 for (a in p.annet) op += rad(a.mime).apply { a.verdier.take(14).forEachIndexed { n, v -> withValue("data${n + 1}", v) } }.build()
             }
             val svar = cr.applyBatch(ContactsContract.AUTHORITY, op)

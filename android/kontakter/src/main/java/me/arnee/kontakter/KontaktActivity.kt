@@ -107,6 +107,12 @@ class KontaktActivity : Grunn() {
                     }
                 }
             })
+            if (p.arkivert) addView(ui.text(k, "Arkivert. Vises bare når du søker, og navnet vises fortsatt når de ringer.", WaddleTokens.TEXT_SM, muted = true))
+            addView(ui.button(k, if (p.arkivert) "Hent tilbake fra arkivet" else "Arkiver") {
+                bak({ lager.arkiver(listOf(p.id), !p.arkivert) }) { r ->
+                    if (r.isFailure) si("Fikk ikke endret arkivet.") else hent()
+                }
+            })
             addView(ui.button(k, "Slett kontakten") {
                 sporsmal("Slette ${p.navn}?", if (raw.any { it.konto.type != null }) "Den slettes også i kontoen den er synket med. Det kan ikke angres." else "Det kan ikke angres.", "Slett") {
                     bak({ lager.slett(p) }) { r ->

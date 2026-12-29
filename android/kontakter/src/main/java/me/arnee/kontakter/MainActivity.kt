@@ -36,6 +36,7 @@ class MainActivity : Grunn() {
     private sealed class Linje {
         class Tittel(val tekst: String) : Linje()
         class En(val kort: Kort) : Linje()
+        class Arkiv(val antall: Int) : Linje()
     }
 
     private enum class Velger { INGEN, KONTAKT, NUMMER, EPOST, LEGGTIL }
@@ -46,6 +47,9 @@ class MainActivity : Grunn() {
     private var foreldet = true
     private lateinit var sok: android.widget.EditText
     private lateinit var tomt: TextView
+    private lateinit var topp: FrameLayout
+    private val valgte = LinkedHashSet<Long>()
+    private var iArkivet = false
     private val bilder = LruCache<Long, Bitmap>(300)
     private val bildeko = Executors.newFixedThreadPool(2)
     private val vakt = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -81,16 +85,9 @@ class MainActivity : Grunn() {
             })
         }
         tomt = ui.text(k, "", muted = true)
-        val tittel = when (velger) {
-            Velger.INGEN -> "Kontakter"
-            Velger.LEGGTIL -> "Legg til i"
-            Velger.NUMMER -> "Velg nummer"
-            Velger.EPOST -> "Velg e-post"
-            Velger.KONTAKT -> "Velg kontakt"
-        }
         val rot = ui.column(k).apply {
             setBackgroundColor(p.bg)
-            addView(if (velger == Velger.INGEN) hode(tittel, knapp("sliders", "Rydd, eksporter og importer") { startActivity(Intent(k, FlyttActivity::class.java)) }, knapp("plus", "Ny kontakt") { startActivity(Intent(k, RedigerActivity::class.java)) }) else hode(tittel), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(FrameLayout(k).also { topp = it }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(sok, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             if (velger == Velger.LEGGTIL) addView(ui.button(k, "Lag ny kontakt", primary = true) { rediger(null) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(tomt, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -99,7 +96,18 @@ class MainActivity : Grunn() {
                 isFastScrollEnabled = true
                 clipToPadding = false
                 adapter = rader
-                setOnItemClickListener { _, _, i, _ -> (linjer.getOrNull(i) as? Linje.En)?.let { trykk(it.kort) } }
+                setOnItemClickListener { _, _, i, _ ->
+                    when (val l = linjer.getOrNull(i)) {
+                        is Linje.En -> if (valgte.isEmpty()) trykk(l.kort) else velg(l.kort)
+                        is Linje.Arkiv -> arkivet(true)
+                        else -> Unit
+                    }
+                }
+                setOnItemLongClickListener { _, _, i, _ ->
+                    val l = linjer.getOrNull(i) as? Linje.En
+                    if (velger == Velger.INGEN && l != null) velg(l.kort)
+                    velger == Velger.INGEN && l != null
+                }
             }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             val pad = dp(WaddleTokens.SPACE_4)
             setPadding(pad, pad, pad, 0)
@@ -114,8 +122,59 @@ class MainActivity : Grunn() {
         val lys = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (ui.isDark(k)) 0 else lys, lys)
         contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, vakt)
+        visTopp()
         fyll()
         hent()
+    }
+
+    private fun visTopp() {
+        val k = this
+        topp.removeAllViews()
+        topp.addView(when {
+            valgte.isNotEmpty() -> hode("${valgte.size} valgt", knapp("archive", if (iArkivet) "Hent tilbake fra arkivet" else "Arkiver") { arkiver() }, knapp("close", "Avbryt") { avbrytValg() })
+            iArkivet -> hode("Arkiv", knapp("close", "Tilbake til kontaktene") { arkivet(false) })
+            velger == Velger.LEGGTIL -> hode("Legg til i")
+            velger == Velger.NUMMER -> hode("Velg nummer")
+            velger == Velger.EPOST -> hode("Velg e-post")
+            velger == Velger.KONTAKT -> hode("Velg kontakt")
+            else -> hode("Kontakter", knapp("sliders", "Rydd, eksporter og importer") { startActivity(Intent(k, FlyttActivity::class.java)) }, knapp("plus", "Ny kontakt") { startActivity(Intent(k, RedigerActivity::class.java)) })
+        })
+    }
+
+    private fun velg(k: Kort) {
+        if (!valgte.remove(k.id)) valgte += k.id
+        visTopp()
+        rader.notifyDataSetChanged()
+    }
+
+    private fun avbrytValg() {
+        valgte.clear()
+        visTopp()
+        rader.notifyDataSetChanged()
+    }
+
+    private fun arkivet(inn: Boolean) {
+        iArkivet = inn
+        valgte.clear()
+        sok.setText("")
+        visTopp()
+        fyll()
+    }
+
+    private fun arkiver() {
+        val ider = valgte.toList()
+        val inn = !iArkivet
+        avbrytValg()
+        bak({ lager.arkiver(ider, inn) }) { r ->
+            if (r.isFailure) si("Fikk ikke endret arkivet.") else si((if (ider.size == 1) "1 kontakt" else "${ider.size} kontakter") + if (inn) " arkivert." else " hentet tilbake.")
+            foreldet = true
+            hent()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (startet && valgte.isNotEmpty()) avbrytValg() else if (startet && iArkivet) arkivet(false) else finish()
     }
 
     override fun onDestroy() {
@@ -139,14 +198,17 @@ class MainActivity : Grunn() {
     private fun fyll() {
         val a = alle
         val q = sok.text.toString()
-        val treff = a.orEmpty().filter { (velger != Velger.NUMMER || it.numre.isNotEmpty()) && (velger != Velger.EPOST || it.eposter.isNotEmpty()) && it.treff(q) }
+        val alleTreff = a.orEmpty().filter { (velger != Velger.NUMMER || it.numre.isNotEmpty()) && (velger != Velger.EPOST || it.eposter.isNotEmpty()) && it.treff(q) }
+        val (arkivert, aktive) = alleTreff.partition { it.arkivert }
+        val treff = if (iArkivet) arkivert else aktive
         val ut = ArrayList<Linje>()
-        if (q.isBlank()) treff.filter { it.favoritt }.takeIf { it.isNotEmpty() }?.let { f ->
+        if (q.isBlank() && !iArkivet) treff.filter { it.favoritt }.takeIf { it.isNotEmpty() }?.let { f ->
             ut += Linje.Tittel("Favoritter")
             f.forEach { ut += Linje.En(it) }
         }
+        fun beste(l: List<Kort>) = l.sortedBy { !it.navn.lowercase().split(' ').any { o -> o.startsWith(q.trim().lowercase()) } }
         var bokstav = ""
-        for (k in if (q.isBlank()) treff else treff.sortedBy { !it.navn.lowercase().split(' ').any { o -> o.startsWith(q.trim().lowercase()) } }) {
+        for (k in if (q.isBlank()) treff else beste(treff)) {
             val b = k.navn.first().uppercase().takeIf { it[0].isLetter() } ?: "#"
             if (b != bokstav && q.isBlank()) {
                 bokstav = b
@@ -154,9 +216,15 @@ class MainActivity : Grunn() {
             }
             ut += Linje.En(k)
         }
+        if (!iArkivet && arkivert.isNotEmpty()) {
+            if (q.isBlank()) ut += Linje.Arkiv(arkivert.size) else {
+                ut += Linje.Tittel("Arkivert")
+                beste(arkivert).forEach { ut += Linje.En(it) }
+            }
+        }
         linjer = ut
         rader.notifyDataSetChanged()
-        tomt.text = if (a == null) "Leser kontaktene …" else if (a.isEmpty()) "Ingen kontakter ennå. Trykk på pluss, eller importer en fil." else "Ingen treff."
+        tomt.text = if (a == null) "Leser kontaktene …" else if (a.isEmpty()) "Ingen kontakter ennå. Trykk på pluss, eller importer en fil." else if (iArkivet && q.isBlank()) "Arkivet er tomt." else "Ingen treff."
         tomt.visibility = if (ut.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -192,7 +260,7 @@ class MainActivity : Grunn() {
         finish()
     }
 
-    private class Holder(val bokstaver: TextView, val bilde: ImageView, val navn: TextView, val detalj: TextView) {
+    private class Holder(val rad: View, val bokstaver: TextView, val bilde: ImageView, val navn: TextView, val detalj: TextView) {
         var id = 0L
     }
 
@@ -200,13 +268,14 @@ class MainActivity : Grunn() {
         override fun getCount() = linjer.size
         override fun getItem(i: Int) = linjer[i]
         override fun getItemId(i: Int) = i.toLong()
-        override fun getViewTypeCount() = 2
-        override fun getItemViewType(i: Int) = if (linjer[i] is Linje.En) 1 else 0
-        override fun isEnabled(i: Int) = linjer[i] is Linje.En
+        override fun getViewTypeCount() = 3
+        override fun getItemViewType(i: Int) = when (linjer[i]) { is Linje.Tittel -> 0; is Linje.En -> 1; is Linje.Arkiv -> 2 }
+        override fun isEnabled(i: Int) = linjer[i] !is Linje.Tittel
         override fun areAllItemsEnabled() = false
 
         override fun getView(i: Int, gammel: View?, eier: ViewGroup): View = when (val l = linjer[i]) {
             is Linje.Tittel -> ((gammel as? TextView) ?: ui.text(this@MainActivity, "", WaddleTokens.TEXT_SM, bold = true, muted = true).apply { setPadding(0, dp(WaddleTokens.SPACE_4), 0, dp(WaddleTokens.SPACE_1)) }).apply { text = l.tekst }
+            is Linje.Arkiv -> ui.listRow(this@MainActivity, "Arkiv (${l.antall})", null, "archive").apply { setPadding(0, dp(WaddleTokens.SPACE_4), 0, dp(WaddleTokens.SPACE_4)) }
             is Linje.En -> (gammel ?: lag()).apply { vis(tag as Holder, l.kort) }
         }
 
@@ -225,7 +294,7 @@ class MainActivity : Grunn() {
                     addView(navn)
                     addView(detalj)
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                tag = Holder((plate as FrameLayout).getChildAt(0) as TextView, plate.getChildAt(1) as ImageView, navn, detalj)
+                tag = Holder(this, (plate as FrameLayout).getChildAt(0) as TextView, plate.getChildAt(1) as ImageView, navn, detalj)
             }
         }
 
@@ -235,6 +304,10 @@ class MainActivity : Grunn() {
             h.navn.text = k.navn
             h.detalj.text = (if (velger == Velger.EPOST) k.eposter else k.numre.map { Nummer.pent(it) } + k.eposter).filter { it != k.navn }.let { it.firstOrNull().orEmpty() + if (it.size > 1) " +${it.size - 1}" else "" }
             h.detalj.visibility = if (h.detalj.text.isEmpty()) View.GONE else View.VISIBLE
+            val valgt = k.id in valgte
+            h.rad.alpha = if (k.arkivert && !iArkivet) .55f else 1f
+            h.rad.setBackgroundColor(if (valgt) ui.palette(this@MainActivity).border else 0)
+            h.rad.contentDescription = if (valgt) "${k.navn}, valgt" else null
             h.bilde.setImageBitmap(bilder[k.id])
             if (k.bilde != null && bilder[k.id] == null && !bildeko.isShutdown) bildeko.execute {
                 val b = lager.bilde(k.id, false)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: return@execute

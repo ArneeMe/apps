@@ -1,4 +1,4 @@
-# bygg: kontakter
+# bygg: kontakter telefon sms
 apne me.arnee.kontakter
 vent 4
 bilde 01-tom
@@ -87,6 +87,52 @@ vent 3
 trykk Kontakter
 vent 2
 bilde 21-telefon
+apne me.arnee.kontakter
+vent 3
+hold Person Prøve 01
+vent 1
+trykk Person Prøve 02
+vent 1
+bilde 21a-valgt
+trykk Arkiver
+vent 3
+bilde 21b-arkivert
+trykk Kari N
+vent 3
+trykk Arkiver
+vent 3
+bilde 21c-kontakt-arkivert
+tilbake
+vent 2
+kjor content query --uri content://com.android.contacts/groups --projection _id:title:account_type
+trykk Søk
+skriv prove
+vent 1
+kjor input keyevent 111
+trykk Søk
+kjor input keyevent 67 67 67 67 67 67
+skriv Kari
+vent 2
+bilde 21d-sok
+kjor input keyevent 67 67 67 67 67 67
+kjor input keyevent 111
+apne me.arnee.telefon
+vent 2
+trykk Kontakter
+vent 2
+bilde 21e-telefon
+apne me.arnee.kontakter
+vent 2
+trykk Rydd, eksporter og importer
+vent 2
+kjor rm /sdcard/Download/kontakter-*.vcf
+trykk Lagre som fil
+vent 5
+trykk Save
+vent 6
+kjor grep -c CATEGORIES:Arkiv /sdcard/Download/kontakter-*.vcf
+kjor ls /sdcard/Download
+kjor content delete --uri content://com.android.contacts/groups
 kjor content delete --uri content://com.android.contacts/raw_contacts
 vent 3
 apne me.arnee.kontakter
@@ -102,6 +148,7 @@ bilde 22-egen-fil
 trykk Importer 44 kontakter
 ventpa lagt til 40
 bilde 23-tilbake
+kjor content query --uri content://com.android.contacts/groups --projection _id:title:account_type
 kjor content query --uri content://com.android.contacts/data --projection raw_contact_id:mimetype:data1:data2:data3:data4:data5:data7:data9 --where "display_name='Kari Berg' OR display_name='Rørlegger Hansen AS'"
 trykk Lukk
 vent 2
