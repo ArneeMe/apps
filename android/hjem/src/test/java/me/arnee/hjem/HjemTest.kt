@@ -72,29 +72,47 @@ class HjemTest {
         assertTrue(Bokstav.avstander(listOf(s(5, 5))).isNotEmpty())
     }
 
+    private val apper = listOf("Signal", "Slack", "Snapchat", "Spotify", "Signering", "Proton Mail", "Proton Pass", "NRK", "NRK Radio", "Kalkulator", "Vivaldi", "Claude", "Klokke", "Åpne", "1Password", "Avganger", "Kamera", "Kart", "Innstillinger", "Lichess", "Posten", "Notion", "Meldinger", "Telefon", "FINN", "Discord", "YouTube", "Entur", "Handelsbanken")
+
+    private fun skriv(ord: String, steg: Int) = ord.flatMapIndexed { i, c -> haand.getValue(c).map { q -> q.map { it.first + i * steg to it.second + i * 9 } } }
+
+    private fun pauser(ord: String) = ord.flatMap { c -> haand.getValue(c).indices.map { if (it == 0) 400L else 180L } }
+
+    private fun treff(l: Bokstav.Lesing) = apper.zip(l.kostnader).sortedBy { it.second }
+
     @Test
-    fun treBokstaverFinnerAppen() {
-        val apper = listOf("Signal", "Slack", "Snapchat", "Spotify", "Signering", "Proton Mail", "Proton Pass", "NRK", "NRK Radio", "Kalkulator", "Vivaldi", "Claude", "Klokke", "Åpne", "1Password")
-        fun finn(ord: String) = ord.map { Bokstav.avstander(haand.getValue(it)) }.let { q -> apper.minByOrNull { Bokstav.kostnad(it, q) } }
-        assertEquals(mapOf("SLA" to "Slack", "SPO" to "Spotify", "VIV" to "Vivaldi", "KAL" to "Kalkulator", "KLO" to "Klokke", "MAI" to "Proton Mail", "CLA" to "Claude", "SNA" to "Snapchat"), listOf("SLA", "SPO", "VIV", "KAL", "KLO", "MAI", "CLA", "SNA").associateWith { finn(it) })
-        assertEquals("Vivaldi", finn("VIN"))
-        assertTrue(Bokstav.kostnad("", listOf(Bokstav.avstander(haand.getValue('S')))) > .5)
+    fun helOrdFinnerAppen() {
+        val ord = mapOf("SLA" to "Slack", "SPO" to "Spotify", "VIV" to "Vivaldi", "KAL" to "Kalkulator", "KLO" to "Klokke", "MAI" to "Proton Mail", "CLA" to "Claude", "SNA" to "Snapchat", "KAM" to "Kamera", "LIC" to "Lichess", "POS" to "Posten", "INN" to "Innstillinger", "SPOI" to "Spotify")
+        for (steg in listOf(190, 0)) ord.forEach { (o, app) ->
+            val t = treff(Bokstav.les(skriv(o, steg), apper, pauser(o)))
+            assertEquals("$o med $steg mellom", app, t[0].first)
+            assertTrue("$o med $steg mellom: $t", t[1].second - t[0].second > .012)
+        }
+        assertEquals("SPO", Bokstav.les(skriv("SPO", 190), apper).bokstaver)
     }
 
     @Test
-    fun widgetFaarMorkBunnOgLysTekst() {
+    fun usikkerNaarFlerePasser() {
+        val t = treff(Bokstav.les(skriv("P", 0), apper))
+        assertTrue(t[1].second - t[0].second < .05)
+        val s = treff(Bokstav.les(skriv("S", 0), apper))
+        assertEquals(setOf("Signal", "Slack", "Snapchat", "Spotify", "Signering"), s.take(5).map { it.first }.toSet())
+        assertTrue(s[1].second - s[0].second < .05)
+        assertEquals(apper.size, Bokstav.les(emptyList(), apper).kostnader.size)
+        assertEquals("", Bokstav.les(skriv("S", 0), emptyList()).bokstaver)
+    }
+
+    @Test
+    fun widgetdelerKjennesIgjen() {
         val hvit = -1
         val svart = 0xFF shl 24
-        val blaa = svart or 0x203060
-        fun etter(lys: Double, p: IntArray) = WaddleWidget.toner(p).let { (a, b) -> a * lys + b }
-        val lysWidget = IntArray(100) { if (it < 90) hvit else svart }
-        assertEquals(listOf(0.0, 1.0), listOf(etter(1.0, lysWidget), etter(0.0, lysWidget)))
-        val mork = IntArray(100) { if (it < 90) blaa else hvit }
-        assertEquals(0.0, etter((0x20 * .3 + 0x30 * .59 + 0x60 * .11) / 255, mork), .01)
-        assertEquals(1.0, etter(1.0, mork), .01)
-        assertEquals(1.0, etter(0.0, IntArray(100) { if (it < 80) 0 else svart }), .01)
-        assertEquals(1.0, etter(1.0, IntArray(100) { if (it < 80) 0 else hvit }), .01)
-        assertEquals(1f to 0f, WaddleWidget.toner(IntArray(100)))
+        val gronn = svart or 0x1DB954
+        assertEquals(Bilde.TOMT, WaddleWidget.slag(IntArray(576)))
+        assertEquals(Bilde.IKON, WaddleWidget.slag(IntArray(576) { if (it % 4 == 0) hvit else 0 }))
+        assertEquals(Bilde.FLATE, WaddleWidget.slag(IntArray(576) { hvit }))
+        assertEquals(Bilde.MOTIV, WaddleWidget.slag(IntArray(576) { if (it % 24 in 6..12) svart else gronn }))
+        assertEquals(Bilde.MOTIV, WaddleWidget.slag(IntArray(576) { svart or (it * 7919 and 0xFFFFFF) }))
+        assertEquals(listOf(false, false, true, true, false), listOf(hvit, svart, svart or 0xB3B3B3 - 0x202020, 0x80 shl 24, gronn).map { WaddleWidget.dempet(it) })
     }
 
     @Test

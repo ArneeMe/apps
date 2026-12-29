@@ -92,7 +92,7 @@ class InnredActivity : Activity() {
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Finne apper", WaddleTokens.TEXT_LG, bold = true))
                 listOf(
-                    "Skriv over pingvinen" to "Tre store bokstaver åpner appen. Er to nok, går det av seg selv.",
+                    "Skriv over pingvinen" to "Skriv to eller tre store bokstaver på rad, så åpnes appen. Du får velge når det er tvil.",
                     "Sveip opp under pingvinen" to "Alle appene ligger i havet.",
                     "Hold på pingvinen" to "Dra til en app i ringen og slipp.",
                     "Dra langs høyre kant" to "Finn bokstaven, skli inn på appen og slipp.",

@@ -485,6 +485,7 @@ class HjemActivity : Activity() {
             v.removeAllViews()
         }
         skrevet.clear()
+        pauser.clear()
     }
 
     private fun stille() {
@@ -596,7 +597,7 @@ class HjemActivity : Activity() {
 
         override fun skriver() = tyst()
 
-        override fun skrevet(streker: List<Strek>) = tolk(streker)
+        override fun skrevet(streker: List<Strek>, pauser: List<Long>, sist: Boolean) = tolk(streker, pauser, sist)
     }
 
     private fun visRing() {
@@ -643,6 +644,7 @@ class HjemActivity : Activity() {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(v: View, e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN && tegneflate.opptatt) return false
             val x = e.x + v.left
             val y = e.y + v.top
             when (e.actionMasked) {
@@ -724,29 +726,36 @@ class HjemActivity : Activity() {
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
     }
 
-    private val skrevet = ArrayList<Map<Char, Double>>()
+    private val skrevet = ArrayList<Strek>()
+    private val pauser = ArrayList<Long>()
 
-    private fun tolk(s: List<Strek>) {
-        skrevet += Bokstav.avstander(s)
-        val faste = synlig(hjem).map { it.nokkel }.toSet()
-        val treff = synlige().map { a -> a to Bokstav.kostnad(a.navn, skrevet) - if (a.nokkel in faste) .02 else 0.0 }.sortedBy { it.second }
-        if (treff.isEmpty()) return lukkAlt()
-        val klart = skrevet.size == 2 && treff.size > 1 && treff[1].second - treff[0].second > .12
-        if (skrevet.size >= 3 || klart) {
+    private fun tolk(nye: List<Strek>, nyePauser: List<Long>, sist: Boolean): Boolean {
+        val s = synlige()
+        if (s.isEmpty()) return true
+        val lest = Bokstav.les(skrevet + nye, s.map { it.navn }, pauser + nyePauser)
+        val faste = hjem.toSet()
+        val treff = s.mapIndexed { i, a -> a to lest.kostnader[i] - if (a.nokkel in faste) .015 else 0.0 }.sortedBy { it.second }
+        val forsprang = if (treff.size > 1) treff[1].second - treff[0].second else 1.0
+        val nok = lest.bokstaver.length >= 3
+        if ((nok || sist) && forsprang > if (nok) .012 else .03) {
             val a = treff[0].first
             lukkAlt()
             si(a.navn, 1_200)
             apne(a, null)
-            return
+            return true
         }
-        visTegnet(treff.filter { it.second < treff[0].second + .13 }.map { it.first }.take(8))
+        if (!sist) return false
+        skrevet += nye
+        pauser += nyePauser
+        visTegnet(lest.bokstaver, treff.filter { it.second < treff[0].second + .06 }.map { it.first }.take(8))
+        return true
     }
 
-    private fun visTegnet(l: List<App>) {
+    private fun visTegnet(lest: String, l: List<App>) {
         tegnet.removeAllViews()
         tegnet.addView(ui.row(this).apply {
-            addView(tekst(skrevet.joinToString(" ") { a -> a.minByOrNull { it.value }?.key.toString() } + " _".repeat(3 - skrevet.size), WaddleTokens.TEXT_LG, true))
-            addView(tekst(if (skrevet.size == 1) "Skriv to til, så åpnes den" else "Skriv én til", WaddleTokens.TEXT_SM).apply { setTextColor(WaddleTokens.Dark.MUTED) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(tekst(lest, WaddleTokens.TEXT_LG, true))
+            addView(tekst("Velg, eller skriv videre", WaddleTokens.TEXT_SM).apply { setTextColor(WaddleTokens.Dark.MUTED) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(ikonknapp("close", "Lukk") { lukkAlt() })
         })
         l.chunked(4).forEach { tegnet.addView(knapperad(it), bred()) }
@@ -1096,7 +1105,6 @@ class HjemActivity : Activity() {
                 val b = if ("$id" in lager.hele) 2 * halv() + dp(WaddleTokens.SPACE_3) else halv()
                 val v = vert.createView(this, id, info) as WaddleWidget
                 v.setPadding(0, 0, 0, 0)
-                v.egneFarger = "$id" in lager.egneFarger
                 val bd = (b / tetthet).toInt() - 4
                 val hd = (hoyde / tetthet).toInt() - 4
                 v.updateAppWidgetSize(Bundle(), bd, hd, bd, hd)
@@ -1122,7 +1130,7 @@ class HjemActivity : Activity() {
                 lager.widgeter = (l - id).toMutableList().apply { add(til, id) }
             }
             valg += (if ("$id" in lager.hele) "Halv bredde" else "Hel bredde") to { lager.hele = bytt(lager.hele) }
-            valg += (if ("$id" in lager.egneFarger) "Bruk pingvinfarger" else "Bruk appens farger") to { lager.egneFarger = bytt(lager.egneFarger) }
+            valg += (if ("$id" in lager.egneFarger) "Bruk pingvinstil" else "Bruk appens stil") to { lager.egneFarger = bytt(lager.egneFarger) }
             if (i > 0) valg += "Flytt til venstre" to { flytt(i - 1) }
             if (i < l.size - 1) valg += "Flytt til høyre" to { flytt(i + 1) }
         }

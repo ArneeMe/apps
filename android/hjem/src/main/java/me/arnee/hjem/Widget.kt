@@ -4,78 +4,127 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AbsListView
+import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.RemoteViews
+import android.widget.TextView
 import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
 
-class Vert(k: Context) : AppWidgetHost(k, WIDGETVERT) {
-    override fun onCreateView(k: Context, id: Int, info: AppWidgetProviderInfo?): AppWidgetHostView = WaddleWidget(k)
+class Vert(private val k: Context) : AppWidgetHost(k, WIDGETVERT) {
+    override fun onCreateView(c: Context, id: Int, info: AppWidgetProviderInfo?): AppWidgetHostView = WaddleWidget(c, "$id" in Lager(k).egneFarger)
 }
 
-class WaddleWidget(k: Context) : AppWidgetHostView(k) {
-    private val sjekk = Runnable { fargelegg() }
-    var egneFarger = false
-        set(v) {
-            field = v
-            fargelegg()
-        }
+enum class Bilde { TOMT, IKON, FLATE, MOTIV }
+
+class WaddleWidget(k: Context, private val urort: Boolean = false) : AppWidgetHostView(k) {
+    private val lister = HashSet<View>()
 
     override fun updateAppWidget(v: RemoteViews?) {
         super.updateAppWidget(v)
-        removeCallbacks(sjekk)
-        postDelayed(sjekk, 200)
+        if (width > 0) stil()
     }
 
     override fun onLayout(endret: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(endret, l, t, r, b)
-        if (!endret) return
-        removeCallbacks(sjekk)
-        postDelayed(sjekk, 200)
+        stil()
     }
 
-    private fun fargelegg() {
-        if (egneFarger) return setLayerType(LAYER_TYPE_NONE, null)
-        val (stigning, start) = toner(prove())
-        val fra = WaddleTokens.Dark.BG
-        val til = WaddleTokens.Dark.TEXT
-        fun rad(skift: Int): FloatArray {
-            val a = fra shr skift and 255
-            val b = (til shr skift and 255) - a
-            return floatArrayOf(.3f * stigning * b / 255, .59f * stigning * b / 255, .11f * stigning * b / 255, 0f, a + start * b)
-        }
-        setLayerType(LAYER_TYPE_HARDWARE, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix(rad(16) + rad(8) + rad(0) + floatArrayOf(0f, 0f, 0f, 1f, 0f))) })
+    private fun stil() {
+        if (!urort) for (i in 0 until childCount) runCatching { stil(getChildAt(i)) }
     }
 
-    private fun prove(): IntArray {
-        val p = IntArray(BREDDE * HOYDE)
-        if (width == 0 || height == 0) return p
-        runCatching {
-            val b = Bitmap.createBitmap(BREDDE, HOYDE, Bitmap.Config.ARGB_8888)
-            Canvas(b).run {
-                scale(BREDDE / width.toFloat(), HOYDE / height.toFloat())
-                draw(this)
+    private fun stor(v: View) = v.width.toLong() * v.height > width.toLong() * height * 6 / 10
+
+    private fun stil(v: View) {
+        v.clipToOutline = false
+        v.background?.let { bakgrunn(v, it) }
+        when (v) {
+            is TextView -> tekst(v)
+            is ImageView -> bilde(v)
+            is ProgressBar -> {
+                v.progressTintList = ColorStateList.valueOf(WaddleTokens.Dark.ACCENT)
+                v.indeterminateTintList = v.progressTintList
+                v.progressBackgroundTintList = ColorStateList.valueOf(Farger.PLATEKANT)
             }
-            b.getPixels(p, 0, BREDDE, 0, 0, BREDDE, HOYDE)
+            is ViewGroup -> {
+                if (v is AbsListView && lister.add(v)) v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> stil() }
+                for (i in 0 until v.childCount) stil(v.getChildAt(i))
+            }
         }
+    }
+
+    private fun bakgrunn(v: View, d: Drawable) {
+        if (v.width == 0 || v.height == 0 || d is Ramme) return
+        val p = prove(d, v.width, v.height)
+        if (p.count { it ushr 24 > 60 } < p.size / 10) return
+        if (stor(v)) v.setBackgroundColor(WaddleTokens.Dark.BG) else if (slag(p) != Bilde.MOTIV) v.background = Ramme(v.context)
+    }
+
+    private fun tekst(v: TextView) {
+        val f = v.currentTextColor
+        if (f != WaddleTokens.Dark.TEXT && f != WaddleTokens.Dark.MUTED) v.setTextColor(if (dempet(f)) WaddleTokens.Dark.MUTED else WaddleTokens.Dark.TEXT)
+        val fet = v.typeface?.isBold == true
+        v.typeface = WaddleUi.font(v.context, fet)
+        v.letterSpacing = -.05f
+        v.compoundDrawableTintList = ColorStateList.valueOf(WaddleTokens.Dark.TEXT)
+    }
+
+    private fun bilde(v: ImageView) {
+        val d = v.drawable ?: return
+        if (v.width == 0 || v.height == 0) return
+        val b = if (d.intrinsicWidth > 0) d.intrinsicWidth else v.width
+        val h = if (d.intrinsicHeight > 0) d.intrinsicHeight else v.height
+        when (slag(prove(d, b, h))) {
+            Bilde.IKON -> v.setColorFilter(WaddleTokens.Dark.TEXT, PorterDuff.Mode.SRC_IN)
+            Bilde.FLATE -> if (stor(v)) v.setColorFilter(WaddleTokens.Dark.BG, PorterDuff.Mode.SRC_IN)
+            else -> if (v.colorFilter != null) v.clearColorFilter()
+        }
+    }
+
+    private fun prove(d: Drawable, b: Int, h: Int): IntArray {
+        val p = IntArray(SIDE * SIDE)
+        val kart = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+        val for0 = d.copyBounds()
+        val filter = d.colorFilter
+        d.colorFilter = null
+        d.setBounds(0, 0, b, h)
+        Canvas(kart).run {
+            scale(SIDE / b.toFloat(), SIDE / h.toFloat())
+            d.draw(this)
+        }
+        d.bounds = for0
+        d.colorFilter = filter
+        kart.getPixels(p, 0, SIDE, 0, 0, SIDE, SIDE)
+        kart.recycle()
         return p
     }
 
+    private class Ramme(k: Context) : android.graphics.drawable.LayerDrawable(arrayOf(WaddleUi.outline(k, WaddleTokens.Dark.BG, Farger.PLATEKANT)))
+
     companion object {
-        private const val BREDDE = 48
-        private const val HOYDE = 32
+        private const val SIDE = 24
 
-        private fun lys(f: Int) = ((f shr 16 and 255) * .3f + (f shr 8 and 255) * .59f + (f and 255) * .11f) / 255
+        private fun lys(f: Int) = ((f shr 16 and 255) * .3 + (f shr 8 and 255) * .59 + (f and 255) * .11) / 255
 
-        fun toner(p: IntArray): Pair<Float, Float> {
-            val dekket = p.filter { it ushr 24 > 127 }
-            if (dekket.isEmpty()) return 1f to 0f
-            val bunn = if (dekket.size > p.size / 2) dekket.groupBy { (lys(it) * 15).toInt() }.maxBy { it.value.size }.value.map { lys(it) }.average().toFloat()
-            else if (dekket.map { lys(it) }.average() < .5) 1f else 0f
-            return if (bunn > .5f) -1 / bunn to 1f else 1 / (1 - bunn) to -bunn / (1 - bunn)
+        private fun metning(f: Int) = listOf(f shr 16 and 255, f shr 8 and 255, f and 255).let { it.max() - it.min() }
+
+        fun dempet(f: Int) = f ushr 24 < 200 || lys(f) in .3..0.7 && metning(f) < 60
+
+        fun slag(p: IntArray): Bilde {
+            val synlig = p.filter { it ushr 24 > 127 }
+            if (synlig.size < p.size / 50) return Bilde.TOMT
+            val snitt = listOf(16, 8, 0).map { s -> synlig.sumOf { it shr s and 255 } / synlig.size }
+            val avvik = synlig.sumOf { f -> listOf(16, 8, 0).withIndex().sumOf { (i, s) -> kotlin.math.abs((f shr s and 255) - snitt[i]) } } / synlig.size
+            return if (avvik > 36) Bilde.MOTIV else if (synlig.size > p.size * .9) Bilde.FLATE else Bilde.IKON
         }
     }
 }

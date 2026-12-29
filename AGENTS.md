@@ -245,12 +245,12 @@ Gjenstår:
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
 - Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
-- Skriving: `Bokstav.avstander` gir hver bokstav en avstand, og `kostnad` regner ut hvor godt en app passer med det som er skrevet. Den tredje bokstaven åpner alltid den beste, og den andre gjør det hvis valget er klart.
+- Skriving: brukeren skriver hele ordet på én gang, ved siden av eller oppå hverandre. `Bokstav.les` prøver alle måter å dele strekene i bokstaver på, og veier form, luft og pauser mot navnet på hver app. Tre bokstaver åpner etter et halvt sekund, færre etter et helt. Valglista kommer bare når to apper passer nesten like godt.
 - Ringen er appene brukeren har valgt under Innred eller dratt til pingvinen. Er ingen valgt, velger `Bruk`.
 - Alle lister over apper går gjennom `synlige()` eller `synlig()`, så skjulte apper bare finnes under Skjul apper i søket.
 - `Apper.kt` henter appene fra `LauncherApps`, også jobbprofil. Ikonene kommer fra `assets/ikoner.json`, som `hjem/ikoner.py` lager fra ikonpakken i designet og `apper.json`. Kjør den når en app kommer til. Apper uten eget ikon får sitt vanlige på en mørk plate.
 - `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
-- Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` farger dem om med et filter: bakgrunnen blir mørk og teksten lys, uansett hvordan appen tegner dem. Skrift og oppsett kan ikke endres. Brukeren kan slå det av per widget.
+- Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` går gjennom visningene i dem og styler hver for seg: mørk bakgrunn, vår skrift, lyse ikoner. Bilder med mange farger, som cover og logoer, røres ikke. Ikke legg et fargefilter over hele widgeten, det ødelegger bildene. Brukeren kan slå det av per widget.
 - Avganger og Været framover er egne kort. `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
 - Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
 - Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora, dra og slipp av widgeter.

@@ -94,15 +94,76 @@ object Bokstav {
         else -> c
     }
 
-    private fun pris(ord: String, skrevet: List<Map<Char, Double>>) = skrevet.withIndex().sumOf { (i, a) -> (ord.getOrNull(i)?.let { a[lik(it)] } ?: MANGLER) * if (i == 0) FORST else 1.0 }
+    private fun ord(navn: String) = navn.uppercase().split(' ', '-', '.', '(').map { o -> o.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }.let { l -> l.indices.map { l.drop(it).joinToString("") } }
 
-    fun kostnad(navn: String, skrevet: List<Map<Char, Double>>): Double {
-        val ord = navn.uppercase().split(' ', '-', '.', '(').map { o -> o.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
-        return ord.indices.minOfOrNull { i -> pris(ord.drop(i).joinToString(""), skrevet) + if (i > 0) ANNETORD else 0.0 } ?: (MANGLER * skrevet.size)
+    private fun pris(ord: String, skrevet: List<Map<Char, Double>>) = skrevet.withIndex().sumOf { (i, a) -> (ord.getOrNull(i)?.let { a[lik(it)] } ?: MANGLER) * if (i == 0) FORST else 1.0 } / (skrevet.size - 1 + FORST)
+
+    private class Boks(streker: List<Strek>) {
+        val hoyde = streker.flatten().let { l -> l.maxOf { it.second } - l.minOf { it.second } }
+        val hull = streker.map { q -> q.minOf { it.first } to q.maxOf { it.first } }.sortedBy { it.first }.let { l ->
+            var slutt = l[0].second
+            var storst = 0f
+            for ((a, b) in l) {
+                storst = max(storst, a - slutt)
+                slutt = max(slutt, b)
+            }
+            storst
+        }
     }
 
+    private fun delinger(n: Int): List<List<IntRange>> {
+        val ut = ArrayList<List<IntRange>>()
+        fun videre(fra: Int, til: List<IntRange>) {
+            if (fra == n) ut += til else if (til.size < FLEST) for (l in 1..minOf(4, n - fra)) videre(fra + l, til + listOf(fra until fra + l))
+        }
+        videre(0, emptyList())
+        return ut
+    }
+
+    class Lesing(val bokstaver: String, val kostnader: List<Double>)
+
+    fun les(skrevet: List<Strek>, navn: List<String>, pauser: List<Long> = emptyList()): Lesing {
+        val streker = skrevet.take(12)
+        if (streker.isEmpty()) return Lesing("", navn.map { MANGLER })
+        val hoyde = max(1f, streker.maxOf { Boks(listOf(it)).hoyde })
+        val avstand = HashMap<IntRange, Map<Char, Double>>()
+        val bokser = HashMap<IntRange, Boks>()
+        val ordene = navn.map { ord(it) }
+        val beste = DoubleArray(navn.size) { Double.MAX_VALUE }
+        val lest = Array(navn.size) { emptyList<IntRange>() }
+        for (d in delinger(streker.size)) {
+            val b = d.map { r -> bokser.getOrPut(r) { Boks(streker.slice(r)) } }
+            var straff = 0.0
+            for (x in b) {
+                if (x.hoyde < hoyde * .45f) straff += .3
+                if (x.hull > hoyde * .12f) straff += .1 + .3 * x.hull / hoyde
+            }
+            for (i in 1 until streker.size) {
+                val delt = d.any { it.first == i }
+                val pause = pauser.getOrNull(i) ?: continue
+                straff += TID * (if (delt) (KORT - pause) / 100.0 else (pause - KORT) / 100.0).coerceIn(0.0, 2.0)
+            }
+            if (straff > .5) continue
+            val a = d.map { r -> avstand.getOrPut(r) { avstander(streker.slice(r)) } }
+            ordene.forEachIndexed { i, l ->
+                l.forEachIndexed { n, o ->
+                    val p = pris(o, a) + straff + (if (n > 0) ANNETORD else 0.0) - if (o.length == d.size) HELT else 0.0
+                    if (p < beste[i]) {
+                        beste[i] = p
+                        lest[i] = d
+                    }
+                }
+            }
+        }
+        val i = beste.indices.minByOrNull { beste[it] } ?: return Lesing("", emptyList())
+        return Lesing(lest[i].map { r -> avstand.getValue(r).minByOrNull { it.value }!!.key }.joinToString(""), beste.toList())
+    }
+
+    private const val FLEST = 5
     private const val MANGLER = .6
     private const val FORST = 1.6
-    private const val ANNETORD = .06
-
+    private const val ANNETORD = .02
+    private const val HELT = .015
+    private const val TID = .04
+    private const val KORT = 260
 }

@@ -257,7 +257,7 @@ interface Himmelbruk {
     fun hold()
     fun pek(rawX: Float, rawY: Float, slipp: Boolean)
     fun skriver()
-    fun skrevet(streker: List<Strek>)
+    fun skrevet(streker: List<Strek>, pauser: List<Long>, sist: Boolean): Boolean
 }
 
 @SuppressLint("ViewConstructor")
@@ -268,15 +268,30 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
     private var naa = ArrayList<Pair<Float, Float>>()
     private var skriver = false
     private var holder = false
-    private val tolk = Runnable {
-        val s = streker.toList()
-        streker.clear()
-        invalidate()
-        bruk.skrevet(s)
+    private var sist = false
+    private val pauser = ArrayList<Long>()
+    private var ned = 0L
+    private var opp = 0L
+    val opptatt get() = streker.isNotEmpty()
+    private val tolk = object : Runnable {
+        override fun run() {
+            if (bruk.skrevet(streker.toList(), pauser.toList(), sist)) {
+                tomt()
+            } else {
+                sist = true
+                postDelayed(this, LENGER)
+            }
+        }
     }
     private val hold = Runnable {
         holder = true
         bruk.hold()
+    }
+
+    private fun tomt() {
+        streker.clear()
+        pauser.clear()
+        invalidate()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -287,6 +302,7 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
                 skriver = false
                 holder = false
                 naa = arrayListOf(e.x to e.y)
+                ned = e.eventTime
                 if (streker.isEmpty() && bruk.paaFugl(e.x, e.y)) postDelayed(hold, 260)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -300,18 +316,22 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
                     skriver = true
                     removeCallbacks(hold)
                     streker += naa
+                    pauser += ned - opp
                     bruk.skriver()
                 }
                 invalidate()
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(hold)
-                if (holder) bruk.pek(e.rawX, e.rawY, true) else if (streker.isNotEmpty()) postDelayed(tolk, PAUSE) else bruk.kakk(e.x, e.y)
+                if (skriver) opp = e.eventTime
+                if (holder) bruk.pek(e.rawX, e.rawY, true) else if (streker.isNotEmpty()) {
+                    sist = false
+                    postDelayed(tolk, PAUSE)
+                } else bruk.kakk(e.x, e.y)
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(hold)
-                streker.clear()
-                invalidate()
+                tomt()
             }
         }
         return true
@@ -333,7 +353,8 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
     }
 
     private companion object {
-        const val PAUSE = 550L
+        const val PAUSE = 500L
+        const val LENGER = 450L
     }
 }
 
