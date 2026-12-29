@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -13,6 +14,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -86,6 +88,9 @@ class HjemActivity : Activity() {
     private lateinit var klokke: TextView
     private lateinit var dato: TextView
     private lateinit var ver: TextView
+    private lateinit var vekker: TextView
+    private var alarm: AlarmManager.AlarmClockInfo? = null
+    private var alarmLest = 0L
     private lateinit var snor: Snor
     private lateinit var dokk: LinearLayout
     private lateinit var sokeknapp: View
@@ -157,6 +162,7 @@ class HjemActivity : Activity() {
         super.onStart()
         if (trygg) return
         runCatching { vert.startListening() }
+        alarmLest = 0
         fyllSnor()
         hentVaer()
         hentAvganger()
@@ -270,6 +276,14 @@ class HjemActivity : Activity() {
         }
         dato = tekst("")
         ver = tekst("", fet = true)
+        vekker = tekst("").apply {
+            val side = dp(18)
+            setCompoundDrawablesRelative(k.getDrawable(R.drawable.ic_alarm_clock)?.mutate()?.apply { setBounds(0, 0, side, side) }, null, null, null)
+            compoundDrawablePadding = dp(WaddleTokens.SPACE_2)
+            setPadding(dp(WaddleTokens.SPACE_3), dp(WaddleTokens.SPACE_1), dp(WaddleTokens.SPACE_3), dp(WaddleTokens.SPACE_1))
+            visibility = View.GONE
+            Deler.klikkbar(this) { alarm?.showIntent?.let { runCatching { it.send() } } ?: runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) } }
+        }
         snor = Snor(k)
         dokk = ui.column(k, 6)
         sokeknapp = plate(ui.row(k, WaddleTokens.SPACE_3)).apply {
@@ -288,6 +302,7 @@ class HjemActivity : Activity() {
             addView(klokke, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(dato, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(ver, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            addView(vekker, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(snor, bred().apply { topMargin = dp(WaddleTokens.SPACE_3) })
             addView(View(k), LinearLayout.LayoutParams(1, 0, 1f))
             addView(dokk, bred().apply {
@@ -366,7 +381,7 @@ class HjemActivity : Activity() {
         rot.addView(fjern, ramme())
         rot.addView(skygge, ramme(dp(64), dp(64)))
         rot.kanDykke = { _, y -> ledig() && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
-        rot.fanger = { _, y -> tegneflate.takeIf { it.opptatt && y > ver.bottom && y < dokk.top } }
+        rot.fanger = { _, y -> tegneflate.takeIf { it.opptatt && y > snor.top && y < dokk.top } }
         fun begynn() {
             animasjon?.cancel()
             lag.animate().cancel()
@@ -452,10 +467,23 @@ class HjemActivity : Activity() {
         klokke.text = z.format(KLOKKE)
         dato.text = z.format(DATO)
         ver.text = if (varsel.isEmpty()) "Henter været" else "${grader(v.grader)}, ${v.slag.ord}, ${v.vind} m/s"
+        val na = System.currentTimeMillis()
+        if (na - alarmLest > 10_000) {
+            alarmLest = na
+            alarm = getSystemService(AlarmManager::class.java).nextAlarmClock
+        }
+        Vekker.tekst(naa(), alarm?.triggerTime, ZoneId.systemDefault()).let { t ->
+            vekker.visibility = if (t == null) View.GONE else View.VISIBLE
+            if (t != null && vekker.text.toString() != t) {
+                vekker.text = t
+                vekker.contentDescription = "Alarm $t"
+            }
+        }
         val f = Farger.paa(Farger.himmel(s.sol, v.slag)[0])
         if (f != himmelfarge) {
             himmelfarge = f
-            for (t in listOf(klokke, dato, ver)) t.setTextColor(f)
+            for (t in listOf(klokke, dato, ver, vekker)) t.setTextColor(f)
+            vekker.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(f)
             innredKnapp.imageTintList = android.content.res.ColorStateList.valueOf(f)
             snor.farge = f
             kant.farge = f

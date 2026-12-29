@@ -133,6 +133,16 @@ class HjemTest {
     }
 
     @Test
+    fun vekkerenVisesOmKveldenOgNatta() {
+        fun v(naa: Long, alarm: Long?) = Vekker.tekst(naa, alarm, ZoneOffset.UTC)
+        val sju = tid(12, 30, 7)
+        assertEquals(listOf(null, null, "07:00, om 12 t", "07:00, om 8 t 20 min", "07:00, om 45 min", "07:00, om 1 min", null), listOf(tid(12, 29, 12), tid(12, 29, 18, 59), tid(12, 29, 19), tid(12, 29, 22, 40), tid(12, 30, 6, 15), sju - 5_000, sju).map { v(it, sju) })
+        assertNull(v(tid(12, 29, 22), null))
+        assertNull(v(tid(12, 29, 22), tid(12, 31, 7)))
+        assertNull(v(tid(12, 30, 7, 1), tid(12, 31, 7)))
+    }
+
+    @Test
     fun regner() {
         assertEquals(mapOf("12*4+1,5" to "49,5", "2+3×4" to "14", "(2+3)*4" to "20", "1/4" to "0,25", "-2*3" to "−6"), listOf("12*4+1,5", "2+3×4", "(2+3)*4", "1/4", "-2*3").associateWith { Regn.ut(it) })
         listOf("", "signal", "1password", "12", "1/0", "2+", "(2", "2..3+1").forEach { assertNull(it, Regn.ut(it)) }
