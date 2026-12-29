@@ -8,9 +8,10 @@ on:
       manus:
         description: Fil i emulator/
         default: manus.txt
-      bygg:
-        description: Moduler som bygges fra grenen i stedet for å hentes fra Butikk, med mellomrom
-        default: ""
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -20,11 +21,18 @@ jobs:
   kjor:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      MANUS: ${{ inputs.manus || 'manus.txt' }}
-      BYGG: ${{ inputs.bygg }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Velg manus
+        env:
+          VALGT: ${{ inputs.manus }}
+        run: |
+          m=${VALGT:-$(git diff --name-only HEAD~1 HEAD -- 'emulator/*.txt' | head -1 | xargs -r basename)}
+          m=${m:-manus.txt}
+          echo "MANUS=$m" >> "$GITHUB_ENV"
+          echo "BYGG=$(sed -n 's/^# bygg: //p' "emulator/$m")" >> "$GITHUB_ENV"
       - name: Vent på app-bygget for samme commit
         if: env.BYGG == ''
         env:

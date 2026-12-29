@@ -1,3 +1,4 @@
+# bygg: kontakter
 apne me.arnee.kontakter
 vent 4
 bilde 01-tom
