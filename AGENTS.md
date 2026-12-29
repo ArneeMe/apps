@@ -42,6 +42,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `kalkulator/` (heter Kalkulator): enkel og avansert modus. `Motor.kt` leser og regner ut stykket med `BigDecimal` og 34 siffer, og viser 12. Funksjoner som sinus går gjennom `Double` med 15. Prosent etter pluss og minus gjelder tallet foran, så 200+10% er 220. Trykk på svaret for brøk, heksadesimalt og binært. Historikken er de 100 siste.
   - `galleri/` (heter Galleri): bilder og video fra `MediaStore`. Se Galleri under.
   - `pdf/` (heter PDF): leser PDF-er med Androids `PdfRenderer`, uten tillatelser. `Sider.kt` tegner sidene i skjermbredde og det synlige utsnittet på nytt når du har zoomet. `Oppsett.kt` regner ut hvor sidene ligger. Mørke sider snur lysheten og beholder fargetonen. `Nylige.kt` husker 30 filer og plassen i dem, men bare når Android gir varig tilgang til fila. Ikke laget: søk, merking av tekst, lenker, skjema og filer med passord.
+  - `kontakter/`: kontaktene på telefonen, med redigering, duplikater og vCard. Se Kontakter under.
   - `hjem/` (heter Pingvinhjem): hjemskjerm der pingvinen bor. Se Pingvinhjem under.
   - `nett/` (heter Nett): wifi-signalet, nettene rundt og enhetene på nettet. Se Nett under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
@@ -61,6 +62,10 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
 - UI-tekst er norsk, kort og tørr. Knapper er verb.
 - Én app per ting. En ny app er en ny modul: kopier `build.gradle.kts` fra en annen app, bytt navn, legg den i `settings.gradle.kts` og `apper.json` med `ikon` og `farge`, og kjør `ikoner.py`.
 - Spør Arne før en app får nye tillatelser.
+
+## Emulator
+
+`emulator/` kjører appene på Android 14 i GitHub Actions og legger skjermbilder og `logg.txt` i utgivelsen `emulator`. Den starter ved push når noe i `emulator/` er endret, også på en gren. Er bare ett annet manus enn `manus.txt` endret, kjøres det. Første linje kan være `# bygg: <moduler>`, og da bygges de fra grenen. Bruk dette før en app som endrer data på telefonen slippes: `kontakter.txt` fant to feil som ingen annen test så.
 
 ## Versjoner
 
@@ -235,6 +240,15 @@ Gjenstår:
 - Slett flytter til Androids papirkurv (`createTrashRequest`), og Android spør brukeren hver gang. Papirkurven ligger under Mapper.
 - `VisActivity` er alltid mørk. `Bla.kt` blar mellom bildene og holder bare naboene i minnet. `Foto.kt` dekoder ned til 3200 punkter, og `Film.kt` er bygd opp som spilleren i Kamera: bildet i full bredde, kontroller oppå, 10 sekunder fram og tilbake, spoling og fart.
 - Krever Android 11. Ikke prøvd på telefon ennå. Ikke laget: redigering, favoritter og søk.
+
+## Kontakter
+
+- Bruker Androids egen kontaktliste, så Telefon, Meldinger og andre apper ser det samme. Ingen egen lagring og ikke nett. Arne sa ja til `READ_CONTACTS` og `WRITE_CONTACTS`.
+- Redigering endrer bare radene som er endret (`endringer` i `Person.kt`). Samme nummer fra flere kilder vises én gang, og alle radene følger med. Kilder som ikke tar imot endringer, som kontakter fra Signal, er låst.
+- Duplikater kobles sammen med `AggregationExceptions`. Ingenting slettes, og koblingen kan løses opp fra kontakten.
+- `Vcard.kt` skriver 3.0 og leser 2.1, 3.0 og 4.0. Eksporten leses tilbake og telles før appen sier at den er i orden. Import hopper over dem som finnes med samme navn og numre. Grupper eksporteres som `CATEGORIES`, men importeres ikke.
+- Automatisk opplasting med Proton Drive CLI er utsatt. Den finnes bare for PC.
+- Svarer på `INSERT`, `EDIT`, `VIEW`, `PICK` og `INSERT_OR_EDIT`, så andre apper kan bruke den.
 
 ## Pingvinhjem
 

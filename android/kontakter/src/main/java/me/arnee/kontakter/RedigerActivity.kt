@@ -158,6 +158,7 @@ class RedigerActivity : Grunn() {
                 addView(felt("Bursdag, som 17.5.1990 eller 17.5.", bursdag, InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE) { bursdag = it })
                 addView(felt("Notat", p.notat, fritekst or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true) { p = p.copy(notat = it) })
             })
+            addView(ui.button(k, "Lagre", primary = true) { lagre() })
             if (gammel == null) addView(ui.text(k, "Lagres i: ${lager.konto.vis()}", WaddleTokens.TEXT_SM, muted = true))
         })
         medFokus?.let { f ->
