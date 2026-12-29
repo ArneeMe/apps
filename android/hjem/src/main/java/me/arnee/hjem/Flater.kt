@@ -259,6 +259,7 @@ class Oppheng(context: Context, private val hold: () -> Unit) : FrameLayout(cont
 }
 
 interface Himmelbruk {
+    fun ledig(): Boolean
     fun paaFugl(x: Float, y: Float): Boolean
     fun kakk(x: Float, y: Float)
     fun hold()
@@ -275,6 +276,7 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
     private var naa = ArrayList<Pair<Float, Float>>()
     private var skriver = false
     private var holder = false
+    private var avbrutt = false
     private var sist = false
     private val pauser = ArrayList<Long>()
     private var ned = 0L
@@ -295,6 +297,13 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
         bruk.hold()
     }
 
+    fun avbryt() {
+        removeCallbacks(tolk)
+        removeCallbacks(hold)
+        avbrutt = true
+        tomt()
+    }
+
     private fun tomt() {
         streker.clear()
         pauser.clear()
@@ -303,6 +312,8 @@ class TegneFlate(context: Context, private val bruk: Himmelbruk) : View(context)
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) avbrutt = !bruk.ledig()
+        if (avbrutt) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 removeCallbacks(tolk)

@@ -66,6 +66,7 @@ class HjemActivity : Activity() {
     private var avganger: List<Avgang> = emptyList()
     private var spoling = 0
     private var dyp = 0f
+    private var fraAlfa = 1f
     private var drag: Drag? = null
     private var himmelfarge = 0
     private var morkeIkoner = false
@@ -349,13 +350,16 @@ class HjemActivity : Activity() {
         rot.addView(finn, ramme(h = MATCH_PARENT))
         rot.addView(fjern, ramme())
         rot.addView(skygge, ramme(dp(64), dp(64)))
-        rot.kanDykke = { _, y -> dyp == 0f && finn.visibility != View.VISIBLE && tegnet.visibility != View.VISIBLE && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
+        rot.kanDykke = { _, y -> ledig() && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
         rot.fanger = { _, y -> tegneflate.takeIf { it.opptatt && y > ver.bottom && y < dokk.top } }
         rot.dykk = { d, fart ->
             if (dyp == 0f) {
                 animasjon?.cancel()
                 hav.scrollTo(0, 0)
-                tyst()
+                lag.animate().cancel()
+                val alfa = lag.alpha
+                rydd()
+                fraAlfa = alfa
             }
             if (fart != null) dykk(if (abs(fart) > dp(500)) fart > 0 else d > dp(64), fart * 1.6f) else settDyp((d * 1.6f).coerceIn(1f, rot.height.toFloat()))
         }
@@ -450,6 +454,7 @@ class HjemActivity : Activity() {
     }
 
     private fun si(t: String, ms: Long = 3_500) {
+        if (dyp > 0) return
         boble.text = t
         boble.visibility = View.VISIBLE
         plasserBoble()
@@ -482,10 +487,19 @@ class HjemActivity : Activity() {
             animasjon?.cancel()
             settDyp(0f)
         }
-        lukkPaneler()
-        lag.animate().cancel()
-        lag.alpha = 1f
+        rydd()
         if (finn.visibility == View.VISIBLE) lukkFinn()
+    }
+
+    private fun ledig() = dyp == 0f && finn.visibility != View.VISIBLE && drag == null
+
+    private fun rydd() {
+        tegneflate.avbryt()
+        lukkPaneler()
+        tyst()
+        lag.animate().cancel()
+        fraAlfa = 1f
+        if (dyp == 0f) lag.alpha = 1f
     }
 
     private fun lukkPaneler() {
@@ -510,7 +524,7 @@ class HjemActivity : Activity() {
         val p = v / h
         val oppe = (1 - p / .28f).coerceIn(0f, 1f)
         for (f in listOf(lag, fugl, kant)) f.translationY = -v
-        lag.alpha = oppe
+        lag.alpha = if (v > 0) oppe * fraAlfa else 1f
         kant.alpha = oppe
         innredKnapp.alpha = oppe
         innredKnapp.visibility = if (oppe > 0) View.VISIBLE else View.INVISIBLE
@@ -589,10 +603,12 @@ class HjemActivity : Activity() {
     }
 
     private inner class Himmel : Himmelbruk {
+        override fun ledig() = this@HjemActivity.ledig()
+
         override fun paaFugl(x: Float, y: Float) = iFugl(x + tegneflate.left, y + tegneflate.top)
 
         override fun kakk(x: Float, y: Float) {
-            if (tegnet.visibility == View.VISIBLE) lukkAlt() else if (paaFugl(x, y)) kakk()
+            if (listOf(tegnet, bokst, funn).any { it.visibility == View.VISIBLE }) lukkAlt() else if (paaFugl(x, y)) kakk()
         }
 
         override fun hold() = visRing()
@@ -605,7 +621,14 @@ class HjemActivity : Activity() {
             }
         }
 
-        override fun skriver() = tyst()
+        override fun skriver() {
+            tyst()
+            if (bokst.visibility == View.VISIBLE) {
+                lukkPaneler()
+                lag.animate().cancel()
+                lag.alpha = 1f
+            }
+        }
 
         override fun skrevet(streker: List<Strek>, pauser: List<Long>, sist: Boolean) = tolk(streker, pauser, sist)
     }
@@ -658,6 +681,8 @@ class HjemActivity : Activity() {
             val y = e.y + v.top
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (!ledig()) return false
+                    rydd()
                     bokstaver = synlige().map { it.bokstav }.distinct()
                     valgt = ""
                     rad = null
@@ -829,8 +854,7 @@ class HjemActivity : Activity() {
     private fun loft(a: App, ny: Boolean) {
         if (redigerer) return
         val d = Drag(a, ny, hjem, ny && a.nokkel !in hjem && hjem.mapNotNull { finnApp(it) }.size >= 8)
-        if (ny) lukkAlt()
-        tyst()
+        if (ny) lukkAlt() else rydd()
         drag = d
         statuslinje()
         fjern.removeAllViews()
@@ -984,7 +1008,7 @@ class HjemActivity : Activity() {
 
     private fun apneFinn() {
         redigerer = false
-        tyst()
+        rydd()
         finn.visibility = View.VISIBLE
         statuslinje()
         felt.setText("")
