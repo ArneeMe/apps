@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -66,7 +67,7 @@ abstract class Grunn : Activity() {
     protected fun <T> bak(jobb: () -> T, ferdig: (Result<T>) -> Unit) {
         if (ko.isShutdown) return
         ko.execute {
-            val r = runCatching(jobb)
+            val r = runCatching(jobb).onFailure { Log.w("Kontakter", it) }
             runOnUiThread { if (!isDestroyed) ferdig(r) }
         }
     }

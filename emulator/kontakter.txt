@@ -23,6 +23,10 @@ trykk Save
 vent 6
 bilde 07-lagret
 kjor ls -la /sdcard/Download
+kjor head -45 /sdcard/Download/kontakter-*.vcf
+kjor grep -c BEGIN:VCARD /sdcard/Download/kontakter-*.vcf
+kjor content query --uri content://com.android.contacts/data --projection _id:is_read_only --where "_id=1"
+kjor content query --uri content://com.android.contacts/data --projection _id:name_raw_contact_id --where "_id=1"
 trykk Se gjennom
 vent 3
 bilde 08-duplikater
@@ -41,6 +45,7 @@ bilde 11-kontakt
 trykk Rediger
 vent 4
 bilde 12-rediger
+kjor input keyevent 111
 trykk Etternavn
 vent 1
 skriv Berg
@@ -61,7 +66,7 @@ bilde 15-skill
 trykk Skill
 vent 4
 bilde 16-delt
-kjor am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name Per -e phone 47999999
+kjor am start -n me.arnee.kontakter/.RedigerActivity -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name Per -e phone 47999999
 vent 4
 bilde 17-ny
 trykk Lagre
@@ -72,7 +77,7 @@ vent 2
 trykk Slett
 vent 4
 bilde 19-slettet
-kjor am start -a android.intent.action.PICK -t vnd.android.cursor.dir/phone_v2
+kjor am start -n me.arnee.kontakter/.MainActivity -a android.intent.action.PICK -t vnd.android.cursor.dir/phone_v2
 vent 4
 bilde 20-velg-nummer
 tilbake
@@ -91,5 +96,17 @@ trykk Rydd, eksporter og importer
 vent 3
 trykk Velg fil
 vent 4
-bilde 22-velger
-struktur
+trykk kontakter-
+vent 5
+bilde 22-egen-fil
+trykk Importer 44 kontakter
+ventpa lagt til 40
+bilde 23-tilbake
+kjor content query --uri content://com.android.contacts/data --projection raw_contact_id:mimetype:data1:data2:data3:data4:data5:data7:data9 --where "display_name='Kari Berg' OR display_name='Rørlegger Hansen AS'"
+trykk Lukk
+vent 2
+trykk Søk
+skriv berg
+vent 2
+bilde 24-sok
+kjor logcat -d -s Kontakter:W AndroidRuntime:E

@@ -55,12 +55,12 @@ class FlyttActivity : Grunn() {
             addView(hode("Rydd og flytt", knapp("close", "Lukk") { finish() }))
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Eksporter", WaddleTokens.TEXT_LG, bold = true))
-                addView(ui.text(k, "Lager én vCard-fil med alle kontaktene. Proton, Google, Apple og de fleste andre kan lese den. Filen er ikke kryptert før den ligger i Proton Drive.", muted = true))
+                addView(ui.text(k, "Lager én vCard-fil med alle kontaktene. Proton, Google, Apple og de fleste andre kan lese den. Du kan dele den til hvilken app du vil. Filen er ikke kryptert før den ligger i Proton Drive.", muted = true))
                 addView(Deler.verdi(k, "Bilder", if (medBilder) "Med" else "Uten") {
                     medBilder = !medBilder
                     vis()
                 })
-                addView(ui.button(k, "Del til Proton Drive eller en annen app", primary = true) {
+                addView(ui.button(k, "Del til Proton Drive", primary = true) {
                     lag { f ->
                         eksportert()
                         DelFil.del(k, f)

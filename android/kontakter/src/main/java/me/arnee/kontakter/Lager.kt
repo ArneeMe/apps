@@ -106,7 +106,7 @@ class Lager(private val k: Context) {
         return ut.sortedWith(compareBy { nokler.getValue(it.id) })
     }
 
-    private val kolonner = arrayOf(Data._ID, Data.CONTACT_ID, Data.RAW_CONTACT_ID, Data.MIMETYPE, Data.IS_READ_ONLY, RawContacts.ACCOUNT_TYPE, Data.NAME_RAW_CONTACT_ID, Data.DISPLAY_NAME_PRIMARY, Data.STARRED, Data.LOOKUP_KEY) + (1..14).map { "data$it" }
+    private val kolonner = arrayOf(Data._ID, Data.CONTACT_ID, Data.RAW_CONTACT_ID, Data.MIMETYPE, RawContacts.ACCOUNT_TYPE, Data.DISPLAY_NAME_PRIMARY, Data.STARRED, Data.LOOKUP_KEY) + (1..14).map { "data$it" }
 
     private class Bygg {
         var p = Person()
@@ -127,6 +127,8 @@ class Lager(private val k: Context) {
     fun les(kontakt: Long? = null, hver: (Person) -> Unit) {
         val grupper = HashMap<Long, String>()
         cr.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id", "title"), "${ContactsContract.Groups.SYSTEM_ID} IS NULL AND ${ContactsContract.Groups.AUTO_ADD}=0", null, null)?.use { c -> while (c.moveToNext()) c.getString(1)?.let { grupper[c.getLong(0)] = it } }
+        val navnRaw = HashMap<Long, Long>()
+        cr.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.NAME_RAW_CONTACT_ID), kontakt?.let { "${Contacts._ID}=$it" }, null, null)?.use { c -> while (c.moveToNext()) navnRaw[c.getLong(0)] = c.getLong(1) }
         cr.query(Data.CONTENT_URI, kolonner, kontakt?.let { "${Data.CONTACT_ID}=$it" }, null, "${Data.CONTACT_ID}, ${Data.IS_SUPER_PRIMARY} DESC, ${Data._ID}")?.use { c ->
             var b: Bygg? = null
             while (c.moveToNext()) {
@@ -134,7 +136,7 @@ class Lager(private val k: Context) {
                 if (b == null || b.p.id != id) {
                     b?.let { hver(it.ferdig()) }
                     b = Bygg()
-                    b.navnRaw = c.tall(Data.NAME_RAW_CONTACT_ID)
+                    b.navnRaw = navnRaw[id] ?: 0
                     b.p = Person(id = id, nokkel = c.tekst(Data.LOOKUP_KEY).orEmpty(), visning = c.tekst(Data.DISPLAY_NAME_PRIMARY).orEmpty(), favoritt = c.tall(Data.STARRED) == 1L)
                 }
                 rad(b, c, grupper)
@@ -146,7 +148,7 @@ class Lager(private val k: Context) {
     private fun rad(b: Bygg, c: Cursor, grupper: Map<Long, String>) {
         val mime = c.tekst(Data.MIMETYPE) ?: return
         fun d(n: Int) = c.tekst("data$n").orEmpty()
-        val laast = c.tall(Data.IS_READ_ONLY) == 1L || c.tekst(RawContacts.ACCOUNT_TYPE) in lesetyper
+        val laast = c.tekst(RawContacts.ACCOUNT_TYPE) in lesetyper
         val sort = Sort.entries.firstOrNull { it.mime == mime }
         if (sort != null) {
             val a = if (sort == Sort.ADRESSE) Adresse(listOf(d(5), d(4), d(6)).filter { it.isNotBlank() }.joinToString("\n"), d(9), d(7), d(8), d(10)) else null
@@ -299,7 +301,7 @@ class Lager(private val k: Context) {
                 if (listOf(p.fornavn, p.mellomnavn, p.etternavn, p.foran, p.etter).any { it.isNotBlank() }) op += rad(StructuredName.CONTENT_ITEM_TYPE).navn(p).build()
                 for (s in Sort.entries) for (r in p.rader(s)) if (r.verdi.isNotBlank()) op += rad(s.mime).felt(s, r).build()
                 if (p.kallenavn.isNotBlank()) op += rad(Nickname.CONTENT_ITEM_TYPE).withValue(Data.DATA1, p.kallenavn).build()
-                if (p.firma.isNotBlank() || p.stilling.isNotBlank() || p.avdeling.isNotBlank()) op += rad(Organization.CONTENT_ITEM_TYPE).withValue(Organization.COMPANY, p.firma).withValue(Organization.TITLE, p.stilling).withValue(Organization.DEPARTMENT, p.avdeling).build()
+                if (p.firma.isNotBlank() || p.stilling.isNotBlank() || p.avdeling.isNotBlank()) op += rad(Organization.CONTENT_ITEM_TYPE).withValue(Organization.COMPANY, p.firma.ifBlank { null }).withValue(Organization.TITLE, p.stilling.ifBlank { null }).withValue(Organization.DEPARTMENT, p.avdeling.ifBlank { null }).build()
                 if (p.notat.isNotBlank()) op += rad(Note.CONTENT_ITEM_TYPE).withValue(Data.DATA1, p.notat).build()
                 if (p.bursdag.isNotBlank()) op += rad(Event.CONTENT_ITEM_TYPE).withValue(Event.START_DATE, p.bursdag).withValue(Event.TYPE, Event.TYPE_BIRTHDAY).build()
                 for (a in p.annet) op += rad(a.mime).apply { a.verdier.take(14).forEachIndexed { n, v -> withValue("data${n + 1}", v) } }.build()
