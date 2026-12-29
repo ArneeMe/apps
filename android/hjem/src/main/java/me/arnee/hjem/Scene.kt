@@ -14,6 +14,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import me.arnee.design.WaddleTokens
 
 object Farger {
@@ -94,6 +95,7 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
     private val h = hoyde
     var flakY = hoyde * 2 / 3
     var dyp = 0
+    var side = 0
     var rull = 0
     var rolig = false
     var tid = 0L
@@ -140,10 +142,11 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
 
     private fun fjell(f: Int, grunn: Int, topp: Int, s: Double, sno: Int?) {
         for (i in 0 until w) {
-            val y = (topp * (.5 + .28 * sin(i / 19.0 + s) + .16 * sin(i / 7.3 + s * 2.1) + .08 * sin(i / 2.9 + s * 3))).toFloat()
+            val x = i + side * topp / 120.0
+            val y = (topp * (.5 + .28 * sin(x / 19.0 + s) + .16 * sin(x / 7.3 + s * 2.1) + .08 * sin(x / 2.9 + s * 3))).toFloat()
             val o = (grunn - y).roundToInt()
             r(f, i, o, 1, max(1, grunn - o))
-            if (sno != null && y > topp * .6f) r(sno, i, o, 1, max(1, ((y - topp * .6f) * .7f + 1 + sin(i / 2.3)).roundToInt()))
+            if (sno != null && y > topp * .6f) r(sno, i, o, 1, max(1, ((y - topp * .6f) * .7f + 1 + sin(x / 2.3)).roundToInt()))
         }
     }
 
@@ -170,6 +173,7 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
         himmellegemer(p, lys)
         landskap(p, lys, vann)
         lerret.restore()
+        if (side > 0) verksted(p, lys)
         if (dyp > 0) {
             hav(vann)
             stup(dyp.toFloat() / flate)
@@ -214,11 +218,11 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
             else -> 6
         }
         val skyf = Farger.bland(p[1], if (lys > .4f) Farger.PAPIR else Farger.PLATEKANT, if (s == Slag.STORM) .12f else .4f)
-        for (i in 0 until antall) sky(mod(fast(i, 5) * (w + 60) + skydd * (.6f + i % 3 * .3f), w + 60f) - 50, 18 + fast(i, 6) * flakY * .5f, 1 + i % 2, skyf)
+        for (i in 0 until antall) sky(mod(fast(i, 5) * (w + 60) + skydd * (.6f + i % 3 * .3f) - side * .15f, w + 60f) - 50, 18 + fast(i, 6) * flakY * .5f, 1 + i % 2, skyf)
         val kaldt = s == Slag.SNO || vaer.grader < 0
         fjell(Farger.bland(p[2], Farger.BLEKK, .28f), grunn, 46, 1.2, if (kaldt) Farger.demp(Farger.ASKE, .25f + .7f * lys) else null)
         fjell(Farger.bland(p[2], Farger.BLEKK, .5f), grunn, 28, 4.1, null)
-        if (lys < .55f) for (i in 0 until 7) r(Farger.LYSGUL, 10 + fast(i, 8) * (w - 20), grunn - 2 - fast(i, 9) * 7, 1, 1)
+        if (lys < .55f) for (i in 0 until 7) r(Farger.LYSGUL, mod(10 + fast(i, 8) * (w - 20) - side * .3f, w.toFloat()), grunn - 2 - fast(i, 9) * 7, 1, 1)
         val flo = (5 * sin(2 * PI * (tid / 3.6e6) / 12.42)).roundToInt()
         val vann = grunn - 2 - flo
         r(vf, 0, vann, w, h * 2)
@@ -230,14 +234,14 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
             r(glimt, x, y, (3 + (j shr 1) + fast(j, i) * 4).toInt(), 1)
         }
         val fy = (flakY - flo * .4f + if (rolig) 0f else (sin(n / 16.0) * (.6 + min(vind, 20) * .11)).toFloat()).roundToInt()
-        val fx = w / 2
+        val fx = w / 2 - side
         flak(p, lys, fx, fy)
         val kl = klaer
         val pust = if (hopp > 0) -(sin((14 - hopp) / 14.0 * PI) * 12).roundToInt() else 0
         if (hopp > 0 && steg) hopp--
         staar = fy - 47 + pust
-        if (dyp == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
-        if (kl == Klaer.NATT && !rolig && dyp == 0) for (i in 0 until 3) {
+        if (dyp == 0 && side == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+        if (kl == Klaer.NATT && !rolig && dyp == 0 && side == 0) for (i in 0 until 3) {
             val a = (n * .7f + i * 22) % 66
             val k = if (a > 40) 2 else 1
             val zx = (fx + 26 + a * .3f).roundToInt()
@@ -343,6 +347,69 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
             val s = if (i % 3 == 0) 2 else 1
             if (y > topp + 3) r(Farger.LYSBLAA, x, y, s, s)
         }
+    }
+
+    private fun verksted(p: List<Int>, lys: Float) {
+        val t = side.toFloat() / w
+        val x0 = w - side
+        val bakke = VERKBAKKE - rull
+        val sno = Farger.demp(Farger.bland(Farger.PAPIR, p[3], .15f), .5f + .5f * lys)
+        val is1 = Farger.demp(Farger.bland(Farger.BLAA, p[2], .15f), .45f + .55f * lys)
+        val vegg = Farger.bland(Farger.bland(Farger.HAV, p[1], .3f), Farger.BLEKK, .62f)
+        val fuge = Farger.bland(vegg, Farger.BLEKK, .35f)
+        val lyst = Farger.bland(vegg, Farger.LYSBLAA, .1f)
+        iglo(x0 + w - 24, bakke, sno, is1, fuge)
+        kasser(x0 + 7, bakke)
+        r(vegg, x0, bakke + 6, side + 1, max(1, h - bakke))
+        for (rad in 0..(h / 14 + 1)) {
+            val y = bakke + 12 + rad * 14
+            if (y > h) break
+            r(fuge, x0, y, side + 1, 1)
+            r(lyst, x0, y + 1, side + 1, 1)
+            var x = x0 + (if (rad % 2 == 0) 0 else 13)
+            while (x < w) {
+                r(fuge, x, y - 13, 1, 13)
+                x += 26
+            }
+        }
+        r(sno, x0, bakke, side + 1, 4)
+        r(is1, x0, bakke + 4, side + 1, 3)
+        for (i in 0 until w / 5) if (fast(i, 90) > .55f) r(is1, x0 + i * 5, bakke + 7, 2, 1 + (fast(i, 91) * 5).toInt())
+        val y = staar + (bakke - 47 - staar) * mykt(t) - 22 * sin(t * PI).toFloat() + (sin(t * PI * 7) * 1.5 * (1 - t)).toFloat()
+        val ox = w / 2 - 30
+        for ((fra, til, kl) in listOf(Triple(-1, x0, klaer), Triple(x0, w + 1, Klaer.HJELM))) {
+            if (til <= 0 || fra >= w) continue
+            lerret.save()
+            lerret.clipRect(fra, 0, til, h)
+            pingvin(ox, y.roundToInt(), kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+            lerret.restore()
+        }
+    }
+
+    private fun iglo(cx: Int, bakke: Int, sno: Int, skygge: Int, fuge: Int) {
+        for (j in 0 until 26) {
+            val b = sqrt(28.0 * 28 - (j * 28 / 26.0) * (j * 28 / 26.0)).roundToInt()
+            r(if (j % 7 == 6) skygge else sno, cx - b, bakke - 1 - j, b * 2, 1)
+            if (j % 7 != 6) for (k in -2..2) r(skygge, cx + k * 13 + (if (j / 7 % 2 == 0) 0 else 6), bakke - 1 - j, if (abs(k * 13) < b - 6) 1 else 0, 1)
+        }
+        r(skygge, cx - 13, bakke - 17, 20, 17)
+        r(sno, cx - 11, bakke - 19, 16, 3)
+        r(fuge, cx - 10, bakke - 14, 14, 14)
+        r(Farger.GUL, cx - 6, bakke - 11, 6, 7)
+        r(Farger.LYSGUL, cx - 5, bakke - 10, 3, 3)
+    }
+
+    private fun kasser(x: Int, bakke: Int) {
+        fun kasse(x: Int, y: Int, b: Int, hh: Int) {
+            r(Farger.BRUN, x, y, b, hh)
+            r(Farger.LYSGUL, x, y, b, 1)
+            r(Farger.BLEKK, x, y + hh / 2, b, 1)
+            r(Farger.GUL, x + b / 2 - 1, y + hh / 2 - 1, 3, 3)
+        }
+        kasse(x, bakke - 12, 18, 12)
+        kasse(x + 3, bakke - 21, 13, 9)
+        r(Farger.GRAA, x + 21, bakke - 14, 2, 14)
+        r(Farger.ASKE, x + 18, bakke - 17, 8, 4)
     }
 
     private fun mykt(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -504,6 +571,15 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
                 q(Farger.ROD, 11, 13, 1, 5)
                 q(Farger.ROD, 18, 13, 1, 5)
             }
+            Klaer.HJELM -> {
+                q(Farger.LYSGUL, 12, -3, 6)
+                q(Farger.GUL, 10, -2, 10)
+                q(Farger.GUL, 8, -1, 14, 3)
+                q(Farger.LYSGUL, 13, -3, 3, 5)
+                q(Farger.BRUN, 7, 2, 16)
+                q(Farger.GUL, 5, 2, 20)
+                q(Farger.BRUN, 5, 3, 20)
+            }
             Klaer.DYKK -> {
                 q(Farger.PLATEKANT, 6, 5, 18)
                 q(Farger.PLATEKANT, 8, 5, 14, 7)
@@ -521,10 +597,11 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
         }
     }
 
-    private companion object {
-        const val PLASK = .42f
-        val BAYER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
-        val MAANE = listOf(3 to 4, 2 to 4, 1 to 4, 0 to 4, 0 to 4, 0 to 4, 0 to 5, 1 to 5, 2 to 7, 3 to 5)
-        val FISK = listOf("  ##  ", "##### ", "######", "##### ", "  ##  ")
+    companion object {
+        const val VERKBAKKE = 74
+        private const val PLASK = .42f
+        private val BAYER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+        private val MAANE = listOf(3 to 4, 2 to 4, 1 to 4, 0 to 4, 0 to 4, 0 to 4, 0 to 5, 1 to 5, 2 to 7, 3 to 5)
+        private val FISK = listOf("  ##  ", "##### ", "######", "##### ", "  ##  ")
     }
 }

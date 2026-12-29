@@ -77,10 +77,11 @@ class InnredActivity : Activity() {
             })
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Snora", WaddleTokens.TEXT_LG, bold = true))
-                addView(ui.text(k, "Hold på en widget for å flytte den eller ta den ned.", muted = true))
+                addView(ui.text(k, "Hold på et kort og dra for å flytte det. Hold og slipp for å endre det eller ta det ned.", muted = true))
                 addView(ui.button(k, "Heng opp en widget") { startActivity(Intent(k, WidgetActivity::class.java)) })
                 addView(Deler.verdi(k, "Neste avganger", if (lager.avganger) "På" else "Av") {
                     lager.avganger = !lager.avganger
+                    lager.nede = emptyList()
                     vis()
                 })
                 addView(ui.text(k, "Viser de to første stoppene i Avganger.", WaddleTokens.TEXT_SM, muted = true))
@@ -94,6 +95,7 @@ class InnredActivity : Activity() {
                 listOf(
                     "Skriv over pingvinen" to "Skriv to eller tre store bokstaver på rad, så åpnes appen. Du får velge når det er tvil.",
                     "Sveip opp under pingvinen" to "Alle appene ligger i havet.",
+                    "Sveip til venstre under pingvinen" to "Verkstedet, med appene du har laget selv.",
                     "Hold på pingvinen" to "Dra til en app i ringen og slipp.",
                     "Dra langs høyre kant" to "Finn bokstaven, skli inn på appen og slipp.",
                 ).forEach { (a, b) -> addView(ui.listRow(k, a, b)) }

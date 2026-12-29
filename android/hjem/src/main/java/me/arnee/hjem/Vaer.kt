@@ -95,7 +95,7 @@ object Sol {
     }
 }
 
-enum class Klaer { LUE, REGN, SOL, NATT, NISSE, FEST, DYKK }
+enum class Klaer { LUE, REGN, SOL, NATT, NISSE, FEST, DYKK, HJELM }
 
 object Garderobe {
     fun velg(maned: Int, dag: Int, time: Double, v: Vaer, sol: Double): Klaer {

@@ -85,7 +85,7 @@ class Rot(context: Context) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var x0 = 0f
     private var y0 = 0f
-    private var dykker = false
+    private var retning = 0
     private var sperret = false
     var sisteX = 0f
         private set
@@ -104,6 +104,7 @@ class Rot(context: Context) : FrameLayout(context) {
         }
     var kanDykke: (Float, Float) -> Boolean = { _, _ -> false }
     var dykk: (Float, Float?) -> Unit = { _, _ -> }
+    var side: (Float, Float?) -> Unit = { _, _ -> }
     private var fart: VelocityTracker? = null
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
@@ -127,12 +128,13 @@ class Rot(context: Context) : FrameLayout(context) {
     }
 
     private fun begynner(e: MotionEvent): Boolean {
-        if (sperret || dykker) return dykker
+        if (sperret || retning != 0) return retning != 0
         val dx = e.x - x0
         val dy = e.y - y0
         if (hypot(dx, dy) < slop) return false
-        if (dy < 0 && -dy > abs(dx) && kanDykke(x0, y0)) dykker = true else sperret = true
-        return dykker
+        retning = if (!kanDykke(x0, y0)) 0 else if (dy < 0 && -dy > abs(dx)) OPP else if (dx < 0 && -dx > abs(dy)) VENSTRE else 0
+        sperret = retning == 0
+        return !sperret
     }
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
@@ -140,7 +142,7 @@ class Rot(context: Context) : FrameLayout(context) {
             MotionEvent.ACTION_DOWN -> {
                 x0 = e.x
                 y0 = e.y
-                dykker = false
+                retning = 0
                 sperret = false
             }
             MotionEvent.ACTION_MOVE -> return begynner(e)
@@ -151,12 +153,67 @@ class Rot(context: Context) : FrameLayout(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (begynner(e)) dykk(y0 - e.y, null)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dykker) {
-                dykker = false
+            MotionEvent.ACTION_MOVE -> if (begynner(e)) if (retning == OPP) dykk(y0 - e.y, null) else side(x0 - e.x, null)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (retning != 0) {
                 fart?.computeCurrentVelocity(1_000)
                 val slapp = e.actionMasked == MotionEvent.ACTION_UP
-                dykk(if (slapp) y0 - e.y else 0f, if (slapp) -(fart?.yVelocity ?: 0f) else 0f)
+                if (retning == OPP) dykk(if (slapp) y0 - e.y else 0f, if (slapp) -(fart?.yVelocity ?: 0f) else 0f)
+                else side(if (slapp) x0 - e.x else 0f, if (slapp) -(fart?.xVelocity ?: 0f) else 0f)
+                retning = 0
+            }
+        }
+        return true
+    }
+
+    private companion object {
+        const val OPP = 1
+        const val VENSTRE = 2
+    }
+}
+
+class Verksted(context: Context, private val hjem: (Float, Float?) -> Unit) : ScrollView(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var x0 = 0f
+    private var y0 = 0f
+    private var drar = false
+    private var sperret = false
+    private var fart: VelocityTracker? = null
+
+    init {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        val u = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = e.rawX
+                y0 = e.rawY
+                drar = false
+                sperret = false
+                fart?.recycle()
+                fart = VelocityTracker.obtain()
+            }
+            MotionEvent.ACTION_MOVE -> if (!drar && !sperret && hypot(e.rawX - x0, e.rawY - y0) > slop) {
+                drar = e.rawX > x0 && e.rawX - x0 > abs(e.rawY - y0)
+                sperret = !drar
+                if (drar) {
+                    val a = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(a)
+                    a.recycle()
+                }
+            }
+        }
+        fart?.addMovement(u)
+        u.recycle()
+        if (!drar) return super.dispatchTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> hjem(e.rawX - x0, null)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                fart?.computeCurrentVelocity(1_000)
+                hjem(e.rawX - x0, if (e.actionMasked == MotionEvent.ACTION_UP) fart?.xVelocity ?: 0f else 0f)
+                drar = false
             }
         }
         return true

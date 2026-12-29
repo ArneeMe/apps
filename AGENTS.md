@@ -259,6 +259,7 @@ Gjenstår:
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
 - Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
+- Verkstedet ligger til venstre: sveip under isflaket. Det viser alle synlige apper med pakke `me.arnee.`, mest brukte først, og Butikk nederst. `verksted` i `Scene` tegner det, `settSide` flytter lagene, og de følger fingeren som dykket.
 - Skriving: brukeren skriver hele ordet på én gang, ved siden av eller oppå hverandre. `Bokstav` er et lite nevralt nett (`res/raw/bokstaver.bin`, 23 kB) som gir hver bokstav en sannsynlighet. `les` prøver alle måter å dele strekene i bokstaver på, og veier form, luft og pauser mot navnet på hver app. Tre bokstaver åpner etter et halvt sekund, færre etter et helt. Valglista kommer bare når to apper passer nesten like godt.
 - Nettet trenes med `python3 hjem/bokstaver/tren.py` (numpy og scikit-learn) på malene i `former.txt` med tilfeldige variasjoner. Trekkene i `feat` der og `trekk` i `Bokstav.kt` må være like. Test mot ekte håndskrift, ikke egne eksempler: første versjon så bra ut på egne og leste bare halvparten av ekte. MathWriting fra Google har enkeltbokstaver, men lisensen er CC BY-NC-SA, så den brukes til å måle og ikke til å trene.
 - Bare ett lag er åpent om gangen. Alt som åpner et nytt lag, kaller `rydd()` først. Den lukker de andre og kaster bokstaver som ennå ikke er tolket.
@@ -267,9 +268,10 @@ Gjenstår:
 - `Apper.kt` henter appene fra `LauncherApps`, også jobbprofil. Ikonene kommer fra `assets/ikoner.json`, som `hjem/ikoner.py` lager fra ikonpakken i designet og `apper.json`. Kjør den når en app kommer til. Apper uten eget ikon får sitt vanlige på en mørk plate.
 - `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
 - Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` går gjennom visningene i dem og styler hver for seg: mørk bakgrunn, vår skrift, lyse ikoner. Bilder med mange farger, som cover og logoer, røres ikke. Ikke legg et fargefilter over hele widgeten, det ødelegger bildene. Brukeren kan slå det av per widget.
+- Alt på snora kan flyttes med hold og dra. `Lager.snor` er rekkefølgen, med nøklene `stopp:<navn>`, `vaer` og widget-ID. `Rekke` holder på plassen til kort som er borte for en stund.
 - Avganger og Været framover er egne kort. `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
 - Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
-- Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora, dra og slipp av widgeter.
+- Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora.
 
 ## Ikke laget ennå
 

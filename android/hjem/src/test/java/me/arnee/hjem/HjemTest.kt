@@ -126,6 +126,13 @@ class HjemTest {
     }
 
     @Test
+    fun snorasRekkefolge() {
+        assertEquals(listOf("b", "a", "c"), Rekke.ordne(listOf("b", "borte", "a"), listOf("a", "b", "c")))
+        assertEquals(listOf("c", "borte", "a", "b"), Rekke.flett(listOf("a", "borte", "b"), listOf("c", "a", "b")))
+        assertEquals(listOf("x", "y"), Rekke.flett(emptyList(), listOf("x", "y")))
+    }
+
+    @Test
     fun regner() {
         assertEquals(mapOf("12*4+1,5" to "49,5", "2+3×4" to "14", "(2+3)*4" to "20", "1/4" to "0,25", "-2*3" to "−6"), listOf("12*4+1,5", "2+3×4", "(2+3)*4", "1/4", "-2*3").associateWith { Regn.ut(it) })
         listOf("", "signal", "1password", "12", "1/0", "2+", "(2", "2..3+1").forEach { assertNull(it, Regn.ut(it)) }

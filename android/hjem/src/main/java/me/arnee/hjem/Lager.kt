@@ -36,6 +36,12 @@ class Lager(k: Context) {
     var egneFarger: List<String>
         get() = liste("egneFarger").orEmpty()
         set(v) = sett("egneFarger", v)
+    var snor: List<String>
+        get() = liste("snor").orEmpty()
+        set(v) = sett("snor", v)
+    var nede: List<String>
+        get() = liste("nede").orEmpty()
+        set(v) = sett("nede", v)
     var hilst: Boolean
         get() = p.getBoolean("hilst", false)
         set(v) = p.edit().putBoolean("hilst", v).apply()
@@ -68,6 +74,15 @@ class Lager(k: Context) {
 
     companion object {
         const val RINGPLASS = 8
+    }
+}
+
+object Rekke {
+    fun ordne(lagret: List<String>, finnes: List<String>) = lagret.filter { it in finnes } + finnes.filter { it !in lagret }
+
+    fun flett(lagret: List<String>, vist: List<String>): List<String> {
+        val ny = vist.iterator()
+        return lagret.mapNotNull { if (it !in vist) it else if (ny.hasNext()) ny.next() else null } + ny.asSequence()
     }
 }
 

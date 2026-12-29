@@ -66,6 +66,7 @@ class HjemActivity : Activity() {
     private var avganger: List<Avgang> = emptyList()
     private var spoling = 0
     private var dyp = 0f
+    private var side = 0f
     private var fraAlfa = 1f
     private var drag: Drag? = null
     private var himmelfarge = 0
@@ -76,6 +77,7 @@ class HjemActivity : Activity() {
     private var iTopp = 0
     private var iBunn = 0
     private var redigerer = false
+    private var flytterKort = false
     private var animasjon: ValueAnimator? = null
 
     private lateinit var rot: Rot
@@ -99,6 +101,9 @@ class HjemActivity : Activity() {
     private lateinit var hav: Hav
     private lateinit var havInnhold: LinearLayout
     private lateinit var opp: View
+    private lateinit var verk: Verksted
+    private lateinit var verkInnhold: LinearLayout
+    private lateinit var verkKnapper: LinearLayout
     private lateinit var finn: LinearLayout
     private lateinit var felt: EditText
     private lateinit var svar: TextView
@@ -138,7 +143,7 @@ class HjemActivity : Activity() {
         lukkAlt()
         if (!lager.hilst) {
             lager.hilst = true
-            si("Skriv over meg. Sveip opp under meg. Hold på meg.", 9_000)
+            si("Skriv over meg. Sveip opp eller til venstre under meg. Hold på meg.", 9_000)
         }
     }
 
@@ -244,7 +249,8 @@ class HjemActivity : Activity() {
                 s.sol = Sol.hoyde(s.tid, sted.lat, sted.lon)
                 s.vaer = Met.ved(varsel, s.tid)
                 s.dyp = (dyp / punkt).toInt()
-                s.rull = hav.scrollY / punkt
+                s.side = if (side >= rot.width && side > 0) s.bredde else (side / punkt).toInt()
+                s.rull = (if (side > 0) verk.scrollY else hav.scrollY) / punkt
             }
             paaTikk = { n ->
                 if (n % 20 == 0) {
@@ -253,7 +259,7 @@ class HjemActivity : Activity() {
                     if (na - hentet > 30 * 60_000) hentVaer()
                     if (na - sistAvgang > 60_000) hentAvganger()
                 }
-                if (this.scene?.rolig == false && drag == null) snor.svai(n, this.scene!!.vaer.vind)
+                if (this.scene?.rolig == false && drag == null && !flytterKort) snor.svai(n, this.scene!!.vaer.vind)
             }
         }
         klokke = tekst("", fet = true).apply {
@@ -330,6 +336,13 @@ class HjemActivity : Activity() {
             addView(havInnhold)
             visibility = View.INVISIBLE
         }
+        verkInnhold = ui.column(k, WaddleTokens.SPACE_3)
+        verk = Verksted(k) { d, fart -> if (fart == null) settSide((rot.width - d).coerceIn(0f, rot.width.toFloat())) else gaTilSiden(if (abs(fart) > dp(500)) fart < 0 else d < dp(72), -fart) }.apply {
+            addView(verkInnhold)
+            visibility = View.INVISIBLE
+            setOnScrollChangeListener { _, _, _, _, _ -> statuslinje() }
+        }
+        verkKnapper = LinearLayout(k).apply { visibility = View.GONE }
         opp = ui.button(k, "Opp igjen") { dykk(false) }.apply { visibility = View.GONE }
         fjern = LinearLayout(k).apply { visibility = View.GONE }
         skygge = ImageView(k).apply { visibility = View.GONE }
@@ -347,21 +360,33 @@ class HjemActivity : Activity() {
         rot.addView(tegnet, ramme(g = Gravity.BOTTOM))
         rot.addView(hav, ramme(h = MATCH_PARENT))
         rot.addView(opp, ramme(g = Gravity.BOTTOM))
+        rot.addView(verk, ramme(h = MATCH_PARENT))
+        rot.addView(verkKnapper, ramme(g = Gravity.BOTTOM))
         rot.addView(finn, ramme(h = MATCH_PARENT))
         rot.addView(fjern, ramme())
         rot.addView(skygge, ramme(dp(64), dp(64)))
         rot.kanDykke = { _, y -> ledig() && ring.visibility != View.VISIBLE && y > tegneflate.bottom }
         rot.fanger = { _, y -> tegneflate.takeIf { it.opptatt && y > ver.bottom && y < dokk.top } }
+        fun begynn() {
+            animasjon?.cancel()
+            lag.animate().cancel()
+            val alfa = lag.alpha
+            rydd()
+            fraAlfa = alfa
+        }
         rot.dykk = { d, fart ->
             if (dyp == 0f) {
-                animasjon?.cancel()
+                begynn()
                 hav.scrollTo(0, 0)
-                lag.animate().cancel()
-                val alfa = lag.alpha
-                rydd()
-                fraAlfa = alfa
             }
             if (fart != null) dykk(if (abs(fart) > dp(500)) fart > 0 else d > dp(64), fart * 1.6f) else settDyp((d * 1.6f).coerceIn(1f, rot.height.toFloat()))
+        }
+        rot.side = { d, fart ->
+            if (side == 0f) {
+                begynn()
+                verk.scrollTo(0, 0)
+            }
+            if (fart != null) gaTilSiden(if (abs(fart) > dp(500)) fart > 0 else d > dp(72), fart) else settSide(d.coerceIn(1f, rot.width.toFloat()))
         }
         rot.setOnApplyWindowInsetsListener { _, insets ->
             val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -371,13 +396,13 @@ class HjemActivity : Activity() {
             val s = dp(WaddleTokens.SPACE_2)
             lag.setPadding(0, i.top + s * 2, 0, i.bottom + s)
             finn.setPadding(s * 2, i.top + s * 2, s * 2, maxOf(i.bottom, t.bottom) + s)
-            havInnhold.setPadding(s * 3 / 2, 0, s * 3 / 2, i.bottom + dp(96))
+            for (v in listOf(havInnhold, verkInnhold)) v.setPadding(s * 3 / 2, 0, s * 3 / 2, i.bottom + dp(96))
             fjern.setPadding(0, i.top, 0, 0)
             (innredKnapp.layoutParams as FrameLayout.LayoutParams).run {
                 topMargin = i.top + s
                 rightMargin = s
             }
-            for (v in listOf(opp, tegnet)) (v.layoutParams as FrameLayout.LayoutParams).run {
+            for (v in listOf(opp, tegnet, verkKnapper)) (v.layoutParams as FrameLayout.LayoutParams).run {
                 leftMargin = s * 2
                 rightMargin = s * 2
                 bottomMargin = i.bottom + s * 2
@@ -440,7 +465,7 @@ class HjemActivity : Activity() {
     }
 
     private fun statuslinje() {
-        val morke = himmelfarge == Farger.BLEKK && finn.visibility != View.VISIBLE && drag == null && dyp < rot.height * .6f
+        val morke = himmelfarge == Farger.BLEKK && finn.visibility != View.VISIBLE && drag == null && dyp < rot.height * .6f && (side == 0f || verk.scrollY < dp(24))
         if (morke == morkeIkoner) return
         morkeIkoner = morke
         val lys = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -454,7 +479,7 @@ class HjemActivity : Activity() {
     }
 
     private fun si(t: String, ms: Long = 3_500) {
-        if (dyp > 0) return
+        if (dyp > 0 || side > 0) return
         boble.text = t
         boble.visibility = View.VISIBLE
         plasserBoble()
@@ -483,15 +508,18 @@ class HjemActivity : Activity() {
     }
 
     private fun lukkAlt(mykt: Boolean = false) {
-        if (mykt) dykk(false) else {
+        if (mykt) {
+            if (side > 0) gaTilSiden(false) else dykk(false)
+        } else {
             animasjon?.cancel()
             settDyp(0f)
+            settSide(0f)
         }
         rydd()
         if (finn.visibility == View.VISIBLE) lukkFinn()
     }
 
-    private fun ledig() = dyp == 0f && finn.visibility != View.VISIBLE && drag == null
+    private fun ledig() = dyp == 0f && side == 0f && finn.visibility != View.VISIBLE && drag == null
 
     private fun rydd() {
         tegneflate.avbryt()
@@ -499,7 +527,7 @@ class HjemActivity : Activity() {
         tyst()
         lag.animate().cancel()
         fraAlfa = 1f
-        if (dyp == 0f) lag.alpha = 1f
+        if (dyp == 0f && side == 0f) lag.alpha = 1f
     }
 
     private fun lukkPaneler() {
@@ -543,18 +571,43 @@ class HjemActivity : Activity() {
         if (v > 0 || scene.scene?.dyp != 0) scene.oppdater()
     }
 
-    private fun dykk(ned: Boolean, fart: Float = 0f) {
+    private fun settSide(v: Float) {
+        if (v == 0f && side == 0f) return
+        side = v
+        if (v > 0) tyst()
+        statuslinje()
+        val b = maxOf(1f, rot.width.toFloat())
+        val p = v / b
+        val hjemme = (1 - p / .5f).coerceIn(0f, 1f)
+        for (f in listOf(lag, fugl, kant)) f.translationX = -v
+        lag.alpha = if (v > 0) hjemme * fraAlfa else 1f
+        kant.alpha = hjemme
+        innredKnapp.alpha = hjemme
+        innredKnapp.visibility = if (hjemme > 0) View.VISIBLE else View.INVISIBLE
+        verk.translationX = b - v
+        verk.visibility = if (v > 0) View.VISIBLE else View.INVISIBLE
+        for (i in 0 until verkInnhold.childCount) verkInnhold.getChildAt(i).translationX = (1 - p) * dp(36) * minOf(i, 9)
+        val framme = ((p - .7f) / .3f).coerceIn(0f, 1f)
+        verkKnapper.visibility = if (framme > 0) View.VISIBLE else View.GONE
+        verkKnapper.alpha = framme
+        verkKnapper.translationY = (1 - framme) * dp(40)
+        scene.oppdater()
+    }
+
+    private fun gaTilSiden(inn: Boolean, fart: Float = 0f) = gli(side, if (inn) rot.width.toFloat() else 0f, rot.width.toFloat(), fart) { settSide(it) }
+
+    private fun dykk(ned: Boolean, fart: Float = 0f) = gli(dyp, if (ned) rot.height.toFloat() else 0f, rot.height.toFloat(), fart) { settDyp(it) }
+
+    private fun gli(fra: Float, til: Float, hele: Float, fart: Float, sett: (Float) -> Unit) {
         animasjon?.cancel()
-        val h = maxOf(1f, rot.height.toFloat())
-        val til = if (ned) h else 0f
-        val vei = til - dyp
+        val vei = til - fra
         if (vei == 0f) return
-        val tid = 220 + 480 * abs(vei) / h
+        val tid = 220 + 480 * abs(vei) / maxOf(1f, hele)
         val start = (fart * tid / 1_000 / vei * .3f).coerceIn(.05f, .9f)
-        animasjon = ValueAnimator.ofFloat(dyp, til).apply {
+        animasjon = ValueAnimator.ofFloat(fra, til).apply {
             duration = tid.toLong()
             interpolator = android.view.animation.PathInterpolator(.3f, start, .35f, 1f)
-            addUpdateListener { settDyp(it.animatedValue as Float) }
+            addUpdateListener { sett(it.animatedValue as Float) }
             start()
         }
     }
@@ -815,7 +868,7 @@ class HjemActivity : Activity() {
             if (drag != null) return@setOnClickListener
             val bilde = getChildAt(0)
             apne(a, bilde)
-            if (dyp > 0 || ring.visibility == View.VISIBLE || tegnet.visibility == View.VISIBLE) rot.postDelayed({ lukkAlt() }, 300)
+            if (dyp > 0 || side > 0 || ring.visibility == View.VISIBLE || tegnet.visibility == View.VISIBLE) rot.postDelayed({ lukkAlt() }, 300)
         }
         setOnLongClickListener {
             loft(a, parent?.parent !== dokk)
@@ -839,7 +892,22 @@ class HjemActivity : Activity() {
             havInnhold.addView(tekst(t, fet = true).apply { setPadding(dp(WaddleTokens.SPACE_2), dp(WaddleTokens.SPACE_3), 0, 0) })
             l.chunked(4).forEach { havInnhold.addView(knapperad(it, true), bred().apply { bottomMargin = dp(WaddleTokens.SPACE_4) }) }
         }
+        fyllVerksted(s)
         if (finn.visibility == View.VISIBLE) sok()
+    }
+
+    private fun fyllVerksted(s: List<App>) {
+        val brukt = lager.bruk.mest(200)
+        val mine = s.filter { it.pakke.startsWith(MINE) && it.pakke != packageName }
+        val butikk = mine.firstOrNull { it.pakke == "${MINE}butikk" }
+        val rekke = mine.filter { it != butikk }.sortedBy { a -> brukt.indexOf(a.nokkel).let { if (it < 0) Int.MAX_VALUE else it } }
+        verkInnhold.removeAllViews()
+        verkInnhold.addView(View(this), LinearLayout.LayoutParams(1, (Scene.VERKBAKKE + 10) * scene.punkt))
+        verkInnhold.addView(tekst(if (rekke.isEmpty()) "Ingen egne apper ennå. Hent noen i Butikk." else "Verkstedet · ${rekke.size} apper", fet = true).apply { setPadding(dp(WaddleTokens.SPACE_2), 0, 0, 0) })
+        rekke.chunked(4).forEach { verkInnhold.addView(knapperad(it, true), bred().apply { bottomMargin = dp(WaddleTokens.SPACE_4) }) }
+        verkKnapper.removeAllViews()
+        verkKnapper.addView(ui.button(this, "Hjem igjen") { gaTilSiden(false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (butikk != null) verkKnapper.addView(ui.button(this, "Åpne Butikk") { apne(butikk, null) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(WaddleTokens.SPACE_3) })
     }
 
     private fun fyllDokk(l: List<String>, hull: String?) {
@@ -1085,13 +1153,57 @@ class HjemActivity : Activity() {
 
     private fun grader(g: Int) = "${if (g < 0) "−${-g}" else g}°"
 
-    private fun heng(v: View, b: Int, h: Int, hold: () -> Unit) {
-        snor.rad.addView(plate(Oppheng(this, hold)).apply {
+    private fun heng(v: View, b: Int, h: Int, nokkel: String = "", navn: String = "") {
+        lateinit var ramme: View
+        ramme = plate(Oppheng(this) { if (nokkel.isNotEmpty()) loftKort(ramme, nokkel, navn) }).apply {
             this as ViewGroup
             val kant = dp(WaddleTokens.BORDER_WIDTH)
             setPadding(kant, kant, kant, kant)
             addView(v, ramme(MATCH_PARENT, MATCH_PARENT))
-        }, LinearLayout.LayoutParams(b, h).apply { marginEnd = dp(WaddleTokens.SPACE_3) })
+            tag = nokkel
+        }
+        snor.rad.addView(ramme, LinearLayout.LayoutParams(b, h).apply { marginEnd = dp(WaddleTokens.SPACE_3) })
+    }
+
+    private fun loftKort(v: View, nokkel: String, navn: String) {
+        if (!ledig()) return
+        rydd()
+        val fraX = rot.sisteX
+        var drar = false
+        flytterKort = true
+        v.rotation = 0f
+        v.alpha = .7f
+        val rull = object : Runnable {
+            override fun run() {
+                val kant = dp(48)
+                val steg = if (rot.sisteX < kant) -dp(8) else if (rot.sisteX > rot.width - kant) dp(8) else 0
+                if (drar && steg != 0) {
+                    snor.scrollBy(steg, 0)
+                    flyttKort(v, rot.sisteX)
+                }
+                if (flytterKort) snor.postDelayed(this, 16)
+            }
+        }
+        snor.post(rull)
+        rot.drar = { e ->
+            if (abs(e.x - fraX) > dp(12)) drar = true
+            if (drar) flyttKort(v, e.x)
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                rot.drar = null
+                flytterKort = false
+                v.alpha = 1f
+                if (drar) lager.snor = Rekke.flett(lager.snor, (0 until snor.rad.childCount).map { snor.rad.getChildAt(it).tag as String }) else if (e.actionMasked == MotionEvent.ACTION_UP) meny(navn, nokkel)
+            }
+        }
+    }
+
+    private fun flyttKort(v: View, fingerX: Float) {
+        val x = fingerX - snor.left + snor.scrollX
+        val her = snor.rad.indexOfChild(v)
+        val til = (0 until snor.rad.childCount).firstOrNull { i -> snor.rad.getChildAt(i).let { c -> i != her && x >= c.left && x < c.right && (if (i > her) x > (c.left + c.right) / 2 else x < (c.left + c.right) / 2) } } ?: return
+        snor.rad.removeView(v)
+        snor.rad.addView(v, til)
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
     }
 
     private fun kort(ikon: String, tittel: String) = ui.column(this, 2).apply {
@@ -1124,29 +1236,34 @@ class HjemActivity : Activity() {
         avgangskort.clear()
         vaerkort = null
         val hoyde = dp(if (lager.hoyWidget) 172 else 108)
-        if (lager.avganger) avganger.map { it.stopp }.distinct().forEach { stopp ->
-            val v = kort("bus", stopp)
-            v.setOnClickListener { alle.firstOrNull { it.pakke == "me.arnee.avganger" }?.let { apne(it, v) } }
-            avgangskort += stopp to v
-            heng(v, halv(), hoyde) { meny("Avganger", AVGANGER) }
-        }
-        if (lager.vaerkort) kort("cloud-sun", lager.sted.navn.substringBefore(",")).let { v ->
-            v.setOnClickListener { alle.firstOrNull { it.pakke == "me.arnee.vaer" }?.let { apne(it, v) } }
-            vaerkort = v
-            heng(v, halv(), hoyde) { meny("Været", VAER) }
-        }
-        val awm = AppWidgetManager.getInstance(this)
         val tetthet = resources.displayMetrics.density
-        for (id in lager.widgeter) {
-            val info = awm.getAppWidgetInfo(id) ?: continue
-            runCatching {
-                val b = if ("$id" in lager.hele) 2 * halv() + dp(WaddleTokens.SPACE_3) else halv()
-                val v = vert.createView(this, id, info) as WaddleWidget
-                v.setPadding(0, 0, 0, 0)
-                val bd = (b / tetthet).toInt() - 4
-                val hd = (hoyde / tetthet).toInt() - 4
-                v.updateAppWidgetSize(Bundle(), bd, hd, bd, hd)
-                heng(v, b, hoyde) { meny(info.loadLabel(packageManager), id) }
+        val awm = AppWidgetManager.getInstance(this)
+        val hele = lager.hele
+        fun bredde(n: String) = if (n in hele) 2 * halv() + dp(WaddleTokens.SPACE_3) else halv()
+        val stopp = if (lager.avganger) avganger.map { it.stopp }.distinct().filter { STOPP + it !in lager.nede } else emptyList()
+        val finnes = stopp.map { STOPP + it } + (if (lager.vaerkort) listOf(VAER) else emptyList()) + lager.widgeter.map { "$it" }
+        for (n in Rekke.ordne(lager.snor, finnes)) when {
+            n == VAER -> kort("cloud-sun", lager.sted.navn.substringBefore(",")).let { v ->
+                v.setOnClickListener { alle.firstOrNull { it.pakke == "${MINE}vaer" }?.let { apne(it, v) } }
+                vaerkort = v
+                heng(v, bredde(n), hoyde, n, "Været")
+            }
+            n.startsWith(STOPP) -> kort("bus", n.removePrefix(STOPP)).let { v ->
+                v.setOnClickListener { alle.firstOrNull { it.pakke == "${MINE}avganger" }?.let { apne(it, v) } }
+                avgangskort += n.removePrefix(STOPP) to v
+                heng(v, bredde(n), hoyde, n, n.removePrefix(STOPP))
+            }
+            else -> {
+                val id = n.toInt()
+                val info = awm.getAppWidgetInfo(id) ?: continue
+                runCatching {
+                    val v = vert.createView(this, id, info) as WaddleWidget
+                    v.setPadding(0, 0, 0, 0)
+                    val bd = (bredde(n) / tetthet).toInt() - 4
+                    val hd = (hoyde / tetthet).toInt() - 4
+                    v.updateAppWidgetSize(Bundle(), bd, hd, bd, hd)
+                    heng(v, bredde(n), hoyde, n, info.loadLabel(packageManager))
+                }
             }
         }
         if (snor.rad.childCount == 0) heng(ui.row(this).apply {
@@ -1154,34 +1271,33 @@ class HjemActivity : Activity() {
             addView(ui.icon(context, "plus"))
             addView(tekst("Heng opp en widget"))
             Deler.klikkbar(this) { startActivity(Intent(context, WidgetActivity::class.java)) }
-        }, dp(240), dp(72)) {}
+        }, dp(240), dp(72))
         visAvganger()
     }
 
-    private fun meny(navn: String, id: Int) {
-        val l = lager.widgeter
-        val i = l.indexOf(id)
+    private fun meny(navn: String, nokkel: String) {
+        val id = nokkel.toIntOrNull()
         val valg = ArrayList<Pair<String, () -> Unit>>()
-        fun bytt(liste: List<String>) = if ("$id" in liste) liste - "$id" else liste + "$id"
-        if (i >= 0) {
-            fun flytt(til: Int) {
-                lager.widgeter = (l - id).toMutableList().apply { add(til, id) }
-            }
-            valg += (if ("$id" in lager.hele) "Halv bredde" else "Hel bredde") to { lager.hele = bytt(lager.hele) }
-            valg += (if ("$id" in lager.egneFarger) "Bruk pingvinstil" else "Bruk appens stil") to { lager.egneFarger = bytt(lager.egneFarger) }
-            if (i > 0) valg += "Flytt til venstre" to { flytt(i - 1) }
-            if (i < l.size - 1) valg += "Flytt til høyre" to { flytt(i + 1) }
-        }
+        fun bytt(liste: List<String>) = if (nokkel in liste) liste - nokkel else liste + nokkel
+        valg += (if (nokkel in lager.hele) "Halv bredde" else "Hel bredde") to { lager.hele = bytt(lager.hele) }
+        if (id != null) valg += (if (nokkel in lager.egneFarger) "Bruk pingvinstil" else "Bruk appens stil") to { lager.egneFarger = bytt(lager.egneFarger) }
         valg += (if (lager.hoyWidget) "Lav snor" else "Høy snor") to { lager.hoyWidget = !lager.hoyWidget }
         valg += "Heng opp en ny" to { startActivity(Intent(this, WidgetActivity::class.java)) }
         valg += "Ta ned" to {
-            when (id) {
-                AVGANGER -> lager.avganger = false
-                VAER -> lager.vaerkort = false
+            when {
+                nokkel == VAER -> lager.vaerkort = false
+                id == null -> {
+                    lager.nede = lager.nede + nokkel
+                    if (avganger.all { STOPP + it.stopp in lager.nede }) {
+                        lager.avganger = false
+                        lager.nede = emptyList()
+                    }
+                }
                 else -> {
-                    lager.widgeter = l - id
-                    lager.hele = lager.hele - "$id"
-                    lager.egneFarger = lager.egneFarger - "$id"
+                    lager.widgeter = lager.widgeter - id
+                    lager.hele = lager.hele - nokkel
+                    lager.egneFarger = lager.egneFarger - nokkel
+                    lager.snor = lager.snor - nokkel
                     runCatching { vert.deleteAppWidgetId(id) }
                 }
             }
@@ -1209,8 +1325,9 @@ class HjemActivity : Activity() {
     }
 
     private companion object {
-        const val AVGANGER = -1
-        const val VAER = -2
+        const val STOPP = "stopp:"
+        const val MINE = "me.arnee."
+        const val VAER = "vaer"
         val NORSK: Locale = Locale.forLanguageTag("nb-NO")
         val KLOKKE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val DATO: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d. MMMM", NORSK)
