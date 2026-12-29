@@ -1,0 +1,101 @@
+package me.arnee.hjem
+
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.Intent
+import android.provider.Settings
+import android.widget.LinearLayout
+import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
+import me.arnee.felles.Deler
+
+class InnredActivity : Activity() {
+    private val lager by lazy { Lager(this) }
+    private var steder: List<Sted> = emptyList()
+    private var sokt = ""
+    private var melding = ""
+
+    override fun onResume() {
+        super.onResume()
+        vis()
+    }
+
+    private fun sok(t: String) {
+        if (t.isEmpty()) return
+        sokt = t
+        melding = "Søker …"
+        steder = emptyList()
+        vis()
+        Thread {
+            val r = runCatching { Met.sok(t) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                steder = r.getOrDefault(emptyList())
+                melding = if (r.isFailure) "Fikk ikke søkt. Sjekk nettet." else if (steder.isEmpty()) "Fant ingen steder som heter det." else ""
+                vis()
+            }
+        }.start()
+    }
+
+    private fun vis() {
+        val ui = WaddleUi
+        val k = this
+        val rolle = getSystemService(RoleManager::class.java)
+        val hjemme = rolle.isRoleHeld(RoleManager.ROLE_HOME)
+        ui.screen(k, ui.column(k, WaddleTokens.SPACE_6).apply {
+            addView(Deler.tittel(k, "Innred"))
+            addView(ui.box(k).apply {
+                addView(ui.text(k, "Hjemskjerm", WaddleTokens.TEXT_LG, bold = true))
+                addView(ui.text(k, if (hjemme) "Pingvinhjem er hjemskjermen din. Den gamle ligger der fortsatt." else "Hjem-bevegelsen går til den gamle hjemskjermen. Du kan bytte tilbake når som helst.", muted = true))
+                addView(ui.button(k, if (hjemme) "Bytt hjemskjerm" else "Gjør til hjemskjerm", primary = !hjemme) {
+                    if (!hjemme && rolle.isRoleAvailable(RoleManager.ROLE_HOME)) startActivityForResult(rolle.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) else startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                })
+            })
+            addView(ui.box(k).apply {
+                addView(ui.text(k, "Vær og sol", WaddleTokens.TEXT_LG, bold = true))
+                addView(ui.text(k, "Viser ${lager.sted.navn}. Været er fra MET Norge. Appen bruker ikke posisjonen din.", muted = true))
+                val felt = Deler.felt(k, "Sted").apply {
+                    setText(sokt)
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                    setOnEditorActionListener { _, _, _ ->
+                        sok(text.toString().trim())
+                        true
+                    }
+                }
+                addView(felt)
+                addView(ui.button(k, "Søk") { sok(felt.text.toString().trim()) })
+                if (melding.isNotEmpty()) addView(ui.text(k, melding, muted = true))
+                steder.forEach { s ->
+                    addView(Deler.klikkbar(ui.listRow(k, s.navn, iconName = "map-pin")) {
+                        lager.sted = s
+                        lager.vaerHentet = 0
+                        steder = emptyList()
+                        sokt = ""
+                        vis()
+                    })
+                }
+            })
+            addView(ui.box(k).apply {
+                addView(ui.text(k, "Snora", WaddleTokens.TEXT_LG, bold = true))
+                addView(ui.text(k, "Hold på en widget for å flytte den eller ta den ned.", muted = true))
+                addView(ui.button(k, "Heng opp en widget") { startActivity(Intent(k, WidgetActivity::class.java)) })
+                addView(Deler.verdi(k, "Neste avganger", if (lager.avganger) "På" else "Av") {
+                    lager.avganger = !lager.avganger
+                    vis()
+                })
+                addView(ui.text(k, "Viser de to første stoppene i Avganger.", WaddleTokens.TEXT_SM, muted = true))
+            })
+            addView(ui.box(k).apply {
+                addView(ui.text(k, "Finne apper", WaddleTokens.TEXT_LG, bold = true))
+                Modus.entries.forEach { m ->
+                    addView(Deler.klikkbar(ui.listRow(k, m.navn, m.hjelp, iconName = if (lager.modus == m) "check" else "minus")) {
+                        lager.modus = m
+                        vis()
+                    })
+                }
+                addView(ui.text(k, "Hold på en app for å flytte den. Dra den opp for å skjule den eller åpne appinfo, der du kan avinstallere.", muted = true))
+            })
+        })
+        Deler.tastatur(k)
+    }
+}

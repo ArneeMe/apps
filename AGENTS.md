@@ -42,6 +42,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
   - `kalkulator/` (heter Kalkulator): enkel og avansert modus. `Motor.kt` leser og regner ut stykket med `BigDecimal` og 34 siffer, og viser 12. Funksjoner som sinus går gjennom `Double` med 15. Prosent etter pluss og minus gjelder tallet foran, så 200+10% er 220. Trykk på svaret for brøk, heksadesimalt og binært. Historikken er de 100 siste.
   - `galleri/` (heter Galleri): bilder og video fra `MediaStore`. Se Galleri under.
   - `pdf/` (heter PDF): leser PDF-er med Androids `PdfRenderer`, uten tillatelser. `Sider.kt` tegner sidene i skjermbredde og det synlige utsnittet på nytt når du har zoomet. `Oppsett.kt` regner ut hvor sidene ligger. Mørke sider snur lysheten og beholder fargetonen. `Nylige.kt` husker 30 filer og plassen i dem, men bare når Android gir varig tilgang til fila. Ikke laget: søk, merking av tekst, lenker, skjema og filer med passord.
+  - `hjem/` (heter Pingvinhjem): hjemskjerm der pingvinen bor. Se Pingvinhjem under.
   - `nett/` (heter Nett): wifi-signalet, nettene rundt og enhetene på nettet. Se Nett under.
   - `butikk/`: installerer og oppdaterer appene fra releasen `siste`. Lista lagres i `apper.json` og vises med en gang ved oppstart mens ny hentes. Hjelp bak info-ikonet, Åpne-knapp for installerte apper, og apper som ikke er installert kan skjules (lagres på telefonen).
   - `apper.json`: listen over apper. CI bygger bare det som står her, og legger den på releasen med versjon og APK-navn, så Butikk vet hva som finnes. `ikon` er et ikon fra designsystemet og `farge` en ANSI-farge fra temaet. En app som bygges i et annet repo har `kilde` i stedet for `modul`: Butikk henter `<kilde>.apk` og leser versjonen fra `<kilde>.json`. CI legger slike apper i `andre.json` på releasen, ikke i `apper.json`, fordi eldre Butikk krever `versjon` på alle apper i `apper.json`. Waddle (mobilappen i ArneeMe/waddleos) ligger her slik.
@@ -234,6 +235,20 @@ Gjenstår:
 - Slett flytter til Androids papirkurv (`createTrashRequest`), og Android spør brukeren hver gang. Papirkurven ligger under Mapper.
 - `VisActivity` er alltid mørk. `Bla.kt` blar mellom bildene og holder bare naboene i minnet. `Foto.kt` dekoder ned til 3200 punkter, og `Film.kt` er bygd opp som spilleren i Kamera: bildet i full bredde, kontroller oppå, 10 sekunder fram og tilbake, spoling og fart.
 - Krever Android 11. Ikke prøvd på telefon ennå. Ikke laget: redigering, favoritter og søk.
+
+## Pingvinhjem
+
+- Skissen Arne godkjente ligger på claude.ai/artifact/YVCkk6HNp2GNQYMJkD4LYH. Klær og vær følger MET, og kan ikke velges.
+- Tillatelser: bare `INTERNET`, til været. Stedet velges under Innred. Appen bruker ikke posisjon, og har ikke varseltilgang.
+- `Scene.kt` tegner alt i et lite bilde, ett punkt per 3 dp, og `SceneFlate` skalerer det opp uten utjevning, 20 bilder i sekundet mens skjermen vises. Med strømsparing eller uten animasjoner står scenen stille.
+- Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
+- Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
+- Fire måter å finne apper på, i `Modus`: Dykk, Kant, Tegn og Ring. Arne prøver dem på telefonen, og når én er valgt, skal resten bort.
+- `Apper.kt` henter appene fra `LauncherApps`, også jobbprofil. Ikonene kommer fra `assets/ikoner.json`, som `hjem/ikoner.py` lager fra ikonpakken i designet og `apper.json`. Kjør den når en app kommer til. Apper uten eget ikon får sitt vanlige på en mørk plate.
+- `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
+- Widgeter er vanlige Android-widgeter i `AppWidgetHost`. Avganger er et eget kort: `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
+- Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
+- Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora, dra og slipp av widgeter.
 
 ## Ikke laget ennå
 

@@ -25,5 +25,10 @@
             android:name=".LeggTilActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <provider
+            android:name=".HjemProvider"
+            android:authorities="me.arnee.avganger.hjem"
+            android:exported="true" />
     </application>
 </manifest>

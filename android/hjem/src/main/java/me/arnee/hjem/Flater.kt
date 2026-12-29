@@ -1,0 +1,315 @@
+package me.arnee.hjem
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.sin
+import me.arnee.design.WaddleTokens
+import me.arnee.design.WaddleUi
+
+fun Context.dp(v: Int) = WaddleUi.dp(this, v)
+
+class SceneFlate(context: Context, private val fugl: List<String>) : View(context) {
+    private val ingen = Paint().apply { isFilterBitmap = false }
+    private val maal = Rect()
+    val punkt = maxOf(1, (3 * resources.displayMetrics.density).toInt())
+    var scene: Scene? = null
+        private set
+    var klargjor: (Scene) -> Unit = {}
+    var paaTikk: (Int) -> Unit = {}
+    private var gaar = false
+    private var teller = 0
+    private val tikk = object : Runnable {
+        override fun run() {
+            teller++
+            oppdater()
+            paaTikk(teller)
+            if (gaar) postDelayed(this, if (scene?.rolig == true) 1_000 else 50)
+        }
+    }
+
+    override fun onSizeChanged(b: Int, h: Int, gb: Int, gh: Int) {
+        if (b == 0 || h == 0) return
+        scene = Scene(fugl, (b + punkt - 1) / punkt, (h + punkt - 1) / punkt)
+        sjekkRo()
+        oppdater()
+    }
+
+    fun oppdater() {
+        val s = scene ?: return
+        klargjor(s)
+        s.tegn()
+        invalidate()
+    }
+
+    private fun sjekkRo() {
+        val uten = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        scene?.rolig = uten || context.getSystemService(PowerManager::class.java).isPowerSaveMode
+    }
+
+    fun start() {
+        sjekkRo()
+        gaar = true
+        removeCallbacks(tikk)
+        post(tikk)
+    }
+
+    fun stopp() {
+        gaar = false
+        removeCallbacks(tikk)
+    }
+
+    override fun onDraw(c: Canvas) {
+        val s = scene ?: return
+        maal.set(0, 0, s.bredde * punkt, s.hoyde * punkt)
+        c.drawBitmap(s.bilde, null, maal, ingen)
+    }
+}
+
+class Rot(context: Context) : FrameLayout(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var x0 = 0f
+    private var y0 = 0f
+    private var dykker = false
+    private var sperret = false
+    var sisteX = 0f
+        private set
+    var sisteY = 0f
+        private set
+    var drar: ((MotionEvent) -> Unit)? = null
+        set(v) {
+            field = v
+            if (v != null) {
+                val a = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, sisteX, sisteY, 0)
+                super.dispatchTouchEvent(a)
+                a.recycle()
+            }
+        }
+    var kanDykke: (Float, Float) -> Boolean = { _, _ -> false }
+    var dykk: (Float, Boolean) -> Unit = { _, _ -> }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        sisteX = e.x
+        sisteY = e.y
+        drar?.let {
+            it(e)
+            return true
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    private fun begynner(e: MotionEvent): Boolean {
+        if (sperret || dykker) return dykker
+        val dx = e.x - x0
+        val dy = e.y - y0
+        if (hypot(dx, dy) < slop) return false
+        if (dy < 0 && -dy > abs(dx) && kanDykke(x0, y0)) dykker = true else sperret = true
+        return dykker
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = e.x
+                y0 = e.y
+                dykker = false
+                sperret = false
+            }
+            MotionEvent.ACTION_MOVE -> return begynner(e)
+        }
+        return false
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (begynner(e)) dykk(y0 - e.y, false)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dykker) {
+                dykker = false
+                dykk(if (e.actionMasked == MotionEvent.ACTION_UP) y0 - e.y else 0f, true)
+            }
+        }
+        return true
+    }
+}
+
+class Hav(context: Context, private val opp: () -> Unit) : ScrollView(context) {
+    private var y0 = Float.NaN
+
+    init {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> y0 = if (scrollY == 0) e.rawY else Float.NaN
+            MotionEvent.ACTION_MOVE -> if (!y0.isNaN() && scrollY == 0 && e.rawY - y0 > context.dp(56)) {
+                y0 = Float.NaN
+                opp()
+            }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class Snor(context: Context) : HorizontalScrollView(context) {
+    private val maling = Paint()
+    var farge = 0
+        set(v) {
+            field = v
+            invalidate()
+        }
+    val rad = object : LinearLayout(context) {
+        override fun dispatchDraw(c: Canvas) {
+            val y = context.dp(6).toFloat()
+            maling.color = farge
+            c.drawRect(0f, y, maxOf(width, this@Snor.width).toFloat(), y + context.dp(WaddleTokens.BORDER_WIDTH), maling)
+            super.dispatchDraw(c)
+            maling.color = WaddleTokens.Dark.ACCENT
+            for (i in 0 until childCount) getChildAt(i).let { if (it.visibility == VISIBLE) (it.left + it.width / 2f).let { x -> c.drawRect(x - context.dp(3), 0f, x + context.dp(3), context.dp(20).toFloat(), maling) } }
+        }
+    }.apply {
+        setPadding(context.dp(20), context.dp(14), context.dp(8), context.dp(8))
+        clipToPadding = false
+        clipChildren = false
+    }
+
+    init {
+        isHorizontalScrollBarEnabled = false
+        clipChildren = false
+        isFillViewport = true
+        addView(rad)
+    }
+
+    fun svai(n: Int, vind: Int) {
+        for (i in 0 until rad.childCount) rad.getChildAt(i).apply {
+            pivotX = width / 2f
+            pivotY = 0f
+            rotation = (sin(n / 18.0 + i * 1.3) * minOf(4.0, .25 + vind * .18)).toFloat()
+        }
+    }
+}
+
+class Oppheng(context: Context, private val hold: () -> Unit) : FrameLayout(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var x0 = 0f
+    private var y0 = 0f
+    private var holdt = false
+    private val lang = Runnable {
+        holdt = true
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        hold()
+    }
+
+    private fun folg(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = e.x
+                y0 = e.y
+                holdt = false
+                postDelayed(lang, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> if (hypot(e.x - x0, e.y - y0) > slop) removeCallbacks(lang)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(lang)
+        }
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        folg(e)
+        return holdt
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_DOWN) folg(e)
+        return true
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class TegneFlate(context: Context, private val trykk: (Float, Float) -> Unit, private val begynt: () -> Unit, private val ferdig: (List<Strek>) -> Unit) : View(context) {
+    private val maling = Paint().apply { color = WaddleTokens.Dark.ACCENT }
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val streker = ArrayList<ArrayList<Pair<Float, Float>>>()
+    private var naa = ArrayList<Pair<Float, Float>>()
+    private val tolk = Runnable {
+        val s = streker.toList()
+        streker.clear()
+        invalidate()
+        ferdig(s)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                removeCallbacks(tolk)
+                naa = arrayListOf(e.x to e.y)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until e.historySize) naa += e.getHistoricalX(i) to e.getHistoricalY(i)
+                naa += e.x to e.y
+                if (streker.none { it === naa } && hypot(e.x - naa[0].first, e.y - naa[0].second) > slop) {
+                    streker += naa
+                    begynt()
+                }
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> if (streker.any { it === naa }) postDelayed(tolk, 650) else if (streker.isEmpty()) trykk(e.x, e.y) else postDelayed(tolk, 650)
+            MotionEvent.ACTION_CANCEL -> {
+                streker.clear()
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val rute = context.dp(3)
+        val r = rute * 2f
+        for (s in streker) for (i in s.indices) {
+            val (a, b) = s[i]
+            val (x, y) = s[maxOf(0, i - 1)]
+            val l = maxOf(1, (hypot(a - x, b - y) / rute).toInt())
+            for (k in 0 until l) {
+                val u = ((x + (a - x) * k / l) / rute).toInt() * rute.toFloat()
+                val v = ((y + (b - y) * k / l) / rute).toInt() * rute.toFloat()
+                c.drawRect(u - r, v - r, u + r, v + r, maling)
+            }
+        }
+    }
+}
+
+class KantFlate(context: Context) : View(context) {
+    private val maling = Paint()
+    var farge = 0
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    override fun onDraw(c: Canvas) {
+        maling.color = farge
+        val x = width / 2f
+        c.drawRect(x - context.dp(2), 0f, x + context.dp(2), height.toFloat(), maling)
+    }
+
+    override fun onLayout(endret: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
+    }
+}

@@ -1,0 +1,554 @@
+{
+ "InfinityLoop1309.NewPipeEnhanced": [
+  "clapperboard",
+  "#cd201f"
+ ],
+ "app.comaps.google": [
+  "map-solid",
+  "#3a8e3a"
+ ],
+ "app.organicmaps": [
+  "map",
+  "#006c35"
+ ],
+ "app.skrive": [
+  "pencil",
+  "#f2c94c"
+ ],
+ "app.zkpassport.zkpassport": [
+  "membercard",
+  "#6a6a65"
+ ],
+ "ch.protonmail.android": [
+  "mail",
+  "#6d4aff"
+ ],
+ "ch.protonvpn.android": [
+  "shield",
+  "#6d4aff"
+ ],
+ "ch.threema.app.libre": [
+  "message-reply",
+  "#05a63f"
+ ],
+ "com.Slack": [
+  "slack",
+  "#4a154b"
+ ],
+ "com.airbnb.android": [
+  "hotel-bed",
+  "#ff5a5f"
+ ],
+ "com.android.calculator2": [
+  "calculator",
+  "#ff9500"
+ ],
+ "com.android.contacts": [
+  "contact",
+  "#1a73e8"
+ ],
+ "com.android.deskclock": [
+  "alarm-clock",
+  "#5c6bc0"
+ ],
+ "com.android.dialer": [
+  "phone",
+  "#34a853"
+ ],
+ "com.android.documentsui": [
+  "folder",
+  "#f4b400"
+ ],
+ "com.android.settings": [
+  "settings-cog",
+  "#607d8b"
+ ],
+ "com.anthropic.claude": [
+  "sparkle",
+  "#d97757"
+ ],
+ "com.app.tgtg": [
+  "shopping-bag",
+  "#00615f"
+ ],
+ "com.azure.authenticator": [
+  "smartphone",
+  "#0078d4"
+ ],
+ "com.bang_olufsen.OneApp": [
+  "volume-1",
+  "#6a6a65"
+ ],
+ "com.blizzard.wtcg.hearthstone": [
+  "crown",
+  "#c8902e"
+ ],
+ "com.bowerswilkins.splice": [
+  "volume-2",
+  "#2f2f2f"
+ ],
+ "com.c4mprod.voiturelib": [
+  "car",
+  "#b01aa7"
+ ],
+ "com.costarastrology": [
+  "star",
+  "#f5f5f0"
+ ],
+ "com.discord": [
+  "discord",
+  "#5865f2"
+ ],
+ "com.disney.disneyplus": [
+  "castle",
+  "#113ccf"
+ ],
+ "com.drdropin": [
+  "cross",
+  "#00a88f"
+ ],
+ "com.easypick.main": [
+  "box",
+  "#ffcc00"
+ ],
+ "com.example.nattatid": [
+  "moon",
+  "#1b2340"
+ ],
+ "com.fps.camera": [
+  "webcam",
+  "#444444"
+ ],
+ "com.generalmagic.magicearth": [
+  "earth",
+  "#1e88e5"
+ ],
+ "com.google.android.gms": [
+  "gear",
+  "#4285f4"
+ ],
+ "com.google.android.youtube": [
+  "youtube-solid",
+  "#ff0000"
+ ],
+ "com.lenbrook.sovi.bluesound": [
+  "audio-waveform",
+  "#6a6a65"
+ ],
+ "com.netflix.mediaclient": [
+  "badge-hd",
+  "#e50914"
+ ],
+ "com.norwegian.travelassistant": [
+  "plane",
+  "#d81939"
+ ],
+ "com.onepassword.android": [
+  "key-solid",
+  "#0572ec"
+ ],
+ "com.pagerduty.android": [
+  "bell-ring",
+  "#06ac38"
+ ],
+ "com.saltosystems.justin": [
+  "door-closed",
+  "#2e9e4f"
+ ],
+ "com.snapchat.android": [
+  "smile",
+  "#fffc00"
+ ],
+ "com.songkick": [
+  "ticket",
+  "#f80046"
+ ],
+ "com.sonos.acr2": [
+  "airplay",
+  "#6a6a65"
+ ],
+ "com.soundboks.SOUNDBOKS": [
+  "volume-3",
+  "#ff5a1f"
+ ],
+ "com.spotify.music": [
+  "music",
+  "#1db954"
+ ],
+ "com.teliacompany.tsc": [
+  "phone-call",
+  "#990ae3"
+ ],
+ "com.termux": [
+  "terminal",
+  "#6a6a65"
+ ],
+ "com.termux.api": [
+  "plug",
+  "#4a4a4a"
+ ],
+ "com.vivaldi.browser": [
+  "globe",
+  "#ef3939"
+ ],
+ "com.vrem.wifianalyzer": [
+  "wifi",
+  "#00897b"
+ ],
+ "com.vsmartcard.acardemulator": [
+  "credit-card",
+  "#8d6e63"
+ ],
+ "com.wbd.stream": [
+  "monitor",
+  "#002be7"
+ ],
+ "de.csicar.ning": [
+  "signal",
+  "#26a69a"
+ ],
+ "de.syss.MifareClassicTool": [
+  "scan-barcode",
+  "#1565c0"
+ ],
+ "dev.xitee.sleeptimer": [
+  "hourglass",
+  "#3f51b5"
+ ],
+ "foundation.e.apps": [
+  "store",
+  "#0086ff"
+ ],
+ "foundation.e.blissweather": [
+  "cloud-sun",
+  "#ffb300"
+ ],
+ "foundation.e.browser": [
+  "compass",
+  "#f57c00"
+ ],
+ "foundation.e.calendar": [
+  "calendar",
+  "#e53935"
+ ],
+ "foundation.e.camera": [
+  "camera",
+  "#616161"
+ ],
+ "foundation.e.mail": [
+  "inbox",
+  "#1e88e5"
+ ],
+ "foundation.e.message": [
+  "message",
+  "#43a047"
+ ],
+ "foundation.e.notes": [
+  "notes",
+  "#fdd835"
+ ],
+ "foundation.e.pdfviewer": [
+  "file-text",
+  "#d32f2f"
+ ],
+ "foundation.e.tasks": [
+  "bulletlist",
+  "#7cb342"
+ ],
+ "foundation.e.webapk_murenaio": [
+  "cloud",
+  "#f05a28"
+ ],
+ "fun.firstplayer": [
+  "gamepad",
+  "#8e24aa"
+ ],
+ "io.heckel.ntfy": [
+  "bell",
+  "#338574"
+ ],
+ "io.voiapp.voi": [
+  "scooter",
+  "#f26961"
+ ],
+ "jp.nonbili.noutube": [
+  "play",
+  "#b71c1c"
+ ],
+ "me.arnee.attester": [
+  "file-text",
+  "#8fae6a"
+ ],
+ "me.arnee.avganger": [
+  "bus",
+  "#d9644a"
+ ],
+ "me.arnee.butikk": [
+  "store",
+  "#e8806a"
+ ],
+ "me.arnee.chat": [
+  "robot-face",
+  "#b7949f"
+ ],
+ "me.arnee.digipost": [
+  "mailbox",
+  "#d9644a"
+ ],
+ "me.arnee.flo": [
+  "wind",
+  "#a3b4c2"
+ ],
+ "me.arnee.galleri": [
+  "images",
+  "#b7949f"
+ ],
+ "me.arnee.hjem": [
+  "home",
+  "#8eaba6"
+ ],
+ "me.arnee.hoyttalere": [
+  "volume-3",
+  "#a6bfbb"
+ ],
+ "me.arnee.kalkulator": [
+  "calculator",
+  "#a3b4c2"
+ ],
+ "me.arnee.kamera": [
+  "webcam",
+  "#f0a040"
+ ],
+ "me.arnee.koder": [
+  "key-solid",
+  "#a8c483"
+ ],
+ "me.arnee.logg": [
+  "mic",
+  "#8a9fb0"
+ ],
+ "me.arnee.nett": [
+  "wifi",
+  "#f0a040"
+ ],
+ "me.arnee.notater": [
+  "notes",
+  "#f0a040"
+ ],
+ "me.arnee.pass": [
+  "membercard",
+  "#a8c483"
+ ],
+ "me.arnee.pc": [
+  "power",
+  "#e8806a"
+ ],
+ "me.arnee.pdf": [
+  "book-open",
+  "#e8806a"
+ ],
+ "me.arnee.propper": [
+  "headphone",
+  "#8eaba6"
+ ],
+ "me.arnee.sms": [
+  "message",
+  "#8fae6a"
+ ],
+ "me.arnee.sovn": [
+  "hourglass",
+  "#b7949f"
+ ],
+ "me.arnee.stille": [
+  "volume-x",
+  "#a3b4c2"
+ ],
+ "me.arnee.tall": [
+  "calculator",
+  "#c9aab4"
+ ],
+ "me.arnee.telefon": [
+  "phone",
+  "#8fae6a"
+ ],
+ "me.arnee.tur": [
+  "map",
+  "#a6bfbb"
+ ],
+ "me.arnee.utklipp": [
+  "clipboard",
+  "#8eaba6"
+ ],
+ "me.arnee.vaer": [
+  "cloud-sun",
+  "#f5b866"
+ ],
+ "me.arnee.verktoy": [
+  "moon",
+  "#8a9fb0"
+ ],
+ "me.arnee.waddle": [
+  "message",
+  "#c9aab4"
+ ],
+ "me.lucky.sentry": [
+  "eye",
+  "#455a64"
+ ],
+ "me.proton.android.calendar": [
+  "calendar-2",
+  "#6d4aff"
+ ],
+ "me.proton.android.drive": [
+  "cloud-server",
+  "#6d4aff"
+ ],
+ "me.proton.android.lumo": [
+  "robot-face",
+  "#6d4aff"
+ ],
+ "net.osmand.plus": [
+  "compass-solid",
+  "#ff8800"
+ ],
+ "no.app.aett": [
+  "tree",
+  "#2e7d32"
+ ],
+ "no.bouvet.nrkut": [
+  "tent",
+  "#0b5ed7"
+ ],
+ "no.digipost.android": [
+  "mailbox",
+  "#e2412c"
+ ],
+ "no.entur": [
+  "map-pin",
+  "#181c56"
+ ],
+ "no.finn.android": [
+  "shopping-cart",
+  "#0063fb"
+ ],
+ "no.flytoget.flytoget": [
+  "train",
+  "#9aa0a6"
+ ],
+ "no.giantleap.parko.qpark": [
+  "parking",
+  "#fdc300"
+ ],
+ "no.handelsbanken.mobilbank.android": [
+  "banknote",
+  "#005ea8"
+ ],
+ "no.hyre.demand": [
+  "truck",
+  "#0b5d4b"
+ ],
+ "no.nkgs.webatlas.android.munmed": [
+  "map-pin-home",
+  "#00509e"
+ ],
+ "no.nrk.mobil.app": [
+  "text-align-justify-box",
+  "#0b5ed7"
+ ],
+ "no.nrk.mobil.radio": [
+  "radio",
+  "#0b5ed7"
+ ],
+ "no.nrk.tv": [
+  "tv",
+  "#0b5ed7"
+ ],
+ "no.oslokommune.parkeringsapp": [
+  "building",
+  "#2a2859"
+ ],
+ "no.posten.sporing.controller": [
+  "package",
+  "#e32d22"
+ ],
+ "no.ruter.reise": [
+  "bus",
+  "#e60000"
+ ],
+ "no.telia.bedriftsnett": [
+  "phone-outgoing",
+  "#990ae3"
+ ],
+ "no.tv2.sumo": [
+  "video",
+  "#e4002b"
+ ],
+ "no.urbaninfrastructure.bysykkel": [
+  "bike",
+  "#2054c9"
+ ],
+ "no.vipps.bankid": [
+  "lock",
+  "#39134c"
+ ],
+ "notion.id": [
+  "notebook",
+  "#6a6a65"
+ ],
+ "org.futo.inputmethod.latin.playstore": [
+  "keyboard",
+  "#9e9e9e"
+ ],
+ "org.lichess.mobileV2": [
+  "chess",
+  "#b58863"
+ ],
+ "org.lineageos.glimpse": [
+  "images",
+  "#167c80"
+ ],
+ "org.lineageos.recorder": [
+  "mic",
+  "#c62828"
+ ],
+ "org.lineageos.twelve": [
+  "headphone",
+  "#ef6c00"
+ ],
+ "org.mozilla.firefox": [
+  "fire",
+  "#ff7139"
+ ],
+ "org.mozilla.focus": [
+  "eye-off",
+  "#9059ff"
+ ],
+ "org.schabi.newpipe": [
+  "youtube",
+  "#cd201f"
+ ],
+ "org.sufficientlysecure.keychain": [
+  "key",
+  "#689f38"
+ ],
+ "org.thoughtcrime.securesms": [
+  "message-text",
+  "#3a76f0"
+ ],
+ "proton.android.authenticator": [
+  "clock",
+  "#6d4aff"
+ ],
+ "proton.android.pass": [
+  "wallet",
+  "#6d4aff"
+ ],
+ "tv.twitch.android.app": [
+  "joystick",
+  "#9146ff"
+ ],
+ "us.spotco.maps": [
+  "directions",
+  "#558b2f"
+ ]
+}

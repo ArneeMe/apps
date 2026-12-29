@@ -1,0 +1,85 @@
+package me.arnee.hjem
+
+import android.content.Context
+import kotlin.math.abs
+import kotlin.math.min
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Modus(val navn: String, val hjelp: String) {
+    DYKK("Dykk", "Sveip opp, så dykker vi."),
+    KANT("Kant", "Dra tommelen langs høyre kant."),
+    TEGN("Tegn", "Tegn en stor bokstav på himmelen."),
+    RING("Ring", "Hold på meg."),
+}
+
+class Lager(k: Context) {
+    private val p = k.applicationContext.getSharedPreferences("hjem", Context.MODE_PRIVATE)
+
+    private fun liste(n: String): List<String>? = p.getString(n, null)?.let { t -> JSONArray(t).let { a -> List(a.length()) { a.getString(it) } } }
+    private fun sett(n: String, l: List<String>) = p.edit().putString(n, JSONArray(l).toString()).apply()
+
+    var hjem: List<String>?
+        get() = liste("hjem")
+        set(v) = sett("hjem", v.orEmpty())
+    var skjult: List<String>
+        get() = liste("skjult").orEmpty()
+        set(v) = sett("skjult", v)
+    var widgeter: List<Int>
+        get() = liste("widgeter").orEmpty().map { it.toInt() }
+        set(v) = sett("widgeter", v.map { it.toString() })
+    var avganger: Boolean
+        get() = p.getBoolean("avganger", true)
+        set(v) = p.edit().putBoolean("avganger", v).apply()
+    var modus: Modus
+        get() = Modus.entries.firstOrNull { it.name == p.getString("modus", null) } ?: Modus.DYKK
+        set(v) = p.edit().putString("modus", v.name).apply()
+    var sted: Sted
+        get() = p.getString("sted", null)?.split("|")?.takeIf { it.size == 3 }?.let { Sted(it[0], it[1].toDouble(), it[2].toDouble()) } ?: Met.OSLO
+        set(v) = p.edit().putString("sted", "${v.navn.replace("|", " ")}|${v.lat}|${v.lon}").apply()
+    var vaerHentet: Long
+        get() = p.getLong("vaerHentet", 0)
+        set(v) = p.edit().putLong("vaerHentet", v).apply()
+    var hoyWidget: Boolean
+        get() = p.getBoolean("hoyWidget", false)
+        set(v) = p.edit().putBoolean("hoyWidget", v).apply()
+
+    val bruk = Bruk.fra(p.getString("bruk", null))
+
+    fun apnet(nokkel: String, time: Int) {
+        bruk.apnet(nokkel, time)
+        p.edit().putString("bruk", bruk.til()).apply()
+    }
+
+    fun krasj() {
+        val na = System.currentTimeMillis()
+        val ny = liste("krasj").orEmpty().map { it.toLong() }.filter { na - it < 60_000 } + na
+        p.edit().putString("krasj", JSONArray(ny.map { it.toString() }).toString()).commit()
+    }
+
+    fun ustabil() = liste("krasj").orEmpty().count { System.currentTimeMillis() - it.toLong() < 60_000 } >= 2
+
+    fun glemKrasj() = p.edit().remove("krasj").apply()
+}
+
+class Bruk(private val teller: MutableMap<String, DoubleArray> = HashMap()) {
+    fun apnet(nokkel: String, time: Int) {
+        teller.values.forEach { t -> for (i in t.indices) t[i] *= 0.995 }
+        teller.getOrPut(nokkel) { DoubleArray(24) }[time] += 1.0
+    }
+
+    fun mest(antall: Int) = teller.entries.sortedByDescending { it.value.sum() }.take(antall).map { it.key }
+
+    fun trolig(time: Int, antall: Int) = teller.entries.sortedByDescending { (_, t) ->
+        t.indices.sumOf { h -> val av = min(abs(h - time), 24 - abs(h - time)); t[h] * if (av <= 1) 1.0 else if (av == 2) 0.5 else 0.1 }
+    }.take(antall).map { it.key }
+
+    fun til() = JSONObject().apply { teller.forEach { (n, t) -> put(n, JSONArray(t.map { Math.round(it * 1000) / 1000.0 })) } }.toString()
+
+    companion object {
+        fun fra(t: String?) = Bruk(runCatching {
+            val j = JSONObject(t!!)
+            j.keys().asSequence().associateWith { n -> j.getJSONArray(n).let { a -> DoubleArray(24) { a.getDouble(it) } } }.toMutableMap()
+        }.getOrDefault(HashMap()))
+    }
+}
