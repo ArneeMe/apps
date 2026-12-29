@@ -4,6 +4,13 @@ on:
   push:
     paths: ["emulator/**", ".github/workflows/emulator.yml"]
   workflow_dispatch:
+    inputs:
+      manus:
+        description: Fil i emulator/
+        default: manus.txt
+      bygg:
+        description: Moduler som bygges fra grenen i stedet for å hentes fra Butikk, med mellomrom
+        default: ""
 
 permissions:
   contents: write
@@ -13,9 +20,13 @@ jobs:
   kjor:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      MANUS: ${{ inputs.manus || 'manus.txt' }}
+      BYGG: ${{ inputs.bygg }}
     steps:
       - uses: actions/checkout@v5
       - name: Vent på app-bygget for samme commit
+        if: env.BYGG == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -32,6 +43,19 @@ jobs:
       - name: Installer SDK for testforespørsel
         working-directory: zkp
         run: npm ci --no-audit --no-fund
+      - uses: actions/setup-java@v5
+        if: env.BYGG != ''
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Bygg fra grenen
+        if: env.BYGG != ''
+        working-directory: android
+        run: |
+          keytool -genkeypair -keystore /tmp/prove.jks -storepass proveprove -keypass proveprove -alias prove -keyalg RSA -validity 30 -dname CN=prove
+          export NOKKEL_FIL=/tmp/prove.jks NOKKEL_PASSORD=proveprove NOKKEL_ALIAS=prove
+          mkdir -p ../bygg
+          for m in $BYGG; do ./gradlew -q ":$m:assembleRelease" && cp "$m"/build/outputs/apk/release/*.apk "../bygg/$m.apk"; done
       - name: Slå på KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -47,7 +71,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p ut && (node emulator/foresporsel.mjs ut & echo $! > /tmp/f.pid) && (node emulator/ollama.mjs & echo $! > /tmp/o.pid) && AV_OPPSETT=/tmp/av python3 pc/av.py oppsett hemmelig123 && (AV_OPPSETT=/tmp/av AV_PROV=1 python3 -u pc/av.py > ut/av.txt 2>&1 & echo $! > /tmp/a.pid) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut ; kill $(cat /tmp/f.pid /tmp/o.pid /tmp/a.pid) ; sleep 30
+          script: if [ "$MANUS" = manus.txt ]; then mkdir -p ut && (node emulator/foresporsel.mjs ut & echo $! > /tmp/f.pid) && (node emulator/ollama.mjs & echo $! > /tmp/o.pid) && AV_OPPSETT=/tmp/av python3 pc/av.py oppsett hemmelig123 && (AV_OPPSETT=/tmp/av AV_PROV=1 python3 -u pc/av.py > ut/av.txt 2>&1 & echo $! > /tmp/a.pid) && bash emulator/forbered.sh && python3 emulator/kjor.py emulator/manus.txt ut ; kill $(cat /tmp/f.pid /tmp/o.pid /tmp/a.pid) ; sleep 30; else mkdir -p ut && bash emulator/forbered.sh && python3 emulator/kjor.py "emulator/$MANUS" ut; fi
       - name: Last opp
         if: always()
         env:

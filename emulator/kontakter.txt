@@ -1,0 +1,94 @@
+apne me.arnee.kontakter
+vent 4
+bilde 01-tom
+trykk Rydd, eksporter og importer
+vent 3
+bilde 02-flytt
+trykk Velg fil
+vent 4
+bilde 03-velger
+trykk prove.vcf
+vent 5
+bilde 04-funnet
+trykk Importer 44 kontakter
+ventpa lagt til 40
+bilde 05-importert
+kjor content query --uri content://com.android.contacts/data --projection raw_contact_id:mimetype:data1:data2:data3:data4:data7:data9 --where "raw_contact_id<5"
+kjor content query --uri content://com.android.contacts/raw_contacts --projection _id:account_name:account_type:starred:display_name --where "_id<5"
+trykk Lagre som fil
+vent 5
+bilde 06-lagre
+trykk Save
+vent 6
+bilde 07-lagret
+kjor ls -la /sdcard/Download
+trykk Se gjennom
+vent 3
+bilde 08-duplikater
+trykk Slå sammen
+vent 4
+bilde 09-sammen
+kjor content query --uri content://com.android.contacts/raw_contacts --projection _id:contact_id --where "_id<5"
+trykk Lukk
+vent 2
+trykk Lukk
+vent 3
+bilde 10-liste
+trykk Kari Nordmann
+vent 4
+bilde 11-kontakt
+trykk Rediger
+vent 4
+bilde 12-rediger
+trykk Etternavn
+vent 1
+skriv Berg
+trykk Legg til nummer
+vent 2
+skriv 55555555
+vent 1
+bilde 13-skrevet
+kjor input keyevent 111
+vent 1
+trykk Lagre
+vent 5
+bilde 14-endret
+kjor content query --uri content://com.android.contacts/data --projection _id:raw_contact_id:mimetype:data1:data2:data3:data4:data5 --where "raw_contact_id<3"
+trykk Skill de 2 fra hverandre
+vent 2
+bilde 15-skill
+trykk Skill
+vent 4
+bilde 16-delt
+kjor am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name Per -e phone 47999999
+vent 4
+bilde 17-ny
+trykk Lagre
+vent 5
+bilde 18-lagret-ny
+trykk Slett kontakten
+vent 2
+trykk Slett
+vent 4
+bilde 19-slettet
+kjor am start -a android.intent.action.PICK -t vnd.android.cursor.dir/phone_v2
+vent 4
+bilde 20-velg-nummer
+tilbake
+vent 1
+apne me.arnee.telefon
+vent 3
+trykk Kontakter
+vent 2
+bilde 21-telefon
+kjor content delete --uri content://com.android.contacts/raw_contacts
+vent 3
+apne me.arnee.kontakter
+vent 3
+kjor content query --uri content://com.android.contacts/contacts --projection _id
+trykk Rydd, eksporter og importer
+vent 3
+trykk Velg fil
+vent 4
+bilde 22-velger
+struktur
