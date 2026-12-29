@@ -256,7 +256,7 @@ Gjenstår:
 - Skissen Arne godkjente ligger på claude.ai/artifact/YVCkk6HNp2GNQYMJkD4LYH. Klær og vær følger MET, og kan ikke velges.
 - Tillatelser: bare `INTERNET`, til været. Stedet velges under Innred. Appen bruker ikke posisjon, og har ikke varseltilgang.
 - `Scene.kt` tegner alt i et lite bilde, ett punkt per 3 dp, og `SceneFlate` skalerer det opp uten utjevning, 20 bilder i sekundet mens skjermen vises. Med strømsparing eller uten animasjoner står scenen stille.
-- Dykket er en funksjon av hvor langt ned du er (`stup` og `settDyp`), så det følger fingeren begge veier. Bare tikket hvert 50. ms flytter vær og bølger.
+- Dykket er en funksjon av framdriften (`stupet` og `settDyp`), og `Scene.kamera` gjør den om til hvor langt ned bildet er. Fingeren styrer bare satsen. Etter 88 dp går resten av seg selv på ett sekund, så hoppet alltid synes. Ingen visning må gå mellom `GONE` og synlig underveis, for da legges hele skjermen ut på nytt og det hakker. Verden, havet og figurene ligger i ferdige bilder, og en egen tråd varmer opp tegningen ved oppstart. Bare tikket hvert 50. ms flytter vær og bølger.
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
 - Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
@@ -271,6 +271,7 @@ Gjenstår:
 - `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
 - Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` går gjennom visningene i dem og styler hver for seg: mørk bakgrunn, vår skrift, lyse ikoner. Bilder med mange farger, som cover og logoer, røres ikke. Ikke legg et fargefilter over hele widgeten, det ødelegger bildene. Brukeren kan slå det av per widget.
 - Alt på snora kan flyttes med hold og dra. `Lager.snor` er rekkefølgen, med nøklene `stopp:<navn>`, `vaer` og widget-ID. `Rekke` holder på plassen til kort som er borte for en stund.
+- Spotify viser bare cover og logo i halv bredde, så `medSpiller` legger egne knapper over logoen. De sender medietaster, som ikke krever tillatelse, og går til appen som sist spilte.
 - Avganger og Været framover er egne kort. `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
 - Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
 - Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora.

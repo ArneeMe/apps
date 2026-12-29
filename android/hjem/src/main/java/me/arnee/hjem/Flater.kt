@@ -48,6 +48,18 @@ class SceneFlate(context: Context, private val fugl: List<String>) : View(contex
         scene = Scene(fugl, (b + punkt - 1) / punkt, h / punkt)
         sjekkRo()
         oppdater()
+        val bredde = scene!!.bredde
+        val flate = h / punkt
+        Thread {
+            val prove = Scene(fugl, bredde, flate)
+            for (i in 0..160) {
+                prove.stup = if (i < 90) i / 90f else 0f
+                prove.dyp = (Scene.kamera(prove.stup) * flate).toInt()
+                prove.side = if (i < 90) 0 else (i - 90) * bredde / 70
+                prove.vaer = Vaer(Slag.entries[i % Slag.entries.size], 0, 5)
+                prove.tegn(i % 3 == 0)
+            }
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     fun oppdater(steg: Boolean = false) {
@@ -125,6 +137,11 @@ class Rot(context: Context) : FrameLayout(context) {
             return it.dispatchTouchEvent(e)
         }
         return super.dispatchTouchEvent(e)
+    }
+
+    fun slipp() {
+        retning = 0
+        sperret = true
     }
 
     private fun begynner(e: MotionEvent): Boolean {

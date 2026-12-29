@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
@@ -22,6 +23,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -118,6 +120,9 @@ class HjemActivity : Activity() {
     private var treff: List<App> = emptyList()
     private val avgangskort = ArrayList<Pair<String, LinearLayout>>()
     private var vaerkort: LinearLayout? = null
+    private val spilleknapper = ArrayList<ImageView>()
+    private var spiller: Boolean? = null
+    private var trykketSpill = 0L
 
     private val pakker = object : LauncherApps.Callback() {
         override fun onPackageRemoved(p: String?, u: UserHandle?) = lastApper()
@@ -254,7 +259,8 @@ class HjemActivity : Activity() {
                 s.tid = naa()
                 s.sol = Sol.hoyde(s.tid, sted.lat, sted.lon)
                 s.vaer = Met.ved(varsel, s.tid)
-                s.dyp = (dyp / punkt).toInt()
+                s.stup = (dyp / maxOf(1, rot.height)).coerceIn(0f, 1f)
+                s.dyp = (Scene.kamera(s.stup) * rot.height / punkt).toInt()
                 s.side = if (side >= rot.width && side > 0) s.bredde else (side / punkt).toInt()
                 s.rull = (if (side > 0) verk.scrollY else hav.scrollY) / punkt
             }
@@ -265,7 +271,7 @@ class HjemActivity : Activity() {
                     if (na - hentet > 30 * 60_000) hentVaer()
                     if (na - sistAvgang > 60_000) hentAvganger()
                 }
-                if (this.scene?.rolig == false && drag == null && !flytterKort) snor.svai(n, this.scene!!.vaer.vind)
+                if (this.scene?.rolig == false && ledig() && !flytterKort) snor.svai(n, this.scene!!.vaer.vind)
             }
         }
         klokke = tekst("", fet = true).apply {
@@ -349,7 +355,8 @@ class HjemActivity : Activity() {
         havInnhold = ui.column(k, WaddleTokens.SPACE_3)
         hav = Hav(k) { dykk(false) }.apply {
             addView(havInnhold)
-            visibility = View.INVISIBLE
+            translationY = resources.displayMetrics.heightPixels * 2f
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         verkInnhold = ui.column(k, WaddleTokens.SPACE_3)
         verk = Verksted(k) { d, fart -> if (fart == null) settSide((rot.width - d).coerceIn(0f, rot.width.toFloat())) else gaTilSiden(if (abs(fart) > dp(500)) fart < 0 else d < dp(72), -fart) }.apply {
@@ -357,8 +364,8 @@ class HjemActivity : Activity() {
             visibility = View.INVISIBLE
             setOnScrollChangeListener { _, _, _, _, _ -> statuslinje() }
         }
-        verkKnapper = LinearLayout(k).apply { visibility = View.GONE }
-        opp = ui.button(k, "Opp igjen") { dykk(false) }.apply { visibility = View.GONE }
+        verkKnapper = LinearLayout(k).apply { visibility = View.INVISIBLE }
+        opp = ui.button(k, "Opp igjen") { dykk(false) }.apply { visibility = View.INVISIBLE }
         fjern = LinearLayout(k).apply { visibility = View.GONE }
         skygge = ImageView(k).apply { visibility = View.GONE }
         byggFinn()
@@ -394,7 +401,11 @@ class HjemActivity : Activity() {
                 begynn()
                 hav.scrollTo(0, 0)
             }
-            if (fart != null) dykk(if (abs(fart) > dp(500)) fart > 0 else d > dp(64), fart * 1.6f) else settDyp((d * 1.6f).coerceIn(1f, rot.height.toFloat()))
+            if (fart != null) dykk(if (abs(fart) > dp(500)) fart > 0 else d > dp(56))
+            else if (d > dp(88)) {
+                rot.slipp()
+                dykk(true)
+            } else settDyp((rot.height * Scene.SATS * d / dp(88)).coerceAtLeast(1f))
         }
         rot.side = { d, fart ->
             if (side == 0f) {
@@ -490,6 +501,7 @@ class HjemActivity : Activity() {
             statuslinje()
         }
         visAvganger()
+        if (spilleknapper.isNotEmpty() && System.currentTimeMillis() - trykketSpill > 2_500) visSpill()
     }
 
     private fun statuslinje() {
@@ -503,7 +515,7 @@ class HjemActivity : Activity() {
     private val tystSenere = Runnable { tyst() }
 
     private fun tyst() {
-        boble.visibility = View.GONE
+        if (boble.visibility == View.VISIBLE) boble.visibility = View.INVISIBLE
     }
 
     private fun si(t: String, ms: Long = 3_500) {
@@ -578,25 +590,27 @@ class HjemActivity : Activity() {
         statuslinje()
         val h = maxOf(1f, rot.height.toFloat())
         val p = v / h
-        val oppe = (1 - p / .28f).coerceIn(0f, 1f)
-        for (f in listOf(lag, fugl, kant)) f.translationY = -v
+        val kamera = Scene.kamera(p) * h
+        val oppe = (1 - (p - Scene.SATS / 2) / .2f).coerceIn(0f, 1f)
+        for (f in listOf(lag, fugl, kant)) f.translationY = -kamera
         lag.alpha = if (v > 0) oppe * fraAlfa else 1f
         kant.alpha = oppe
         innredKnapp.alpha = oppe
         innredKnapp.visibility = if (oppe > 0) View.VISIBLE else View.INVISIBLE
-        hav.translationY = h - v
-        hav.visibility = if (v > 0) View.VISIBLE else View.INVISIBLE
+        hav.translationY = if (v > 0) h - kamera else resources.displayMetrics.heightPixels * 2f
+        hav.importantForAccessibility = if (v > 0) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         for (i in 0 until havInnhold.childCount) havInnhold.getChildAt(i).run {
             val n = minOf(i, 9)
-            alpha = ((p - .42f - n * .035f) / .25f).coerceIn(0f, 1f)
-            translationY = (1 - p) * (1 - p) * dp(60) * n
+            val t = ((p - .55f - n * .022f) / .28f).coerceIn(0f, 1f)
+            alpha = t
+            translationY = (1 - t) * (1 - t) * dp(44)
         }
-        val nede = ((p - .8f) / .2f).coerceIn(0f, 1f)
-        opp.visibility = if (nede > 0) View.VISIBLE else View.GONE
+        val nede = ((p - .82f) / .18f).coerceIn(0f, 1f)
+        opp.visibility = if (nede > 0) View.VISIBLE else View.INVISIBLE
         opp.alpha = nede
         opp.translationY = (1 - nede) * dp(40)
-        scene.rest = (v % scene.punkt).toInt()
-        if (v > 0 || scene.scene?.dyp != 0) scene.oppdater()
+        scene.rest = (kamera % scene.punkt).toInt()
+        if (v > 0 || scene.scene?.stup != 0f) scene.oppdater()
     }
 
     private fun settSide(v: Float) {
@@ -616,7 +630,7 @@ class HjemActivity : Activity() {
         verk.visibility = if (v > 0) View.VISIBLE else View.INVISIBLE
         for (i in 0 until verkInnhold.childCount) verkInnhold.getChildAt(i).translationX = (1 - p) * dp(36) * minOf(i, 9)
         val framme = ((p - .7f) / .3f).coerceIn(0f, 1f)
-        verkKnapper.visibility = if (framme > 0) View.VISIBLE else View.GONE
+        verkKnapper.visibility = if (framme > 0) View.VISIBLE else View.INVISIBLE
         verkKnapper.alpha = framme
         verkKnapper.translationY = (1 - framme) * dp(40)
         scene.oppdater()
@@ -624,7 +638,18 @@ class HjemActivity : Activity() {
 
     private fun gaTilSiden(inn: Boolean, fart: Float = 0f) = gli(side, if (inn) rot.width.toFloat() else 0f, rot.width.toFloat(), fart) { settSide(it) }
 
-    private fun dykk(ned: Boolean, fart: Float = 0f) = gli(dyp, if (ned) rot.height.toFloat() else 0f, rot.height.toFloat(), fart) { settDyp(it) }
+    private fun dykk(ned: Boolean) {
+        animasjon?.cancel()
+        val h = rot.height.toFloat()
+        val til = if (ned) h else 0f
+        if (dyp == til || h == 0f) return
+        animasjon = ValueAnimator.ofFloat(dyp, til).apply {
+            duration = ((if (ned) 1_000 else 620) * abs(til - dyp) / h).toLong().coerceAtLeast(120)
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { settDyp(it.animatedValue as Float) }
+            start()
+        }
+    }
 
     private fun gli(fra: Float, til: Float, hele: Float, fart: Float, sett: (Float) -> Unit) {
         animasjon?.cancel()
@@ -880,6 +905,7 @@ class HjemActivity : Activity() {
     }
 
     private fun appknapp(a: App, stor: Boolean = false) = LinearLayout(this).apply {
+        forceHasOverlappingRendering(false)
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         tag = a
@@ -905,6 +931,7 @@ class HjemActivity : Activity() {
     }
 
     private fun knapperad(l: List<App>, stor: Boolean = false) = LinearLayout(this).apply {
+        forceHasOverlappingRendering(false)
         l.forEach { addView(appknapp(it, stor), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
         repeat(4 - l.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
     }
@@ -1193,6 +1220,43 @@ class HjemActivity : Activity() {
         snor.rad.addView(ramme, LinearLayout.LayoutParams(b, h).apply { marginEnd = dp(WaddleTokens.SPACE_3) })
     }
 
+    private fun medSpiller(v: View) = FrameLayout(this).apply {
+        addView(v, ramme(h = MATCH_PARENT))
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            setBackgroundColor(WaddleTokens.Dark.BG)
+            isClickable = true
+            addView(ikonknapp("play", "Spill") { spill() }.also {
+                it.background = ui.outline(context, WaddleTokens.Dark.ACCENT, WaddleTokens.Dark.ACCENT)
+                spilleknapper += it
+            })
+            addView(ikonknapp("chevron-right", "Neste") { mediatast(KeyEvent.KEYCODE_MEDIA_NEXT) })
+        }, ramme(dp(100), MATCH_PARENT, Gravity.END))
+        spiller = null
+        visSpill()
+    }
+
+    private fun mediatast(kode: Int) = getSystemService(AudioManager::class.java).run {
+        dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, kode))
+        dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, kode))
+    }
+
+    private fun spill() {
+        mediatast(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        trykketSpill = System.currentTimeMillis()
+        visSpill(spiller != true)
+    }
+
+    private fun visSpill(naa: Boolean = getSystemService(AudioManager::class.java).isMusicActive) {
+        if (naa == spiller) return
+        spiller = naa
+        for (b in spilleknapper) {
+            b.setImageDrawable(getDrawable(if (naa) R.drawable.ic_pause else R.drawable.ic_play)?.mutate()?.apply { setTint(WaddleTokens.Dark.ON_ACCENT) })
+            b.imageTintList = null
+            b.contentDescription = if (naa) "Pause" else "Spill"
+        }
+    }
+
     private fun loftKort(v: View, nokkel: String, navn: String) {
         if (!ledig()) return
         rydd()
@@ -1263,6 +1327,7 @@ class HjemActivity : Activity() {
         snor.rad.removeAllViews()
         avgangskort.clear()
         vaerkort = null
+        spilleknapper.clear()
         val hoyde = dp(if (lager.hoyWidget) 172 else 108)
         val tetthet = resources.displayMetrics.density
         val awm = AppWidgetManager.getInstance(this)
@@ -1290,7 +1355,7 @@ class HjemActivity : Activity() {
                     val bd = (bredde(n) / tetthet).toInt() - 4
                     val hd = (hoyde / tetthet).toInt() - 4
                     v.updateAppWidgetSize(Bundle(), bd, hd, bd, hd)
-                    heng(v, bredde(n), hoyde, n, info.loadLabel(packageManager))
+                    heng(if (info.provider.packageName in MUSIKK && n !in hele) medSpiller(v) else v, bredde(n), hoyde, n, info.loadLabel(packageManager))
                 }
             }
         }
@@ -1356,6 +1421,7 @@ class HjemActivity : Activity() {
         const val STOPP = "stopp:"
         const val MINE = "me.arnee."
         const val VAER = "vaer"
+        val MUSIKK = setOf("com.spotify.music")
         val NORSK: Locale = Locale.forLanguageTag("nb-NO")
         val KLOKKE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val DATO: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d. MMMM", NORSK)

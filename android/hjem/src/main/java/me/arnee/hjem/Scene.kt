@@ -81,7 +81,18 @@ object Farger {
 class Scene(private val fugl: List<String>, val bredde: Int, private val flate: Int) {
     val hoyde = flate + 2
     val bilde: Bitmap = Bitmap.createBitmap(bredde, hoyde, Bitmap.Config.ARGB_8888)
-    private val lerret = Canvas(bilde)
+    private var lerret = Canvas(bilde)
+    private val ut = lerret
+    private val verden = Bitmap.createBitmap(bredde, hoyde, Bitmap.Config.ARGB_8888)
+    private val iVerden = Canvas(verden)
+    private var verdensnokkel = 0
+    private val dyphav = Bitmap.createBitmap(bredde, HAVDYP, Bitmap.Config.ARGB_8888)
+    private var havnokkel = 0
+    private var bunnfarge = 0
+    private val figurer = HashMap<Int, Bitmap>()
+    private val taake = arrayOfNulls<Bitmap>(4)
+    private var taakefarge = 0
+    private val punkt = Paint().apply { isFilterBitmap = false }
     private val bak = Bitmap.createBitmap(bredde, hoyde, Bitmap.Config.ARGB_8888)
     private val piksler = IntArray(bredde * hoyde)
     private val m = Paint()
@@ -96,6 +107,7 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
     var flakY = hoyde * 2 / 3
     var dyp = 0
     var side = 0
+    var stup = 0f
     var rull = 0
     var rolig = false
     var tid = 0L
@@ -162,21 +174,23 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
         val p = Farger.himmel(sol, vaer.slag)
         val lys = Farger.lys(sol)
         val vann = Farger.bland(p[1], Farger.BLEKK, .45f)
-        if (dyp >= flate) {
-            hav(vann)
-            return stup(1f)
+        if (dyp < flate) {
+            himmel(p)
+            val na = listOf(p, vaer, flakY, side, stup > 0, hopp, (tid / 60_000).toInt()).hashCode()
+            if (this.steg || na != verdensnokkel) {
+                verdensnokkel = na
+                lerret = iVerden
+                lerret.drawBitmap(bak, 0f, 0f, null)
+                himmellegemer(p, lys)
+                landskap(p, lys, vann)
+                lerret = ut
+            }
+            lerret.drawBitmap(verden, 0f, -dyp.toFloat(), null)
         }
-        himmel(p)
-        lerret.save()
-        lerret.translate(0f, -dyp.toFloat())
-        lerret.drawBitmap(bak, 0f, 0f, null)
-        himmellegemer(p, lys)
-        landskap(p, lys, vann)
-        lerret.restore()
         if (side > 0) verksted(p, lys)
-        if (dyp > 0) {
-            hav(vann)
-            stup(dyp.toFloat() / flate)
+        if (stup > 0) {
+            if (dyp > 0) hav(vann)
+            stupet(stup, lys)
         }
         if (this.steg) skydd += .05f + vaer.vind * .035f
     }
@@ -233,15 +247,16 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
             val x = mod(fast(i, j + 11) * (w + 20) + n * (.08f + vind * .012f) * (if (j % 2 == 1) 1 else -1), w + 20f) - 10
             r(glimt, x, y, (3 + (j shr 1) + fast(j, i) * 4).toInt(), 1)
         }
-        val fy = (flakY - flo * .4f + if (rolig) 0f else (sin(n / 16.0) * (.6 + min(vind, 20) * .11)).toFloat()).roundToInt()
+        val sokk = if (stup > 0) (3 * sin(min(1f, stup / .34f) * PI)).toFloat() else 0f
+        val fy = (flakY + sokk - flo * .4f + if (rolig) 0f else (sin(n / 16.0) * (.6 + min(vind, 20) * .11)).toFloat()).roundToInt()
         val fx = w / 2 - side
         flak(p, lys, fx, fy)
         val kl = klaer
         val pust = if (hopp > 0) -(sin((14 - hopp) / 14.0 * PI) * 12).roundToInt() else 0
         if (hopp > 0 && steg) hopp--
         staar = fy - 47 + pust
-        if (dyp == 0 && side == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
-        if (kl == Klaer.NATT && !rolig && dyp == 0 && side == 0) for (i in 0 until 3) {
+        if (stup == 0f && side == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+        if (kl == Klaer.NATT && !rolig && stup == 0f && side == 0) for (i in 0 until 3) {
             val a = (n * .7f + i * 22) % 66
             val k = if (a > 40) 2 else 1
             val zx = (fx + 26 + a * .3f).roundToInt()
@@ -305,29 +320,49 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
         }
         if (s == Slag.TAAKE) {
             val f = Farger.bland(p[2], Farger.PAPIR, .25f * lys)
+            if (f != taakefarge) {
+                taakefarge = f
+                taake.fill(null)
+            }
             for (j in 0 until 7) {
                 val y = flakY - 86 + j * 17
                 val d = floor(n * .12 * (if (j % 2 == 1) 1 else -1)).toInt()
-                for (k in 0 until 7) for (i in 0 until w) if (BAYER[((y + k) and 3) * 4 + ((i + d) and 3)] < (if (k < 2 || k > 4) 4 else 9)) r(f, i, y + k, 1, 1)
+                val b = taake[y and 3] ?: Bitmap.createBitmap(w + 4, 7, Bitmap.Config.ARGB_8888).also { b ->
+                    for (k in 0 until 7) for (i in 0 until w + 4) if (BAYER[((y + k) and 3) * 4 + (i and 3)] < (if (k < 2 || k > 4) 4 else 9)) b.setPixel(i, k, f)
+                    taake[y and 3] = b
+                }
+                lerret.drawBitmap(b, -(d and 3).toFloat(), y.toFloat(), null)
             }
         }
     }
 
     private fun hav(over: Int) {
-        val vf = Farger.bland(over, Farger.HAV, .55f)
-        val lag = listOf(0f, .25f, .45f, .62f, .78f, .9f, 1f).map { Farger.bland(vf, Farger.BLEKK, it) }
+        if (over != havnokkel) {
+            havnokkel = over
+            val vf = Farger.bland(over, Farger.HAV, .55f)
+            val lag = listOf(0f, .25f, .45f, .62f, .78f, .9f, 1f).map { Farger.bland(vf, Farger.BLEKK, it) }
+            val rader = IntArray(w * HAVDYP)
+            for (y in 0 until HAVDYP) {
+                val t = min(lag.size - 1.001f, y / 54f)
+                val k = t.toInt()
+                val e = (t - k - .45f) / .55f
+                for (x in 0 until w) rader[y * w + x] = lag[if (e > (BAYER[(y and 3) * 4 + (x and 3)] + .5f) / 16) k + 1 else k]
+            }
+            dyphav.setPixels(rader, 0, w, 0, 0, w, HAVDYP)
+            bunnfarge = lag.last()
+        }
         val topp = flate - dyp
+        val overflate = dyphav.getPixel(0, 0)
+        val y0 = topp - rull
+        if (y0 + HAVDYP < h) r(bunnfarge, 0, max(topp, y0 + HAVDYP), w, h)
+        lerret.save()
+        lerret.clipRect(0, max(0, topp), w, h)
+        lerret.drawBitmap(dyphav, 0f, y0.toFloat(), null)
+        lerret.restore()
         if (topp > 0) for (x in 0 until w) {
             val o = (2 + 1.6 * sin(x / 8.0 + dyp / 9.0 + n / 9.0) + sin(x / 3.7 - dyp / 6.0)).roundToInt().coerceAtLeast(0)
-            r(lag[0], x, topp - o, 1, o)
+            r(overflate, x, topp - o, 1, o)
             r(Farger.LYSBLAA, x, topp - o, 1, 1)
-        }
-        for (y in max(0, topp) until h) {
-            val t = min(lag.size - 1.001f, max(0f, (y - topp + rull) / 54f))
-            val k = t.toInt()
-            val e = t - k
-            r(lag[k], 0, y, w, 1)
-            if (e > .45f) for (x in 0 until w) if ((e - .45f) / .55f > (BAYER[((y - topp + rull) and 3) * 4 + (x and 3)] + .5f) / 16) r(lag[k + 1], x, y, 1, 1)
         }
         for (i in 0 until 9) {
             val hoyre = i % 2 == 1
@@ -414,41 +449,97 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
 
     private fun mykt(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
-    private fun stup(p: Float) {
+    private fun stupet(p: Float, lys: Float) {
         val topp = flate - dyp
-        val treff = flate * (1 - PLASK) - 38
-        val y = if (p < PLASK) (p / PLASK).let { staar + (treff - staar) * it * it - 26 * sin(it * PI).toFloat() }
-        else ((p - PLASK) / (1 - PLASK)).let { treff + (24 - treff) * mykt(it) + 30 * sin(it * PI).toFloat() * (1 - it) }
-        val bobler = mykt((p - PLASK) / (1 - PLASK))
-        val oy = (y - rull + sin(n / 11.0) * 2 * bobler).roundToInt()
-        val ox = (w / 2 - 30 + sin(n / 26.0) * 6 * bobler).roundToInt()
-        if (oy > -60) {
-            for ((fra, til, kl) in listOf(Triple(-1, topp, klaer), Triple(topp, h, Klaer.DYKK))) {
-                if (til <= 0 || fra >= til || fra < 0 && oy > topp) continue
-                lerret.save()
-                lerret.clipRect(0, fra, w, til)
-                pingvin(ox, oy, kl, if (kl == Klaer.DYKK) Farger.GRAA else Farger.RIM)
-                lerret.restore()
+        val treff = flate * (1 - kamera(PLASK)) - 34
+        val kant = if (lys > .5f) Farger.PLATEKANT else Farger.RIM
+        val y: Float
+        val x: Float
+        var vri = 0f
+        var bred = 1f
+        var hoy = 1f
+        when {
+            p < SATS -> {
+                val u = mykt(p / SATS)
+                y = staar.toFloat()
+                x = 0f
+                bred = 1 + .12f * u
+                hoy = 1 - .2f * u
+            }
+            p < PLASK -> {
+                val u = (p - SATS) / (PLASK - SATS)
+                y = staar + (treff - staar) * u - 4 * HOPP * u * (1 - u)
+                x = UT * u
+                val strekk = if (u < .15f) 1 - (1 - u / .15f) * 1.4f else 1 - mykt((u - .15f) / .5f)
+                bred = 1 - .1f * strekk
+                hoy = 1 + .14f * strekk
+                vri = 168 * mykt((u - .3f) / .7f)
+            }
+            else -> {
+                val u = (p - PLASK) / (1 - PLASK)
+                y = treff + (24 - treff) * mykt(u) + 22 * sin(u * PI).toFloat() * (1 - u)
+                x = UT * (1 - mykt(u))
+                vri = 168 + 192 * mykt(u / .62f)
             }
         }
-        val s = (p - PLASK + .06f) / .34f
-        if (s <= 0 || s >= 1) return
-        for (i in 0 until 34) {
-            val side = fast(i, 80) * 2 - 1
-            val dy = (30 + 58 * fast(i, 81)) * (1 - abs(side) * .5f) * (4 * s * (1 - s)) - 10 * s
-            val x = w / 2 + side * (20 + 46 * s)
-            if (dy > 0) r(if (i % 3 == 0) Farger.PAPIR else Farger.LYSBLAA, x, topp - dy, if (i % 4 == 0) 2 else 1, if (i % 4 == 0) 2 else 1)
+        val flyt = mykt((p - .8f) / .2f)
+        val oy = y - rull + (sin(n / 11.0) * 2 * flyt).toFloat()
+        val ox = w / 2 - 30 + x + (sin(n / 26.0) * 6 * flyt).toFloat()
+        if (oy > -90) {
+            val delt = p >= SATS && topp < oy + 60 && topp > oy - 40
+            if (p < PLASK || delt) figur(ox, oy, klaer, kant, vri, bred, hoy, -40, topp)
+            if (topp < oy + 90 && p >= SATS) figur(ox, oy, Klaer.DYKK, Farger.GRAA, vri, bred, hoy, topp, h)
         }
-        val skum = (sin(s * PI) * 34).toInt()
-        r(Farger.PAPIR, w / 2 - skum, topp - 3, skum * 2, 2)
-        r(Farger.LYSBLAA, w / 2 - skum - 5, topp - 1, skum * 2 + 10, 2)
-        for (i in 0 until 26) {
-            val by = oy + 44 - s * (20 + 70 * fast(i, 83)) + fast(i, 84) * 16
-            if (by > topp + 2) r(Farger.LYSBLAA, w / 2 + (fast(i, 82) * 2 - 1) * (16 + 22 * s), by, 1 + i % 3 / 2, 1 + i % 3 / 2)
+        plask((p - PLASK + .02f) / .36f, topp, oy)
+    }
+
+    private fun figur(ox: Float, oy: Float, kl: Klaer, kant: Int, vri: Float, bred: Float, hoy: Float, fra: Int, til: Int) {
+        if (til <= 0 || fra >= til) return
+        lerret.save()
+        lerret.clipRect(0, fra, w, til)
+        val rett = vri % 360 == 0f
+        lerret.translate((ox + 30).roundToInt().toFloat(), (oy + if (rett) 48f else 24f).roundToInt().toFloat())
+        if (!rett) lerret.rotate(vri)
+        lerret.scale(bred, hoy)
+        lerret.drawBitmap(bildeAv(kl, kant, false), -30f - FX, (if (rett) -48f else -24f) - FY, punkt)
+        lerret.restore()
+    }
+
+    private fun plask(s: Float, topp: Int, oy: Float) {
+        if (s <= 0 || s >= 1) return
+        val x0 = w / 2 + UT * .9f
+        for (i in 0 until 46) {
+            val side = fast(i, 80) * 2 - 1
+            val dy = (34 + 74 * fast(i, 81)) * (1 - abs(side) * .55f) * (4 * s * (1 - s)) - 12 * s
+            val b = if (i % 3 == 0) 2 else 1
+            if (dy > 0) r(if (i % 3 == 0) Farger.PAPIR else Farger.LYSBLAA, x0 + side * (12 + 46 * s), topp - dy, b, b)
+        }
+        val soyle = (26 * sin(min(1f, s * 1.6f) * PI)).toInt()
+        for (j in 0 until soyle) (5 * (1 - j / 27f)).roundToInt().let { b -> r(if (j % 3 == 0) Farger.LYSBLAA else Farger.PAPIR, x0 - b, (topp - j).toFloat(), b * 2, 1) }
+        val skum = (12 + s * 46).toInt()
+        val styrke = if (s < .7f) 2 else 1
+        r(Farger.PAPIR, x0 - skum, topp - 3f, skum / 2, styrke)
+        r(Farger.PAPIR, x0 + skum / 2, topp - 3f, skum / 2, styrke)
+        r(Farger.LYSBLAA, x0 - skum - 4, topp - 1f, skum * 2 + 8, styrke)
+        for (i in 0 until 34) {
+            val by = oy + 40 - s * (16 + 76 * fast(i, 83)) + fast(i, 84) * 20
+            if (by > topp + 2) r(Farger.LYSBLAA, x0 * (1 - s) + w / 2f * s + (fast(i, 82) * 2 - 1) * (14 + 22 * s), by, 1 + i % 3 / 2, 1 + i % 3 / 2)
         }
     }
 
-    private fun pingvin(ox: Int, oy: Int, kl: Klaer, kant: Int) {
+    private fun bildeAv(kl: Klaer, kant: Int, blunk: Boolean): Bitmap = figurer.getOrPut((kl.ordinal * 2 + if (blunk) 1 else 0) * 31 + kant) {
+        val b = Bitmap.createBitmap(FX + 88, FY + 52, Bitmap.Config.ARGB_8888)
+        val for0 = lerret
+        lerret = Canvas(b)
+        tegnFigur(FX, FY, kl, kant, blunk)
+        lerret = for0
+        b
+    }
+
+    private fun pingvin(ox: Int, oy: Int, kl: Klaer, kant: Int) =
+        lerret.drawBitmap(bildeAv(kl, kant, kl == Klaer.NATT || !rolig && n % 90 < 3), (ox - FX).toFloat(), (oy - FY).toFloat(), null)
+
+    private fun tegnFigur(ox: Int, oy: Int, kl: Klaer, kant: Int, blunk: Boolean) {
         fun q(f: Int, x: Int, y: Int, b: Int = 1, hh: Int = 1) = r(f, ox + x * 2, oy + y * 2, b * 2, hh * 2)
         for ((dx, dy) in listOf(-1 to 0, 1 to 0, 0 to -1)) fugl.forEachIndexed { j, l -> l.forEachIndexed { i, c -> if (c != ' ') r(kant, ox + i * 2 + dx, oy + j * 2 + dy, 2, 2) } }
         fugl.forEachIndexed { j, l ->
@@ -460,7 +551,7 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
                 }
             }
         }
-        if (kl == Klaer.NATT || kl != Klaer.DYKK && !rolig && n % 90 < 3) {
+        if (blunk && kl != Klaer.DYKK) {
             q(Farger.PAPIR, 10, 7, 3, 3)
             q(Farger.PAPIR, 17, 7, 3, 3)
             q(Farger.BLEKK, 10, 8, 4)
@@ -599,7 +690,16 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
 
     companion object {
         const val VERKBAKKE = 74
-        private const val PLASK = .42f
+        const val SATS = .14f
+        private const val PLASK = .52f
+        private const val HOPP = 52
+        private const val UT = 32f
+        private const val HAVDYP = 325
+        private const val FX = 4
+        private const val FY = 30
+
+        fun kamera(p: Float) = ((p - SATS) / (1 - SATS)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
         private val BAYER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
         private val MAANE = listOf(3 to 4, 2 to 4, 1 to 4, 0 to 4, 0 to 4, 0 to 4, 0 to 5, 1 to 5, 2 to 7, 3 to 5)
         private val FISK = listOf("  ##  ", "##### ", "######", "##### ", "  ##  ")
