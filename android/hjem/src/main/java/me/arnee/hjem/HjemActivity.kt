@@ -68,6 +68,7 @@ class HjemActivity : Activity() {
     private var dyp = 0f
     private var drag: Drag? = null
     private var himmelfarge = 0
+    private var morkeIkoner = false
     private var hentet = 0L
     private var sistAvgang = 0L
     private var trygg = false
@@ -428,10 +429,17 @@ class HjemActivity : Activity() {
             innredKnapp.imageTintList = android.content.res.ColorStateList.valueOf(f)
             snor.farge = f
             kant.farge = f
-            val lys = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            window.insetsController?.setSystemBarsAppearance(if (f == Farger.BLEKK) lys else 0, lys)
+            statuslinje()
         }
         visAvganger()
+    }
+
+    private fun statuslinje() {
+        val morke = himmelfarge == Farger.BLEKK && finn.visibility != View.VISIBLE && drag == null && dyp < rot.height * .6f
+        if (morke == morkeIkoner) return
+        morkeIkoner = morke
+        val lys = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+        window.insetsController?.setSystemBarsAppearance(if (morke) lys else 0, lys)
     }
 
     private val tystSenere = Runnable { tyst() }
@@ -496,6 +504,7 @@ class HjemActivity : Activity() {
     private fun settDyp(v: Float) {
         dyp = v
         if (v > 0) tyst()
+        statuslinje()
         val h = maxOf(1f, rot.height.toFloat())
         val p = v / h
         val oppe = (1 - p / .28f).coerceIn(0f, 1f)
@@ -822,6 +831,7 @@ class HjemActivity : Activity() {
         if (ny) lukkAlt()
         tyst()
         drag = d
+        statuslinje()
         fjern.removeAllViews()
         for (t in listOf(if (ny) "Skjul" else "Fjern", "Om appen")) fjern.addView(tekst(t, fet = true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, dp(96), 1f))
         fjern.setBackgroundColor(WaddleTokens.Dark.BG)
@@ -863,6 +873,7 @@ class HjemActivity : Activity() {
 
     private fun slipp(d: Drag, avbrutt: Boolean) {
         drag = null
+        statuslinje()
         rot.drar = null
         fjern.visibility = View.GONE
         skygge.visibility = View.GONE
@@ -974,6 +985,7 @@ class HjemActivity : Activity() {
         redigerer = false
         tyst()
         finn.visibility = View.VISIBLE
+        statuslinje()
         felt.setText("")
         sok()
         felt.requestFocus()
@@ -982,6 +994,7 @@ class HjemActivity : Activity() {
 
     private fun lukkFinn() {
         finn.visibility = View.GONE
+        statuslinje()
         redigerer = false
         felt.clearFocus()
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(rot.windowToken, 0)
