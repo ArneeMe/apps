@@ -479,6 +479,10 @@ class HjemActivity : Activity() {
         sett(bokst, dp(40), maxOf(1, bunn - topp), 0, topp)
         (bokst.layoutParams as FrameLayout.LayoutParams).rightMargin = dp(4)
         plasserBoble()
+        if (himmelfarge == 0) {
+            scene.oppdater()
+            vis()
+        }
     }
 
     private fun plasserBoble() {
