@@ -15,6 +15,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <intent>
+            <action android:name="android.settings.panel.action.VOLUME" />
+        </intent>
+        <package android:name="com.spotify.music" />
         <provider android:authorities="me.arnee.avganger.hjem" />
     </queries>
 
@@ -52,5 +56,35 @@
         <activity
             android:name=".WidgetActivity"
             android:exported="false" />
+        <service
+            android:name=".LydNed"
+            android:exported="true"
+            android:icon="@drawable/ic_minus"
+            android:label="Lyd ned"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".LydOpp"
+            android:exported="true"
+            android:icon="@drawable/ic_plus"
+            android:label="Lyd opp"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".LydMeny"
+            android:exported="true"
+            android:icon="@drawable/ic_volume_2"
+            android:label="Lydmeny"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -296,6 +296,30 @@ class Snor(context: Context) : HorizontalScrollView(context) {
     }
 }
 
+class Styrke(context: Context) : View(context) {
+    private val maling = Paint()
+    private var naa = 0
+    private var maks = 1
+
+    fun sett(t: Pair<Int, Int>) {
+        if (t.first == naa && t.second == maks) return
+        naa = t.first
+        maks = maxOf(1, t.second)
+        invalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val ruter = 12
+        val fulle = if (naa == 0) 0 else maxOf(1, Math.round(naa * ruter / maks.toFloat()))
+        val luft = context.dp(2)
+        val b = (width - luft * (ruter - 1)) / ruter.toFloat()
+        for (i in 0 until ruter) {
+            maling.color = if (i < fulle) WaddleTokens.Dark.ACCENT else Farger.PLATEKANT
+            c.drawRect(i * (b + luft), 0f, i * (b + luft) + b, height.toFloat(), maling)
+        }
+    }
+}
+
 class Oppheng(context: Context, private val hold: () -> Unit) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var x0 = 0f

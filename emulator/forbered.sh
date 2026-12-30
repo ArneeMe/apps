@@ -4,7 +4,7 @@ cd apk
 gh release download siste -R "$GITHUB_REPOSITORY" -p "*.apk" --clobber
 rm -f vakt.apk meldinger.apk skjermtid.apk
 [ -d ../bygg ] && cp ../bygg/*.apk .
-[ "$MANUS" = kontakter.txt ] && ls *.apk | grep -v "kontakter\|telefon\|sms" | xargs rm -f
+[ -n "$BYGG" ] && for a in *.apk; do case " $BYGG " in *" ${a%.apk} "*) ;; *) rm -f "$a" ;; esac; done
 for a in *.apk; do adb install -r -g "$a" || echo "kunne ikke installere $a"; done
 cd ..
 adb shell pm grant me.arnee.verktoy android.permission.WRITE_SECURE_SETTINGS || true

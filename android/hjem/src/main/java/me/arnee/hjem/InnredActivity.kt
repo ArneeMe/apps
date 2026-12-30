@@ -85,10 +85,19 @@ class InnredActivity : Activity() {
                     vis()
                 })
                 addView(ui.text(k, "Viser de to første stoppene i Avganger.", WaddleTokens.TEXT_SM, muted = true))
+                addView(Deler.verdi(k, "Lyd", if (lager.lydkort) "På" else "Av") {
+                    lager.lydkort = !lager.lydkort
+                    vis()
+                })
                 addView(Deler.verdi(k, "Været framover", if (lager.vaerkort) "På" else "Av") {
                     lager.vaerkort = !lager.vaerkort
                     vis()
                 })
+            })
+            if (android.os.Build.VERSION.SDK_INT >= 33) addView(ui.box(k).apply {
+                addView(ui.text(k, "Lyd fra alle apper", WaddleTokens.TEXT_LG, bold = true))
+                addView(ui.text(k, "Legger Lyd ned, Lyd opp og Lydmeny i hurtigmenyen, som du drar ned fra toppen. Android spør om hver av dem.", muted = true))
+                addView(ui.button(k, "Legg i hurtigmenyen") { Lyd.leggTilFliser(k) {} })
             })
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Finne apper", WaddleTokens.TEXT_LG, bold = true))

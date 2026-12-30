@@ -27,6 +27,9 @@ class Lager(k: Context) {
     var vaerkort: Boolean
         get() = p.getBoolean("vaerkort", true)
         set(v) = p.edit().putBoolean("vaerkort", v).apply()
+    var lydkort: Boolean
+        get() = p.getBoolean("lydkort", true)
+        set(v) = p.edit().putBoolean("lydkort", v).apply()
     var ring: List<String>
         get() = liste("ring").orEmpty()
         set(v) = sett("ring", v.distinct().take(RINGPLASS))

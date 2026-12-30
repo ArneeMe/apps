@@ -271,7 +271,8 @@ Gjenstår:
 - `Bruk` teller hva som åpnes herfra per time på døgnet, og det blir på telefonen. Det styrer Mest brukt og Ring.
 - Widgeter er vanlige Android-widgeter, to i bredden. `WaddleWidget` går gjennom visningene i dem og styler hver for seg: mørk bakgrunn, vår skrift, lyse ikoner. Bilder med mange farger, som cover og logoer, røres ikke. Ikke legg et fargefilter over hele widgeten, det ødelegger bildene. Brukeren kan slå det av per widget.
 - Alt på snora kan flyttes med hold og dra. `Lager.snor` er rekkefølgen, med nøklene `stopp:<navn>`, `vaer` og widget-ID. `Rekke` holder på plassen til kort som er borte for en stund.
-- Spotify viser bare cover og logo i halv bredde, så `medSpiller` legger egne knapper over logoen. De sender medietaster, som ikke krever tillatelse, og går til appen som sist spilte.
+- Spotify viser bare cover og logo i halv bredde, så `medSpiller` legger egne knapper over logoen. `Spiller` snakker med Spotify gjennom `MediaBrowserService`, og ellers med en medieknapp sendt rett til appen, så den ikke starter en annen app. Svarer ikke Spotify innen fire sekunder, åpnes appen.
+- Lyd: et kort på snora med volum og lydmeny, og tre fliser i hurtigmenyen (`LydNed`, `LydOpp`, `LydMeny`), siden volumknappene på telefonen til Arne er ødelagt. Ingen tillatelser.
 - Avganger og Været framover er egne kort. `HjemProvider` i `avganger` gir de to første stoppene, og svarer bare apper signert med samme nøkkel.
 - Krasjer den to ganger på et minutt, viser den en enkel liste over appene i stedet, så telefonen alltid kan brukes.
 - Ikke prøvd på telefon ennå. Ikke laget: tall for varsler, ekte tidevann fra Flo, musikk på snora.

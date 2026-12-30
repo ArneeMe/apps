@@ -1,0 +1,52 @@
+# bygg: hjem
+kjor cmd media_session volume --stream 3 --set 5
+apne me.arnee.hjem
+vent 8
+bilde 01-hjem
+trykk Lyd opp
+vent 1
+trykk Lyd opp
+vent 2
+bilde 02-opp
+kjor cmd media_session volume --stream 3 --get
+trykk Lyd ned
+vent 2
+kjor cmd media_session volume --stream 3 --get
+trykk Lydmeny
+vent 4
+bilde 03-lydmeny
+tilbake
+vent 2
+kjor cmd statusbar add-tile me.arnee.hjem/.LydNed
+kjor cmd statusbar add-tile me.arnee.hjem/.LydOpp
+kjor cmd statusbar add-tile me.arnee.hjem/.LydMeny
+kjor am start -a android.settings.SETTINGS
+vent 3
+kjor cmd statusbar expand-settings
+vent 4
+bilde 04-fliser
+kjor cmd statusbar click-tile me.arnee.hjem/.LydOpp
+vent 2
+kjor cmd media_session volume --stream 3 --get
+bilde 05-flis-opp
+kjor cmd statusbar click-tile me.arnee.hjem/.LydMeny
+vent 4
+bilde 06-flis-meny
+tilbake
+kjor cmd statusbar collapse
+apne me.arnee.hjem
+vent 3
+kjor input swipe 540 2000 540 1300 200
+vent 3
+bilde 07-dykk
+trykk Opp igjen
+vent 2
+kjor input swipe 800 2000 250 2000 200
+vent 3
+bilde 08-verksted
+trykk Hjem igjen
+vent 2
+trykk Innred
+vent 3
+bilde 09-innred
+kjor logcat -d -s AndroidRuntime:E

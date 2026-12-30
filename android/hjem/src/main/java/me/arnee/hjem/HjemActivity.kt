@@ -11,7 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
@@ -122,6 +121,9 @@ class HjemActivity : Activity() {
     private var vaerkort: LinearLayout? = null
     private val spilleknapper = ArrayList<ImageView>()
     private var spiller: Boolean? = null
+    private val spotify by lazy { Spiller(this, MUSIKK.first()) }
+    private var lydtekst: TextView? = null
+    private var styrke: Styrke? = null
     private var trykketSpill = 0L
 
     private val pakker = object : LauncherApps.Callback() {
@@ -178,6 +180,7 @@ class HjemActivity : Activity() {
         super.onStop()
         if (trygg) return
         runCatching { vert.stopListening() }
+        spotify.slutt()
         lukkAlt()
         spoling = 0
     }
@@ -501,7 +504,8 @@ class HjemActivity : Activity() {
             statuslinje()
         }
         visAvganger()
-        if (spilleknapper.isNotEmpty() && System.currentTimeMillis() - trykketSpill > 2_500) visSpill()
+        if (spilleknapper.isNotEmpty() && System.currentTimeMillis() - trykketSpill > 4_500) visSpill()
+        visLyd()
     }
 
     private fun statuslinje() {
@@ -1230,24 +1234,58 @@ class HjemActivity : Activity() {
                 it.background = ui.outline(context, WaddleTokens.Dark.ACCENT, WaddleTokens.Dark.ACCENT)
                 spilleknapper += it
             })
-            addView(ikonknapp("chevron-right", "Neste") { mediatast(KeyEvent.KEYCODE_MEDIA_NEXT) })
+            addView(ikonknapp("chevron-right", "Neste") { if (Lyd.spiller(this@HjemActivity) && spotify.spiller == null) Lyd.tast(this@HjemActivity, KeyEvent.KEYCODE_MEDIA_NEXT) else spotify.neste() })
         }, ramme(dp(100), MATCH_PARENT, Gravity.END))
         spiller = null
         visSpill()
     }
 
-    private fun mediatast(kode: Int) = getSystemService(AudioManager::class.java).run {
-        dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, kode))
-        dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, kode))
-    }
-
     private fun spill() {
-        mediatast(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        val paa = spiller == true
         trykketSpill = System.currentTimeMillis()
-        visSpill(spiller != true)
+        visSpill(!paa)
+        if (paa) return if (spotify.spiller == true) spotify.pause() else Lyd.tast(this, KeyEvent.KEYCODE_MEDIA_PAUSE)
+        spotify.spill()
+        val trykk = trykketSpill
+        rot.postDelayed({
+            if (trykk != trykketSpill || isDestroyed || spotify.spiller == true || Lyd.spiller(this)) return@postDelayed
+            visSpill(false)
+            alle.firstOrNull { it.pakke in MUSIKK }?.let { apne(it, null) }
+        }, 4_000)
     }
 
-    private fun visSpill(naa: Boolean = getSystemService(AudioManager::class.java).isMusicActive) {
+    private fun lydkort() = ui.column(this, WaddleTokens.SPACE_2).apply {
+        val k = this@HjemActivity
+        val pad = dp(8)
+        setPadding(pad, pad, pad, pad)
+        addView(ui.row(k).apply {
+            addView(ui.icon(k, "volume-2", 20))
+            addView(tekst("Lyd", WaddleTokens.TEXT_SM, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(tekst("", WaddleTokens.TEXT_SM).also { lydtekst = it })
+        })
+        addView(Styrke(k).also { styrke = it }, LinearLayout.LayoutParams(MATCH_PARENT, dp(8)))
+        addView(LinearLayout(k).apply {
+            fun knapp(ikon: String, hva: String, trykk: () -> Unit) = addView(ikonknapp(ikon, hva, trykk), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            knapp("minus", "Lyd ned") { endreLyd(false) }
+            knapp("plus", "Lyd opp") { endreLyd(true) }
+            knapp("sliders", "Lydmeny") { runCatching { startActivity(Lyd.meny(k)) }.onFailure { si("Fant ikke lydmenyen.") } }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        visLyd()
+    }
+
+    private fun endreLyd(opp: Boolean) {
+        Lyd.endre(this, opp)
+        visLyd()
+    }
+
+    private fun visLyd() {
+        val t = lydtekst ?: return
+        val p = Lyd.prosent(this)
+        if (t.text.toString() != p) t.text = p
+        styrke?.sett(Lyd.trinn(this))
+    }
+
+    private fun visSpill(naa: Boolean = Lyd.spiller(this) || spotify.spiller == true) {
         if (naa == spiller) return
         spiller = naa
         for (b in spilleknapper) {
@@ -1328,14 +1366,19 @@ class HjemActivity : Activity() {
         avgangskort.clear()
         vaerkort = null
         spilleknapper.clear()
+        lydtekst = null
+        styrke = null
         val hoyde = dp(if (lager.hoyWidget) 172 else 108)
         val tetthet = resources.displayMetrics.density
         val awm = AppWidgetManager.getInstance(this)
         val hele = lager.hele
         fun bredde(n: String) = if (n in hele) 2 * halv() + dp(WaddleTokens.SPACE_3) else halv()
         val stopp = if (lager.avganger) avganger.map { it.stopp }.distinct().filter { STOPP + it !in lager.nede } else emptyList()
-        val finnes = stopp.map { STOPP + it } + (if (lager.vaerkort) listOf(VAER) else emptyList()) + lager.widgeter.map { "$it" }
+        val lyd = if (lager.lydkort) listOf(LYD) else emptyList()
+        if (lager.lydkort && LYD !in lager.snor) lager.snor = lyd + lager.snor
+        val finnes = lyd + stopp.map { STOPP + it } + (if (lager.vaerkort) listOf(VAER) else emptyList()) + lager.widgeter.map { "$it" }
         for (n in Rekke.ordne(lager.snor, finnes)) when {
+            n == LYD -> heng(lydkort(), bredde(n), hoyde, n, "Lyd")
             n == VAER -> kort("cloud-sun", lager.sted.navn.substringBefore(",")).let { v ->
                 v.setOnClickListener { alle.firstOrNull { it.pakke == "${MINE}vaer" }?.let { apne(it, v) } }
                 vaerkort = v
@@ -1379,6 +1422,7 @@ class HjemActivity : Activity() {
         valg += "Ta ned" to {
             when {
                 nokkel == VAER -> lager.vaerkort = false
+                nokkel == LYD -> lager.lydkort = false
                 id == null -> {
                     lager.nede = lager.nede + nokkel
                     if (avganger.all { STOPP + it.stopp in lager.nede }) {
@@ -1421,6 +1465,7 @@ class HjemActivity : Activity() {
         const val STOPP = "stopp:"
         const val MINE = "me.arnee."
         const val VAER = "vaer"
+        const val LYD = "lyd"
         val MUSIKK = setOf("com.spotify.music")
         val NORSK: Locale = Locale.forLanguageTag("nb-NO")
         val KLOKKE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
