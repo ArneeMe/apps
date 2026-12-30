@@ -49,4 +49,41 @@ vent 2
 trykk Innred
 vent 3
 bilde 09-innred
+trykk Bruk pingvinen som bakgrunn
+vent 8
+bilde 10-velger
+trykk Set wallpaper
+vent 3
+bilde 11-hvor
+trykk Home screen
+vent 6
+bilde 12-satt
+kjor cmd overlay enable com.android.internal.systemui.navbar.gestural
+kjor cmd package set-home-activity me.arnee.hjem/.HjemActivity
+vent 4
+kjor input keyevent 3
+vent 4
+bilde 13-hjem
+kjor am start -a android.settings.SETTINGS
+vent 4
+kjor input motionevent DOWN 540 2390
+kjor input motionevent MOVE 540 2200
+kjor input motionevent MOVE 540 1900
+kjor input motionevent MOVE 540 1600
+kjor input motionevent MOVE 540 1500
+vent 1
+bilde 14-sveiper
+kjor input motionevent UP 540 1500
+vent 3
+bilde 15-oversikt
+kjor input keyevent 3
+vent 3
+kjor dumpsys gfxinfo me.arnee.hjem reset
+kjor am start -a android.settings.SETTINGS
+vent 3
+kjor input keyevent 3
+vent 3
+bilde 16-hjem-igjen
+kjor dumpsys gfxinfo me.arnee.hjem | grep -E "Total|Janky|percentile"
+kjor dumpsys wallpaper | grep -m3 -E "mWallpaperComponent|Tapet"
 kjor logcat -d -s AndroidRuntime:E

@@ -27,18 +27,23 @@ enum class Bilde { TOMT, IKON, FLATE, MOTIV }
 
 class WaddleWidget(k: Context, private val urort: Boolean = false) : AppWidgetHostView(k) {
     private val lister = HashSet<View>()
+    private var ustilt = true
 
     override fun updateAppWidget(v: RemoteViews?) {
         super.updateAppWidget(v)
+        ustilt = true
         if (width > 0) stil()
     }
 
     override fun onLayout(endret: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(endret, l, t, r, b)
+        if (endret) ustilt = true
         stil()
     }
 
     private fun stil() {
+        if (!ustilt || width == 0) return
+        ustilt = false
         if (!urort) for (i in 0 until childCount) runCatching { stil(getChildAt(i)) }
     }
 
@@ -56,7 +61,10 @@ class WaddleWidget(k: Context, private val urort: Boolean = false) : AppWidgetHo
                 v.progressBackgroundTintList = ColorStateList.valueOf(Farger.PLATEKANT)
             }
             is ViewGroup -> {
-                if (v is AbsListView && lister.add(v)) v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> stil() }
+                if (v is AbsListView && lister.add(v)) v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    ustilt = true
+                    stil()
+                }
                 for (i in 0 until v.childCount) stil(v.getChildAt(i))
             }
         }

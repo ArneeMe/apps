@@ -27,6 +27,9 @@ class Lager(k: Context) {
     var vaerkort: Boolean
         get() = p.getBoolean("vaerkort", true)
         set(v) = p.edit().putBoolean("vaerkort", v).apply()
+    var flakY: Int
+        get() = p.getInt("flakY", 0)
+        set(v) = p.edit().putInt("flakY", v).apply()
     var lydkort: Boolean
         get() = p.getBoolean("lydkort", true)
         set(v) = p.edit().putBoolean("lydkort", v).apply()

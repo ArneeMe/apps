@@ -52,6 +52,12 @@ class InnredActivity : Activity() {
                 })
             })
             addView(ui.box(k).apply {
+                val iBruk = Tapet.iBruk(k)
+                addView(ui.text(k, "Bakgrunn", WaddleTokens.TEXT_LG, bold = true))
+                addView(ui.text(k, if (iBruk) "Pingvinen er bakgrunnen din, så overgangen fra apper går i ett." else "Når du sveiper sakte opp fra en app, viser Android bakgrunnsbildet ditt bak appene. Bruk pingvinen der også, så går det i ett.", muted = true))
+                if (!iBruk) addView(ui.button(k, "Bruk pingvinen som bakgrunn", primary = hjemme) { if (!Tapet.velg(k)) android.widget.Toast.makeText(k, "Telefonen har ingen velger for levende bakgrunner.", android.widget.Toast.LENGTH_LONG).show() })
+            })
+            addView(ui.box(k).apply {
                 addView(ui.text(k, "Vær og sol", WaddleTokens.TEXT_LG, bold = true))
                 addView(ui.text(k, "Viser ${lager.sted.navn}. Været er fra MET Norge. Appen bruker ikke posisjonen din.", muted = true))
                 val felt = Deler.felt(k, "Sted").apply {

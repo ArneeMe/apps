@@ -80,6 +80,8 @@ class HjemActivity : Activity() {
     private var iTopp = 0
     private var iBunn = 0
     private var redigerer = false
+    private var snormerke = 0
+    private var appmerke = 0
     private var flytterKort = false
     private var animasjon: ValueAnimator? = null
 
@@ -168,21 +170,33 @@ class HjemActivity : Activity() {
     override fun onStart() {
         super.onStart()
         if (trygg) return
-        runCatching { vert.startListening() }
         alarmLest = 0
-        fyllSnor()
+        if (snormerke != merkeSnor()) fyllSnor()
+        if (alle.isNotEmpty() && appmerke != merkeApper()) fyllApper()
+        scene.oppdater()
+        vis()
+        rot.postDelayed(etterpaa, 400)
+    }
+
+    private val etterpaa = Runnable {
+        runCatching { vert.startListening() }
         hentVaer()
         hentAvganger()
-        if (alle.isNotEmpty()) fyllApper()
     }
+
+    private fun merkeSnor() = listOf(lager.snor, lager.widgeter, lager.hele, lager.egneFarger, lager.nede, lager.hoyWidget, lager.avganger, lager.vaerkort, lager.lydkort, lager.sted.navn, avganger.map { it.stopp }.distinct()).hashCode()
+
+    private fun merkeApper() = listOf(System.identityHashCode(alle), hjem, lager.skjult, lager.bruk.mest(200)).hashCode()
 
     override fun onStop() {
         super.onStop()
         if (trygg) return
+        rot.removeCallbacks(etterpaa)
         runCatching { vert.stopListening() }
         spotify.slutt()
         lukkAlt()
         spoling = 0
+        rot.postDelayed({ if (!isDestroyed && alle.isNotEmpty() && appmerke != merkeApper()) fyllApper() }, 800)
     }
 
     override fun onResume() {
@@ -449,6 +463,7 @@ class HjemActivity : Activity() {
         val topp = snor.bottom + dp(4)
         val bunn = dokk.top - dp(6)
         s.flakY = dokk.top / p - 16
+        if (lager.flakY != s.flakY) lager.flakY = s.flakY
         fun sett(v: View, b: Int, h: Int, x: Int, y: Int) {
             val l = v.layoutParams as FrameLayout.LayoutParams
             if (l.width == b && l.height == h && l.topMargin == y && l.leftMargin == x) return
@@ -478,9 +493,9 @@ class HjemActivity : Activity() {
         val s = scene.scene ?: return
         val z = Instant.ofEpochMilli(naa()).atZone(ZoneId.systemDefault())
         val v = s.vaer
-        klokke.text = z.format(KLOKKE)
-        dato.text = z.format(DATO)
-        ver.text = if (varsel.isEmpty()) "Henter været" else "${grader(v.grader)}, ${v.slag.ord}, ${v.vind} m/s"
+        klokke.sett(z.format(KLOKKE))
+        dato.sett(z.format(DATO))
+        ver.sett(if (varsel.isEmpty()) "Henter været" else "${grader(v.grader)}, ${v.slag.ord}, ${v.vind} m/s")
         val na = System.currentTimeMillis()
         if (na - alarmLest > 10_000) {
             alarmLest = na
@@ -941,6 +956,7 @@ class HjemActivity : Activity() {
     }
 
     private fun fyllApper() {
+        appmerke = merkeApper()
         fyllDokk(hjem, null)
         val s = synlige()
         val mest = synlig(lager.bruk.mest(8) + hjem).take(8)
@@ -1280,8 +1296,7 @@ class HjemActivity : Activity() {
 
     private fun visLyd() {
         val t = lydtekst ?: return
-        val p = Lyd.prosent(this)
-        if (t.text.toString() != p) t.text = p
+        t.sett(Lyd.prosent(this))
         styrke?.sett(Lyd.trinn(this))
     }
 
@@ -1322,7 +1337,10 @@ class HjemActivity : Activity() {
                 rot.drar = null
                 flytterKort = false
                 v.alpha = 1f
-                if (drar) lager.snor = Rekke.flett(lager.snor, (0 until snor.rad.childCount).map { snor.rad.getChildAt(it).tag as String }) else if (e.actionMasked == MotionEvent.ACTION_UP) meny(navn, nokkel)
+                if (drar) {
+                    lager.snor = Rekke.flett(lager.snor, (0 until snor.rad.childCount).map { snor.rad.getChildAt(it).tag as String })
+                    snormerke = merkeSnor()
+                } else if (e.actionMasked == MotionEvent.ACTION_UP) meny(navn, nokkel)
             }
         }
     }
@@ -1355,8 +1373,12 @@ class HjemActivity : Activity() {
     }
 
     private fun LinearLayout.rad(i: Int, a: String, b: String) = (getChildAt(i + 1) as LinearLayout).run {
-        (getChildAt(0) as TextView).text = a
-        (getChildAt(1) as TextView).text = b
+        (getChildAt(0) as TextView).sett(a)
+        (getChildAt(1) as TextView).sett(b)
+    }
+
+    private fun TextView.sett(t: String) {
+        if (text.toString() != t) text = t
     }
 
     private fun halv() = ((rot.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) - 2 * dp(20) - dp(WaddleTokens.SPACE_3)) / 2
@@ -1377,6 +1399,7 @@ class HjemActivity : Activity() {
         val lyd = if (lager.lydkort) listOf(LYD) else emptyList()
         if (lager.lydkort && LYD !in lager.snor) lager.snor = lyd + lager.snor
         val finnes = lyd + stopp.map { STOPP + it } + (if (lager.vaerkort) listOf(VAER) else emptyList()) + lager.widgeter.map { "$it" }
+        snormerke = merkeSnor()
         for (n in Rekke.ordne(lager.snor, finnes)) when {
             n == LYD -> heng(lydkort(), bredde(n), hoyde, n, "Lyd")
             n == VAER -> kort("cloud-sun", lager.sted.navn.substringBefore(",")).let { v ->
