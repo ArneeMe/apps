@@ -554,6 +554,7 @@ class HjemActivity : Activity() {
         scene.scene?.hopp()
         val s = scene.scene ?: return
         if (s.klaer == Klaer.NATT) return si("Zzz.")
+        if (s.klaer == Klaer.MAI) return si(listOf("Hurra for 17. mai!", "Hvor mange is har du spist?", "Hipp hipp!", "Jeg går i toget. Det er bare meg.", "Pølse først. Så tale.").random())
         val na = System.currentTimeMillis()
         val a = avganger.firstOrNull { it.avreise > na }
         si(listOfNotNull(

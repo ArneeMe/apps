@@ -45,6 +45,7 @@ class HjemTest {
         assertEquals(Klaer.LUE, k(12.0, Slag.KLART, 1))
         assertEquals(Klaer.LUE, k(12.0, Slag.SKYET, 8))
         assertEquals(Klaer.NISSE, k(12.0, Slag.SNO, -3, 12, 24))
+        assertEquals(listOf(Klaer.NATT, Klaer.MAI, Klaer.MAI, Klaer.NATT), listOf(6.0, 7.0, 22.0, 23.0).map { k(it, Slag.REGN, 5, 5, 17) })
         assertEquals(Klaer.FEST, k(23.5, Slag.SKYET, 0, 12, 31))
         assertEquals(Klaer.FEST, k(0.5, Slag.SKYET, 0, 1, 1))
         assertEquals(Klaer.NATT, k(3.0, Slag.SKYET, 0, 1, 1))

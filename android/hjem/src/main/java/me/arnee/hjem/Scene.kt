@@ -36,6 +36,8 @@ object Farger {
     val TEAL = Color.parseColor("#8eaba6")
     val ROSA = Color.parseColor("#b7949f")
     val HAV = Color.parseColor("#465c6a")
+    val FLAGGROD = Color.parseColor("#ba0c2f")
+    val FLAGGBLAA = Color.parseColor("#00205b")
 
     fun bland(a: Int, b: Int, t: Float) = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * t).roundToInt().coerceIn(0, 255),
@@ -255,7 +257,19 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
         val pust = if (hopp > 0) -(sin((14 - hopp) / 14.0 * PI) * 12).roundToInt() else 0
         if (hopp > 0 && steg) hopp--
         staar = fy - 47 + pust
-        if (stup == 0f && side == 0) pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+        if (kl == Klaer.MAI) {
+            r(Farger.ASKE, fx - 45, fy - 104, 2, 105)
+            r(Farger.GUL, fx - 46, fy - 107, 4, 3)
+            flagg(fx - 43, fy - 102, 2, 9.0)
+        }
+        if (stup == 0f && side == 0) {
+            pingvin(fx - 30, staar, kl, if (lys > .5f) Farger.PLATEKANT else Farger.RIM)
+            if (kl == Klaer.MAI) {
+                val vift = if (rolig) 0 else (sin(n / 4.0) * 2).roundToInt()
+                r(Farger.BRUN, fx + 28, staar + 2 + vift, 1, 26)
+                flagg(fx + 29, staar + 2 + vift, 1, 5.0)
+            }
+        }
         if (kl == Klaer.NATT && !rolig && stup == 0f && side == 0) for (i in 0 until 3) {
             val a = (n * .7f + i * 22) % 66
             val k = if (a > 40) 2 else 1
@@ -268,6 +282,16 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
             }
         }
         nedbor(p, lys, fx, fy, kl)
+    }
+
+    private fun flagg(x: Int, y: Int, s: Int, fart: Double) {
+        for (i in 0 until 22) {
+            val o = if (rolig) 0 else (sin(i / 3.5 - n / fart * 2) * min(1.6, i / 6.0) * s).roundToInt()
+            for ((fra, til) in listOf(0 to 6, 6 to 7, 7 to 9, 9 to 10, 10 to 16)) {
+                val f = if (i in 7..8 || fra == 7) Farger.FLAGGBLAA else if (i == 6 || i == 9 || til - fra == 1) Farger.PAPIR else Farger.FLAGGROD
+                r(f, x + i * s, y + fra * s + o, s, (til - fra) * s)
+            }
+        }
     }
 
     private fun flak(p: List<Int>, lys: Float, fx: Int, fy: Int) {
@@ -661,6 +685,21 @@ class Scene(private val fugl: List<String>, val bredde: Int, private val flate: 
                 q(Farger.LYSROD, 14, 15, 2)
                 q(Farger.ROD, 11, 13, 1, 5)
                 q(Farger.ROD, 18, 13, 1, 5)
+            }
+            Klaer.MAI -> {
+                q(Farger.BLEKK, 9, -8, 12, 9)
+                q(Farger.PLATEKANT, 10, -8, 1, 6)
+                q(Farger.FLAGGROD, 9, -2, 12)
+                q(Farger.PAPIR, 9, -1, 12)
+                q(Farger.FLAGGBLAA, 9, 0, 12)
+                q(Farger.BLEKK, 5, 1, 20, 2)
+                q(Farger.GRAA, 5, 1, 20)
+                q(Farger.FLAGGROD, 8, 14, 5, 3)
+                q(Farger.PAPIR, 9, 15, 3)
+                q(Farger.FLAGGBLAA, 10, 15)
+                q(Farger.FLAGGROD, 8, 17, 1, 4)
+                q(Farger.PAPIR, 10, 17, 1, 5)
+                q(Farger.FLAGGBLAA, 12, 17, 1, 4)
             }
             Klaer.HJELM -> {
                 q(Farger.LYSGUL, 12, -3, 6)
