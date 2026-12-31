@@ -258,7 +258,7 @@ Gjenstår:
 - `Scene.kt` tegner alt i et lite bilde, ett punkt per 3 dp, og `SceneFlate` skalerer det opp uten utjevning, 20 bilder i sekundet mens skjermen vises. Med strømsparing eller uten animasjoner står scenen stille.
 - Dykket er en funksjon av framdriften (`stupet` og `settDyp`), og `Scene.kamera` gjør den om til hvor langt ned bildet er. Fingeren styrer bare satsen. Etter 88 dp går resten av seg selv på ett sekund, så hoppet alltid synes. Ingen visning må gå mellom `GONE` og synlig underveis, for da legges hele skjermen ut på nytt og det hakker. Verden, havet og figurene ligger i ferdige bilder, og en egen tråd varmer opp tegningen ved oppstart. Bare tikket hvert 50. ms flytter vær og bølger.
 - Figuren er `res/raw/fugl.txt`, en kopi av `penguin.txt` i designet. Arne sa ja til klær: de tegnes som lag oppå, og figuren under endres aldri. `Garderobe` velger klær etter vær, tid og dato.
-- 17. mai har flosshatt og flagg, uansett vær. `FLAGGROD` og `FLAGGBLAA` er flaggets egne farger.
+- Nyttårsaften har festhatt til klokka 02, og 17. mai flosshatt og flagg, begge uansett vær. `FLAGGROD` og `FLAGGBLAA` er flaggets egne farger.
 - Fargene i `Farger` er fra `tokens.json` i designet, men flere enn `WaddleTokens` har. Scenen er unntatt regelen om hex.
 - Fire måter å finne apper på, alle aktive samtidig og delt i soner: skriv bokstaver over isflaket, sveip opp under det for å dykke, hold på pingvinen for ringen, og dra langs høyre kant for bokstavene. `TegneFlate` eier sonen over isflaket, `Rot` sveipet under.
 - Verkstedet ligger til venstre: sveip under isflaket. Det viser alle synlige apper med pakke `me.arnee.`, mest brukte først, og Butikk nederst. `verksted` i `Scene` tegner det, `settSide` flytter lagene, og de følger fingeren som dykket.

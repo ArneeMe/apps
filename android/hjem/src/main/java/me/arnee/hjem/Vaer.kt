@@ -99,12 +99,12 @@ enum class Klaer { LUE, REGN, SOL, NATT, NISSE, FEST, MAI, DYKK, HJELM }
 
 object Garderobe {
     fun velg(maned: Int, dag: Int, time: Double, v: Vaer, sol: Double): Klaer {
-        val nyttaar = maned == 12 && dag == 31 || maned == 1 && dag == 1 && time < 2
+        val nyttaar = maned == 12 && dag == 31 && time >= 6.5 || maned == 1 && dag == 1 && time < 2
         return when {
             (time >= 23 || time < 6.5) && !nyttaar -> Klaer.NATT
+            nyttaar -> Klaer.FEST
             maned == 5 && dag == 17 -> Klaer.MAI
             v.slag == Slag.REGN || v.slag == Slag.STORM -> Klaer.REGN
-            nyttaar && (time >= 17 || time < 2) -> Klaer.FEST
             maned == 12 && dag in 23..26 -> Klaer.NISSE
             v.slag == Slag.KLART && v.grader >= 5 && sol > 0 -> Klaer.SOL
             v.grader >= 15 -> Klaer.SOL
