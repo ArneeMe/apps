@@ -2,6 +2,7 @@ package me.arnee.telefon
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -33,6 +34,14 @@ object Data {
         }.getOrNull()
         navn[nummer] = funnet.orEmpty()
         return funnet
+    }
+
+    fun glemNavn() = navn.clear()
+
+    fun lagreKontakt(k: Context, nummer: String, finnes: Boolean): Boolean {
+        val i = (if (finnes) Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE) else Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE))
+            .putExtra(ContactsContract.Intents.Insert.PHONE, nummer)
+        return listOf(Intent(i).setPackage("me.arnee.kontakter"), i).any { runCatching { k.startActivity(it) }.isSuccess }
     }
 
     fun logg(k: Context, antall: Int = 200): List<Anrop> {

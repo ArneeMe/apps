@@ -1,0 +1,62 @@
+# bygg: telefon kontakter
+apne me.arnee.telefon
+vent 4
+trykk 4
+trykk 1
+trykk 2
+trykk 3
+trykk 4
+trykk 5
+trykk 6
+trykk 7
+bilde 01-tastet
+trykk Kopier nummer
+trykk Slett
+trykk Slett
+bilde 02-slettet
+trykk Lim inn nummer
+vent 1
+bilde 03-limt
+trykk Ring
+vent 5
+bilde 04-ringer
+trykk Legg på
+vent 4
+apne me.arnee.telefon
+vent 2
+trykk Logg
+vent 2
+bilde 05-logg
+ring 4799887766
+vent 4
+trykk Avvis
+vent 4
+bilde 06-logg-etter
+trykk Uten kontakt
+vent 2
+bilde 07-uten
+trykk Lagre 41234567 som kontakt
+vent 4
+bilde 08-velg
+trykk Lag ny kontakt
+vent 3
+bilde 09-ny
+trykk Fornavn
+skriv Ola
+trykk Lagre
+vent 4
+bilde 10-lagret
+apne me.arnee.telefon
+vent 3
+bilde 11-uten-etter
+trykk Alle
+vent 1
+bilde 12-alle
+trykk Tastatur
+vent 2
+bilde 13-tastatur-navn
+trykk Slett
+vent 1
+trykk Ny kontakt
+vent 4
+bilde 14-ny-fra-tastatur

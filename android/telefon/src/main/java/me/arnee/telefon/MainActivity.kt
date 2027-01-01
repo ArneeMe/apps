@@ -2,15 +2,22 @@ package me.arnee.telefon
 
 import android.app.Activity
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.CallLog
 import android.telecom.TelecomManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -23,6 +30,7 @@ import me.arnee.felles.Deler
 
 class MainActivity : Activity() {
     private var fane = "tastatur"
+    private var utenKontakt = false
     private var nummer = ""
     private var sok = ""
     private var logg: List<Anrop> = emptyList()
@@ -50,6 +58,28 @@ class MainActivity : Activity() {
         fane = "tastatur"
     }
 
+    private val hentLogg = Runnable {
+        Thread {
+            val l = lesLogg()
+            runOnUiThread { nyLogg(l) }
+        }.start()
+    }
+
+    private val loggvakt = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selv: Boolean) {
+            window.decorView.removeCallbacks(hentLogg)
+            window.decorView.postDelayed(hentLogg, 300)
+        }
+    }
+
+    private fun lesLogg() = runCatching { Data.logg(this) }.getOrDefault(emptyList()).onEach { Data.navn(this, it.nummer) }
+
+    private fun nyLogg(l: List<Anrop>) {
+        if (isDestroyed) return
+        logg = l
+        if (fane == "logg") vis()
+    }
+
     private val samtale: () -> Unit = {
         runOnUiThread {
             if (Samtaler.liste.any { Samtaler.tilstand(it) == android.telecom.Call.STATE_RINGING }) startActivity(Intent(this, SamtaleActivity::class.java))
@@ -60,12 +90,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Samtaler.lyttere.add(samtale)
+        runCatching { contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, loggvakt) }
         last()
     }
 
     override fun onPause() {
         super.onPause()
         Samtaler.lyttere.remove(samtale)
+        contentResolver.unregisterContentObserver(loggvakt)
+        window.decorView.removeCallbacks(hentLogg)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) = last()
@@ -79,11 +112,11 @@ class MainActivity : Activity() {
     private fun last() {
         vis()
         Thread {
-            val l = runCatching { Data.logg(this) }.getOrDefault(emptyList())
-            l.filter { it.navn == null }.forEach { Data.navn(this, it.nummer) }
+            Data.glemNavn()
+            val l = lesLogg()
             runOnUiThread {
-                logg = l
-                if (fane == "logg") vis()
+                nyLogg(l)
+                if (fane == "tastatur" && nummer.isNotEmpty()) vis()
             }
             val k = runCatching { Data.kontakter(this) }.getOrDefault(emptyList())
             runOnUiThread {
@@ -115,6 +148,33 @@ class MainActivity : Activity() {
         val pad = WaddleUi.dp(this@MainActivity, WaddleTokens.SPACE_2)
         setPadding(pad, 0, pad, 0)
         maxLines = 1
+    }
+
+    private fun ikon(navn: String, beskrivelse: String, trykk: () -> Unit) = WaddleUi.icon(this, navn).apply {
+        val side = WaddleUi.dp(context, WaddleTokens.SPACE_12)
+        val pad = WaddleUi.dp(context, WaddleTokens.SPACE_3)
+        layoutParams = LinearLayout.LayoutParams(side, side)
+        setPadding(pad, pad, pad, pad)
+        contentDescription = beskrivelse
+        Deler.klikkbar(this, trykk)
+    }
+
+    private fun si(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+
+    private fun lagre(tall: String, finnes: Boolean) {
+        if (!Data.lagreKontakt(this, tall, finnes)) si("Fant ingen app for kontakter.")
+    }
+
+    private fun limInn() {
+        val tekst = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        val funnet = Nummertekst.finn(tekst) ?: return si("Fant ikke noe nummer å lime inn.")
+        nummer = funnet
+        vis()
+    }
+
+    private fun kopier() {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Telefonnummer", nummer))
+        if (Build.VERSION.SDK_INT < 33) si("Kopiert")
     }
 
     private fun ring(tall: String) {
@@ -159,8 +219,26 @@ class MainActivity : Activity() {
                         }
                     }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                     addView(android.view.View(k), LinearLayout.LayoutParams(0, 0, 1f))
-                    addView(ui.text(k, nummer.ifEmpty { " " }, WaddleTokens.TEXT_XL, bold = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
-                    addView(ui.text(k, Data.navn(k, nummer) ?: " ", muted = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                    val navn = Data.navn(k, nummer)
+                    addView(ui.row(k).apply {
+                        addView(ikon("clipboard", "Lim inn nummer") { limInn() })
+                        addView(ui.text(k, nummer.ifEmpty { " " }, WaddleTokens.TEXT_XL, bold = true).apply {
+                            gravity = Gravity.CENTER
+                            setOnLongClickListener {
+                                if (nummer.isEmpty()) limInn() else kopier()
+                                true
+                            }
+                        }, fyll())
+                        addView(ikon("copy", "Kopier nummer") { kopier() }.apply { visibility = if (nummer.isEmpty()) View.INVISIBLE else View.VISIBLE })
+                    })
+                    val kanLagres = navn == null && nummer.length >= 3 && nummer.none { it in "*#" }
+                    addView(FrameLayout(k).apply {
+                        minimumHeight = ui.dp(k, WaddleTokens.SPACE_12)
+                        if (kanLagres) addView(ui.row(k, WaddleTokens.SPACE_3).apply {
+                            addView(ui.button(k, "Ny kontakt") { lagre(nummer, false) }, fyll())
+                            addView(ui.button(k, "Legg til i") { lagre(nummer, true) }.apply { contentDescription = "Legg til i en kontakt" }, fyll())
+                        }) else addView(ui.text(k, navn ?: " ", muted = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                    })
                     addView(Tastatur.lag(k, { tegn ->
                         nummer += tegn
                         vis()
@@ -189,10 +267,21 @@ class MainActivity : Activity() {
                     })
                 }
                 "logg" -> {
-                    if (logg.isEmpty()) addView(ui.text(k, if (Data.har(k, android.Manifest.permission.READ_CALL_LOG)) "Ingen samtaler ennå." else "Telefon får ikke lese anropsloggen.", muted = true))
+                    addView(ui.row(k).apply {
+                        listOf(false to "Alle", true to "Uten kontakt").forEach { (v, t) ->
+                            addView(faneknapp(t, utenKontakt == v) {
+                                utenKontakt = v
+                                vis()
+                            }, fyll())
+                        }
+                    })
+                    val antall = logg.groupingBy { Data.rent(it.nummer) }.eachCount()
+                    val vises = if (utenKontakt) logg.filter { it.nummer.isNotEmpty() && Data.navn(k, it.nummer) == null }.distinctBy { Data.rent(it.nummer) } else logg
+                    if (vises.isEmpty() && logg.isNotEmpty()) addView(ui.text(k, "Alle du har snakket med, er lagret som kontakter.", muted = true))
+                    else if (logg.isEmpty()) addView(ui.text(k, if (Data.har(k, android.Manifest.permission.READ_CALL_LOG)) "Ingen samtaler ennå." else "Telefon får ikke lese anropsloggen.", muted = true))
                     else addView(ui.box(k).apply {
                         val format = SimpleDateFormat("d. MMM HH:mm", Locale.forLanguageTag("nb"))
-                        logg.forEachIndexed { i, a ->
+                        vises.forEachIndexed { i, a ->
                             if (i > 0) addView(ui.divider(k))
                             val (ikon, type) = when (a.type) {
                                 CallLog.Calls.OUTGOING_TYPE -> "phone-outgoing" to "Utgående"
@@ -202,7 +291,8 @@ class MainActivity : Activity() {
                                 else -> "phone-call" to "Innkommende"
                             }
                             val varighet = if (a.varighet > 0) " · " + (if (a.varighet >= 60) "${a.varighet / 60} min" else "${a.varighet} s") else ""
-                            val rad = ui.listRow(k, a.navn ?: Data.navn(k, a.nummer) ?: a.nummer.ifEmpty { "Ukjent nummer" }, "$type · ${format.format(Date(a.tid))}$varighet", ikon)
+                            val rad = ui.listRow(k, a.navn ?: Data.navn(k, a.nummer) ?: a.nummer.ifEmpty { "Ukjent nummer" }, "$type · ${format.format(Date(a.tid))}$varighet" + (antall[Data.rent(a.nummer)]?.takeIf { utenKontakt && it > 1 }?.let { " · $it ganger" } ?: ""), ikon)
+                            if (a.nummer.isNotEmpty() && Data.navn(k, a.nummer) == null) rad.addView(ikon("plus", "Lagre ${a.nummer} som kontakt") { lagre(a.nummer, true) })
                             if (a.type == CallLog.Calls.MISSED_TYPE) (rad.getChildAt(1) as? LinearLayout)?.getChildAt(0)?.let { (it as android.widget.TextView).setTextColor(ui.palette(k).accent) }
                             addView(Deler.klikkbar(rad) { valg(a.nummer) }.apply {
                                 setOnLongClickListener {
