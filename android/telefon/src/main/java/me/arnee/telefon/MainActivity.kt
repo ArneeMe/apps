@@ -236,7 +236,7 @@ class MainActivity : Activity() {
                         minimumHeight = ui.dp(k, WaddleTokens.SPACE_12)
                         if (kanLagres) addView(ui.row(k, WaddleTokens.SPACE_3).apply {
                             addView(ui.button(k, "Ny kontakt") { lagre(nummer, false) }, fyll())
-                            addView(ui.button(k, "Legg til i") { lagre(nummer, true) }.apply { contentDescription = "Legg til i en kontakt" }, fyll())
+                            addView(ui.button(k, "Til en kontakt") { lagre(nummer, true) }.apply { contentDescription = "Legg til i en kontakt" }, fyll())
                         }) else addView(ui.text(k, navn ?: " ", muted = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
                     })
                     addView(Tastatur.lag(k, { tegn ->
