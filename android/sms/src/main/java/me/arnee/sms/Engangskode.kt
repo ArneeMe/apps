@@ -16,6 +16,6 @@ object Utdrag {
     fun rundt(tekst: String, q: String): String {
         val en = tekst.replace(Regex("\\s+"), " ").trim()
         val i = en.indexOf(q, ignoreCase = true)
-        return if (i < 30) en else "…" + en.substring(i - 25)
+        return if (i < 30) en else "…" + en.substring(en.indexOf(' ', i - 25) + 1)
     }
 }

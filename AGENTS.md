@@ -55,6 +55,7 @@ Følg `arnes-stil` for kode, git og tekst. Følg designsystemet i [arneeme/desig
 
 ## Regler
 
+- Sletting skal kunne angres, eller spørre først. Numre, adresser, koder og tekst skal kunne kopieres, og lister som vokser skal ha søk. Det brukeren har skrevet, skal ikke gå tapt når man går ut.
 - Farger, avstand og fonter kommer fra `WaddleTokens` og `WaddleUi`. Ingen hex eller rå tall i UI. Unntaket er Attester, som bruker `AttestTokens` og `Attest`.
 - Oppdater designet med `~/Code/design/scripts/sync-app.sh android/felles`, og commit det som endrer seg.
 - Siden skal ikke hoppe når noe trykkes. `WaddleUi.screen` bytter innholdet på plass og beholder rullingen. Har skjermen flere sider eller faner, send med `page`, så starter en ny side øverst. Dra ned for å oppdatere er `WaddleUi.refreshable`. Dette er ikke lagt inn i arneeme/design ennå, så `sync-app.sh` vil overskrive det.

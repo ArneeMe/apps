@@ -29,10 +29,12 @@ vent 2
 apne me.arnee.sms
 vent 3
 tilbake
-vent 1
-apne me.arnee.sms
+vent 2
+tilbake
 vent 2
 bilde 04-utkast
+trykk 4799887766
+vent 3
 hold Din kode er 482913. Ikke del den med noen.
 vent 2
 bilde 05-meny
@@ -82,12 +84,14 @@ bilde 11-tilbake
 kjor content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
 kjor content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Kari
 kjor content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:41234567 --bind data2:i:2
-ring 4755667788
-vent 4
-trykk Avvis
-vent 3
 apne me.arnee.telefon
 vent 3
+ring 4755667788
+vent 5
+trykk Avvis
+vent 4
+apne me.arnee.telefon
+vent 2
 trykk 5
 trykk 2
 trykk 7
@@ -115,4 +119,29 @@ vent 1
 bilde 16-limt
 apne me.arnee.logg
 vent 3
-bilde 17-logg
+trykk 1
+trykk 2
+trykk 3
+trykk 4
+vent 1
+trykk 1
+trykk 2
+trykk 3
+trykk 4
+vent 2
+trykk Skriv et innslag
+skriv Spiste banan
+kjor input keyevent 111
+trykk Legg til
+vent 2
+trykk Søk i loggen
+skriv eple
+kjor input keyevent 111
+vent 1
+bilde 17-logg-ingen
+kjor input keyevent 67 67 67 67
+trykk Rediger
+vent 2
+trykk Slett
+vent 2
+bilde 18-logg-slett

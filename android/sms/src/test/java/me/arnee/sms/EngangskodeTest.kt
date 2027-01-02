@@ -26,6 +26,6 @@ class EngangskodeTest {
     @Test
     fun utdragRundtTreffet() {
         assertEquals("Hei du", Utdrag.rundt("Hei\n du", "du"))
-        assertEquals("…ganske lang tekst med ordet banan i seg", Utdrag.rundt("Dette er en ganske lang tekst med ordet banan i seg", "banan"))
+        assertEquals("…lang tekst med ordet banan i seg", Utdrag.rundt("Dette er en ganske lang tekst med ordet banan i seg", "banan"))
     }
 }
