@@ -1,8 +1,14 @@
 package me.arnee.notater
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import java.text.DateFormat
 import java.util.Date
@@ -20,6 +26,18 @@ class MainActivity : Activity() {
 
     private var synkStatus: String? = null
     private var visSynk = false
+    private var visSlettede = false
+    private var angreOppgaver: List<Oppgave>? = null
+    private var liste: LinearLayout? = null
+    private val sok by lazy {
+        Deler.felt(this, "Søk i notatene").apply {
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) = fyllNotater()
+            })
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -36,6 +54,55 @@ class MainActivity : Activity() {
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == 7 && resultCode == RESULT_OK) Synk.settMappe(this, data?.data)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Lager.sistSlettet = null
+    }
+
+    private fun oppgavemeny(i: Int, o: Oppgave) {
+        AlertDialog.Builder(this).setTitle(o.tekst).setItems(arrayOf("Rediger", "Kopier", "Slett")) { _, n ->
+            when (n) {
+                0 -> {
+                    val felt = Deler.felt(this, "Oppgave").apply { setText(o.tekst) }
+                    AlertDialog.Builder(this).setView(felt).setPositiveButton("Lagre") { _, _ ->
+                        val t = felt.text.toString().trim()
+                        if (t.isNotEmpty()) Lager.endre(this, i, t)
+                        vis()
+                    }.setNegativeButton("Avbryt", null).show()
+                }
+                1 -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Oppgave", o.tekst))
+                2 -> {
+                    val for0 = Lager.oppgaver(this)
+                    angreOppgaver = for0
+                    Lager.lagre(this, for0.filterIndexed { j, _ -> j != i })
+                    vis()
+                }
+            }
+        }.show()
+    }
+
+    private fun fyllNotater() {
+        val boks = liste ?: return
+        val ui = WaddleUi
+        val k = this
+        boks.removeAllViews()
+        val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, java.util.Locale("nb", "NO"))
+        val q = sok.text.toString()
+        val alle = if (visSlettede) Lager.slettede(k) else Lager.notater(k)
+        val viste = if (q.isBlank()) alle.map { it to "" } else alle.mapNotNull { f -> Lager.treff(f.readText(), q)?.let { f to it } }
+        if (viste.isEmpty()) boks.addView(ui.text(k, if (q.isNotBlank()) "Ingen treff." else if (visSlettede) "Ingen slettede notater." else "Ingen notater ennå.", muted = true))
+        viste.forEachIndexed { i, (fil, linje) ->
+            if (i > 0) boks.addView(ui.divider(k))
+            val tid = format.format(Date(fil.lastModified()))
+            boks.addView(Deler.klikkbar(ui.listRow(k, Lager.tittel(fil), if (visSlettede) "Slettet $tid. Trykk for å hente tilbake." else if (linje.isEmpty()) tid else "$linje\n$tid")) {
+                if (visSlettede) {
+                    Lager.hentTilbake(k, fil.name)
+                    vis()
+                } else apne(fil.name)
+            })
+        }
     }
 
     private fun apne(navn: String) {
@@ -66,6 +133,15 @@ class MainActivity : Activity() {
                     })
                 })
             }
+            Lager.sistSlettet?.let { navn ->
+                addView(ui.row(k, WaddleTokens.SPACE_3).apply {
+                    addView(ui.text(k, "Notatet er slettet.", muted = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(ui.button(k, "Angre") {
+                        Lager.hentTilbake(k, navn)
+                        vis()
+                    })
+                })
+            }
             addView(ui.box(k).apply {
                 addView(ui.text(k, "Oppgaver", WaddleTokens.TEXT_LG, bold = true))
                 val oppgaver = Lager.oppgaver(k)
@@ -79,13 +155,20 @@ class MainActivity : Activity() {
                         if (o.ferdig) addView(ui.icon(k, "check", color = ui.palette(k).muted))
                     }) {
                         Lager.veksle(k, i)
+                        angreOppgaver = null
                         vis()
+                    }.apply {
+                        setOnLongClickListener {
+                            oppgavemeny(i, o)
+                            true
+                        }
                     })
                 }
                 val leggTil = { felt: android.widget.EditText ->
                     val tekst = felt.text.toString().trim()
                     if (tekst.isNotEmpty()) {
                         Lager.leggTil(k, tekst)
+                        angreOppgaver = null
                         vis()
                     }
                 }
@@ -97,8 +180,14 @@ class MainActivity : Activity() {
                     addView(felt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     addView(ui.button(k, "Legg til") { leggTil(felt) })
                 })
-                if (oppgaver.any { it.ferdig }) {
+                val angre = angreOppgaver
+                if (angre != null) addView(ui.button(k, "Angre") {
+                    Lager.lagre(k, angre)
+                    angreOppgaver = null
+                    vis()
+                }) else if (oppgaver.any { it.ferdig }) {
                     addView(ui.button(k, "Fjern ferdige") {
+                        angreOppgaver = oppgaver
                         Lager.fjernFerdige(k)
                         vis()
                     })
@@ -106,18 +195,18 @@ class MainActivity : Activity() {
             })
             addView(ui.box(k).apply {
                 addView(ui.row(k).apply {
-                    addView(ui.text(k, "Notater", WaddleTokens.TEXT_LG, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(ui.text(k, if (visSlettede) "Slettede" else "Notater", WaddleTokens.TEXT_LG, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     addView(ui.button(k, "Nytt notat") { apne(Lager.nyttNotat(k).name) })
                 })
-                val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, java.util.Locale("nb", "NO"))
-                val notater = Lager.notater(k)
-                if (notater.isEmpty()) addView(ui.text(k, "Ingen notater ennå.", muted = true))
-                notater.forEachIndexed { i, fil ->
-                    if (i > 0) addView(ui.divider(k))
-                    addView(Deler.klikkbar(ui.listRow(k, Lager.tittel(fil), format.format(Date(fil.lastModified())))) {
-                        apne(fil.name)
-                    })
-                }
+                (sok.parent as? ViewGroup)?.removeView(sok)
+                addView(sok)
+                liste = ui.column(k).also { addView(it) }
+                fyllNotater()
+            })
+            val slettede = Lager.slettede(k).size
+            if (visSlettede || slettede > 0) addView(ui.button(k, if (visSlettede) "Tilbake til notatene" else "Slettede notater ($slettede)") {
+                visSlettede = !visSlettede
+                vis()
             })
         }
         ui.screen(this, innhold)

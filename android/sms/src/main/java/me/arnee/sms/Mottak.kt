@@ -76,6 +76,7 @@ class VarselMottak : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val traad = intent.getLongExtra("traad", -1L)
         val adresse = intent.getStringExtra("adresse")
+        if (intent.action == "kopier") intent.getStringExtra("kode")?.let { Lager.kopier(context, it, true) }
         if (intent.action == "svar" && adresse != null) {
             Varsel.svar(intent)?.takeIf { it.isNotBlank() }?.let { tekst ->
                 val sim = Sim.valgt(context, traad, runCatching { Lager.meldinger(context, traad) }.getOrDefault(emptyList()))

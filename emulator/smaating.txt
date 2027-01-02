@@ -1,0 +1,118 @@
+# bygg: notater sms telefon kontakter logg
+apne me.arnee.sms
+vent 4
+sms 4799887766 Hei! Skal vi ta en kaffe i morgen? Se www.example.com
+vent 2
+sms 4799887766 Din kode er 482913. Ikke del den med noen.
+vent 3
+kjor cmd statusbar expand-notifications
+vent 3
+bilde 01-varsel
+trykk Kopier 482913
+vent 2
+kjor cmd statusbar collapse
+apne me.arnee.sms
+vent 3
+trykk Søk i meldinger
+skriv kaffe
+vent 2
+bilde 02-sok
+trykk Hei! Skal vi ta en kaffe i morgen? Se www.example.com
+vent 4
+bilde 03-funnet
+trykk Melding
+skriv Et utkast
+vent 1
+kjor input keyevent 111
+apne me.arnee.telefon
+vent 2
+apne me.arnee.sms
+vent 3
+tilbake
+vent 1
+apne me.arnee.sms
+vent 2
+bilde 04-utkast
+hold Din kode er 482913. Ikke del den med noen.
+vent 2
+bilde 05-meny
+tilbake
+apne me.arnee.notater
+vent 3
+trykk Nytt notat
+vent 2
+skriv Handleliste
+kjor input keyevent 66
+skriv melk og banan
+kjor input keyevent 111
+vent 1
+trykk Ferdig
+vent 2
+trykk Nytt notat
+vent 2
+skriv Ideer
+kjor input keyevent 111
+trykk Ferdig
+vent 2
+trykk Ny oppgave
+skriv Ring tannlegen
+kjor input keyevent 66
+vent 2
+hold Ring tannlegen
+vent 2
+bilde 06-oppgavemeny
+trykk Slett
+vent 2
+bilde 07-oppgave-slettet
+trykk Angre
+vent 2
+bilde 08-angret
+trykk Søk i notatene
+skriv banan
+vent 2
+bilde 09-notatsok
+trykk Handleliste
+vent 2
+trykk Slett
+vent 3
+bilde 10-slettet
+trykk Angre
+vent 2
+bilde 11-tilbake
+kjor content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
+kjor content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Kari
+kjor content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:41234567 --bind data2:i:2
+ring 4755667788
+vent 4
+trykk Avvis
+vent 3
+apne me.arnee.telefon
+vent 3
+trykk 5
+trykk 2
+trykk 7
+vent 1
+bilde 12-forslag
+trykk Logg
+vent 2
+hold 4755667788
+vent 2
+bilde 13-loggmeny
+trykk Slett fra loggen
+vent 2
+bilde 14-logg-slettet
+trykk Tastatur
+vent 1
+trykk Kopier nummer
+vent 1
+kjor input swipe 540 1500 540 1490 50
+vent 6
+trykk Slett
+trykk Slett
+bilde 15-for-lim
+trykk Lim inn nummer
+vent 1
+bilde 16-limt
+apne me.arnee.logg
+vent 3
+bilde 17-logg

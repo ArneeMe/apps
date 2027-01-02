@@ -97,6 +97,34 @@ class MainActivity : Activity() {
 
     private var visArkiv = false
     private var antall = 60
+    private var liste: LinearLayout? = null
+    private var treff: List<Lager.Treff> = emptyList()
+    private val sokNa: Runnable = Runnable {
+        val q = sok.text.toString().trim()
+        val app = applicationContext
+        Thread {
+            val t = if (q.length < 2) emptyList() else Lager.sok(app, q)
+            runOnUiThread {
+                if (isDestroyed || q != sok.text.toString().trim()) return@runOnUiThread
+                treff = t
+                fyllListe()
+            }
+        }.start()
+    }
+    private val sok: android.widget.EditText by lazy {
+        Deler.felt(this, "Søk i meldinger").apply {
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    treff = emptyList()
+                    fyllListe()
+                    handler.removeCallbacks(sokNa)
+                    handler.postDelayed(sokNa, 250)
+                }
+            })
+        }
+    }
 
     private fun rad(navn: String, utdrag: String, tid: String, ny: Boolean, gruppe: Boolean) = WaddleUi.row(this, WaddleTokens.SPACE_3).apply {
         val pad = WaddleUi.dp(this@MainActivity, WaddleTokens.SPACE_3)
@@ -127,6 +155,70 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun fyllListe() {
+        val boks = liste ?: return
+        val ui = WaddleUi
+        val k = this
+        boks.removeAllViews()
+        val q = sok.text.toString().trim()
+        if (q.isNotEmpty()) return fyllTreff(boks, q)
+        boks.apply {
+            val alle = Lager.sisteSamtaler ?: emptyList()
+            val (arkiv, aktive) = alle.partition { Lager.arkivert(k, it) }
+            val samtaler = if (visArkiv) arkiv else aktive
+            if (samtaler.isEmpty()) addView(ui.text(k, if (Lager.sisteSamtaler == null) "Henter" else if (visArkiv) "Arkivet er tomt." else "Ingen samtaler.", muted = true))
+            val byttet = Innstillinger.byttSveip(k)
+            if (samtaler.isNotEmpty()) addView(ui.box(k).apply {
+                samtaler.take(antall).forEachIndexed { i, s ->
+                    if (i > 0) addView(ui.divider(k))
+                    val navn = s.adresser.joinToString(", ") { Lager.navn(k, it) }.ifEmpty { "Ukjent" }
+                    val utdrag = (Reaksjoner.tolk(s.utdrag)?.let { "Reagerte: ${it.ord}" } ?: s.utdrag).lineSequence().firstOrNull().orEmpty().let { u -> Lager.utkast(k, s.id).let { if (it.isBlank()) u else "Utkast: $it" } }
+                    val arkiver = {
+                        Lager.arkiver(k, s, !visArkiv)
+                        vis()
+                    }
+                    val slettHandling = { slett(s, navn) }
+                    val arkivTekst = if (visArkiv) "Hent tilbake" else "Arkiver"
+                    addView(Sveip(
+                        k, rad(navn, utdrag, Tid.kort(s.tid), !s.lest, s.adresser.size > 1),
+                        if (byttet) "Slett" else arkivTekst,
+                        if (byttet) arkivTekst else "Slett",
+                        if (byttet) slettHandling else arkiver,
+                        if (byttet) arkiver else slettHandling,
+                    ) { startActivity(Intent(k, SamtaleActivity::class.java).putExtra("traad", s.id)) })
+                }
+            })
+            if (samtaler.size > antall) {
+                addView(ui.button(k, "Vis flere (${samtaler.size - antall})") {
+                    antall += 100
+                    vis()
+                })
+            }
+            if (!visArkiv && arkiv.isNotEmpty()) {
+                addView(ui.button(k, "Arkiv (${arkiv.size})") { visArkiv = true; vis() })
+            }
+        }
+    }
+
+    private fun fyllTreff(boks: LinearLayout, q: String) {
+        val ui = WaddleUi
+        val k = this
+        val alle = Lager.sisteSamtaler ?: emptyList()
+        fun navn(s: Samtale) = s.adresser.joinToString(", ") { Lager.navn(k, it) }.ifEmpty { "Ukjent" }
+        val sifre = q.filter { it.isDigit() }
+        val folk = alle.filter { s -> navn(s).contains(q, true) || sifre.length > 2 && s.adresser.any { a -> sifre in a.filter { it.isDigit() } } }.take(5)
+        val etterId = alle.associateBy { it.id }
+        fun rader(l: List<Pair<LinearLayout, () -> Unit>>) = boks.addView(ui.box(k).apply {
+            l.forEachIndexed { i, (rad, trykk) ->
+                if (i > 0) addView(ui.divider(k))
+                addView(Deler.klikkbar(rad, trykk))
+            }
+        })
+        if (folk.isNotEmpty()) rader(folk.map { s -> rad(navn(s), s.utdrag, Tid.kort(s.tid), false, s.adresser.size > 1) as LinearLayout to { startActivity(Intent(k, SamtaleActivity::class.java).putExtra("traad", s.id)) } })
+        if (treff.isNotEmpty()) rader(treff.take(40).map { t -> rad(etterId[t.traad]?.let { navn(it) } ?: "Ukjent", Utdrag.rundt(t.tekst, q), Tid.kort(t.tid), false, false) as LinearLayout to { startActivity(Intent(k, SamtaleActivity::class.java).putExtra("traad", t.traad).putExtra("finn", t.tid)) } })
+        if (folk.isEmpty() && treff.isEmpty()) boks.addView(ui.text(k, if (q.length < 2) "Skriv minst to tegn." else "Ingen treff.", muted = true))
+    }
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
@@ -155,47 +247,17 @@ class MainActivity : Activity() {
             if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
                 addView(ui.text(k, "Trenger tilgang til SMS for å vise meldingene.", muted = true))
             } else {
-                val alle = Lager.sisteSamtaler ?: emptyList()
-                val (arkiv, aktive) = alle.partition { Lager.arkivert(k, it) }
-                val samtaler = if (visArkiv) arkiv else aktive
-                if (samtaler.isEmpty()) addView(ui.text(k, if (Lager.sisteSamtaler == null) "Henter" else if (visArkiv) "Arkivet er tomt." else "Ingen samtaler.", muted = true))
-                val byttet = Innstillinger.byttSveip(k)
-                if (samtaler.isNotEmpty()) addView(ui.box(k).apply {
-                    samtaler.take(antall).forEachIndexed { i, s ->
-                        if (i > 0) addView(ui.divider(k))
-                        val navn = s.adresser.joinToString(", ") { Lager.navn(k, it) }.ifEmpty { "Ukjent" }
-                        val utdrag = (Reaksjoner.tolk(s.utdrag)?.let { "Reagerte: ${it.ord}" } ?: s.utdrag).lineSequence().firstOrNull().orEmpty()
-                        val arkiver = {
-                            Lager.arkiver(k, s, !visArkiv)
-                            vis()
-                        }
-                        val slettHandling = { slett(s, navn) }
-                        val arkivTekst = if (visArkiv) "Hent tilbake" else "Arkiver"
-                        addView(Sveip(
-                            k, rad(navn, utdrag, Tid.kort(s.tid), !s.lest, s.adresser.size > 1),
-                            if (byttet) "Slett" else arkivTekst,
-                            if (byttet) arkivTekst else "Slett",
-                            if (byttet) slettHandling else arkiver,
-                            if (byttet) arkiver else slettHandling,
-                        ) { startActivity(Intent(k, SamtaleActivity::class.java).putExtra("traad", s.id)) })
-                    }
-                })
-                if (samtaler.size > antall) {
-                    addView(ui.button(k, "Vis flere (${samtaler.size - antall})") {
-                        antall += 100
-                        vis()
-                    })
-                }
-                if (!visArkiv && arkiv.isNotEmpty()) {
-                    addView(ui.button(k, "Arkiv (${arkiv.size})") { visArkiv = true; vis() })
-                }
+                (sok.parent as? android.view.ViewGroup)?.removeView(sok)
+                addView(sok)
+                liste = ui.column(k, WaddleTokens.SPACE_6).also { addView(it) }
+                fyllListe()
             }
         }
         ui.screen(this, innhold, visArkiv)
     }
 
     override fun onBackPressed() {
-        if (visArkiv) {
+        if (sok.text.isNotEmpty()) sok.setText("") else if (visArkiv) {
             visArkiv = false
             vis()
         } else {

@@ -51,6 +51,14 @@ object Varsel {
             )
             varsel.addAction(Notification.Action.Builder(null, "Merk som lest", handling("lest", 2)).build())
         }
+        Engangskode.finn(tekst)?.let { kode ->
+            val kopier = PendingIntent.getBroadcast(
+                context, traad.toInt() * 10 + 3,
+                Intent(context, VarselMottak::class.java).setAction("kopier").putExtra("traad", traad).putExtra("kode", kode),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            varsel.addAction(Notification.Action.Builder(null, if (Innstillinger.visInnhold(context)) "Kopier $kode" else "Kopier koden", kopier).build())
+        }
         varsler.notify(traad.toInt(), varsel.build())
     }
 

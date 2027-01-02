@@ -3,7 +3,9 @@ package me.arnee.logg
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -16,6 +18,9 @@ class MainActivity : Side() {
     private var navn: String? = null
     private var melding = ""
     private var skriv: EditText? = null
+    private var sok: EditText? = null
+    private var dager: LinearLayout? = null
+    private var antall = 14
 
     override fun onResume() {
         super.onResume()
@@ -63,6 +68,32 @@ class MainActivity : Side() {
         vis()
     }
 
+    private fun fyllDager() {
+        val boks = dager ?: return
+        val ui = WaddleUi
+        val k = this
+        boks.removeAllViews()
+        val ord = sok?.text.toString().trim().lowercase().split(' ').filter { it.isNotEmpty() }
+        val alle = Lager.dager(k).filter { f ->
+            ord.isEmpty() || (listOf(f.name, f.readText()) + Lager.felter(k, f.name.removeSuffix(".txt")).values).joinToString(" ").lowercase().let { t -> ord.all { it in t } }
+        }
+        if (alle.isEmpty() && ord.isNotEmpty()) boks.addView(ui.text(k, "Ingen treff.", muted = true))
+        alle.take(antall).forEach { f ->
+            val navn = f.name
+            boks.addView(ui.column(k, WaddleTokens.SPACE_3).apply {
+                addView(Deler.verdi(k, navn.removeSuffix(".txt"), "Rediger") {
+                    startActivity(Intent(k, DagActivity::class.java).putExtra("navn", navn))
+                })
+                Lager.felter(k, navn.removeSuffix(".txt")).forEach { (felt, verdi) -> addView(ui.text(k, "$felt: $verdi", muted = true)) }
+                addView(ui.text(k, f.readText().trim()))
+            })
+        }
+        if (alle.size > antall) boks.addView(ui.button(k, "Vis eldre (${alle.size - antall})") {
+            antall += 30
+            fyllDager()
+        })
+    }
+
     private fun vis() {
         val ui = WaddleUi
         val k = this
@@ -95,16 +126,17 @@ class MainActivity : Side() {
                 val app = applicationContext
                 Thread { Sender.fyll(app, dag) }.start()
             }, bred)
-            Lager.dager(k).take(14).forEach { f ->
-                val navn = f.name
-                addView(Deler.verdi(k, navn.removeSuffix(".txt"), "Rediger") {
-                    startActivity(Intent(k, DagActivity::class.java).putExtra("navn", navn))
+            val sokefelt = (sok ?: Deler.felt(k, "Søk i loggen").also {
+                sok = it
+                it.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: Editable?) = fyllDager()
                 })
-                Lager.felter(k, navn.removeSuffix(".txt")).forEach { (felt, verdi) ->
-                    addView(ui.text(k, "$felt: $verdi", muted = true))
-                }
-                addView(ui.text(k, f.readText().trim()))
-            }
+            }).also { (it.parent as? ViewGroup)?.removeView(it) }
+            addView(sokefelt)
+            dager = ui.column(k, WaddleTokens.SPACE_6).also { addView(it) }
+            fyllDager()
             addView(ui.text(k, "Oppsett", WaddleTokens.TEXT_LG, bold = true))
             addView(ui.text(k, when {
                 adresse.isEmpty() -> "Ikke satt opp"

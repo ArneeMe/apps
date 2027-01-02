@@ -44,6 +44,12 @@ class MainActivity : Side() {
         vis()
     }
 
+    private fun kopier(t: String?) {
+        if (t.isNullOrEmpty()) return
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Adresse", t))
+        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, "Kopiert", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     private fun giTilgang() {
         if (spurt && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -91,9 +97,9 @@ class MainActivity : Side() {
                 }
             })
             if (n != null) addView(ui.box(k).apply {
-                addView(Deler.verdi(k, "Telefonen", n.ip))
-                addView(Deler.verdi(k, "Ruter", n.ruter ?: "Ukjent"))
-                addView(Deler.verdi(k, "DNS", n.dns.firstOrNull { ':' !in it } ?: n.dns.firstOrNull() ?: "Ukjent"))
+                addView(Deler.verdi(k, "Telefonen", n.ip) { kopier(n.ip) })
+                addView(Deler.verdi(k, "Ruter", n.ruter ?: "Ukjent") { kopier(n.ruter) })
+                addView(Deler.verdi(k, "DNS", n.dns.firstOrNull { ':' !in it } ?: n.dns.firstOrNull() ?: "Ukjent") { kopier(n.dns.firstOrNull { ':' !in it } ?: n.dns.firstOrNull()) })
             })
         }
     }

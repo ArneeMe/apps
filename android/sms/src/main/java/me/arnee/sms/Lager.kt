@@ -191,6 +191,41 @@ object Lager {
         return liste.sortedBy { it.first }.map { it.second }.take(12).distinctBy { it.nummer.filter { ch -> ch.isDigit() || ch == '+' } }
     }
 
+    fun kopier(context: Context, tekst: String, hemmelig: Boolean = false) {
+        val utklipp = android.content.ClipData.newPlainText("melding", tekst)
+        if (hemmelig) utklipp.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(utklipp)
+    }
+
+    private fun utkastene(context: Context) = context.getSharedPreferences("utkast", Context.MODE_PRIVATE)
+
+    fun utkast(context: Context, traad: Long) = utkastene(context).getString(traad.toString(), "").orEmpty()
+
+    fun settUtkast(context: Context, traad: Long, tekst: String) {
+        if (traad < 0 || utkast(context, traad) == tekst) return
+        utkastene(context).edit().apply { if (tekst.isBlank()) remove(traad.toString()) else putString(traad.toString(), tekst) }.apply()
+    }
+
+    class Treff(val traad: Long, val tid: Long, val tekst: String)
+
+    fun sok(context: Context, q: String): List<Treff> {
+        val ut = mutableListOf<Treff>()
+        val monster = arrayOf("%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        runCatching {
+            context.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE, Telephony.Sms.BODY), "${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'", monster, "${Telephony.Sms.DATE} DESC")?.use { c ->
+                while (c.moveToNext() && ut.size < 100) ut += Treff(c.getLong(0), c.getLong(1), c.getString(2).orEmpty())
+            }
+        }
+        val deler = HashMap<Long, String>()
+        runCatching {
+            context.contentResolver.query(Uri.parse("content://mms/part"), arrayOf("mid", "text"), "ct='text/plain' AND text LIKE ? ESCAPE '\\'", monster, null)?.use { c -> while (c.moveToNext() && deler.size < 100) deler[c.getLong(0)] = c.getString(1).orEmpty() }
+            if (deler.isNotEmpty()) context.contentResolver.query(Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms._ID, Telephony.Mms.THREAD_ID, Telephony.Mms.DATE), "_id IN (${deler.keys.joinToString(",")})", null, null)?.use { c ->
+                while (c.moveToNext()) ut += Treff(c.getLong(1), c.getLong(2) * 1000, deler[c.getLong(0)].orEmpty())
+            }
+        }
+        return ut.sortedByDescending { it.tid }.take(100)
+    }
+
     private fun arkiv(context: Context) = context.getSharedPreferences("arkiv", Context.MODE_PRIVATE)
 
     fun arkivert(context: Context, samtale: Samtale): Boolean = arkiv(context).getLong(samtale.id.toString(), -1L) >= samtale.tid

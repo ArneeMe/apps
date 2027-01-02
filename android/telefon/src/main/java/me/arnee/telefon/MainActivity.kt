@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             val k = runCatching { Data.kontakter(this) }.getOrDefault(emptyList())
             runOnUiThread {
                 kontakter = k
-                if (fane == "kontakter") fyllTreff()
+                if (fane == "kontakter") fyllTreff() else if (fane == "tastatur" && nummer.isNotEmpty()) vis()
             }
         }.start()
     }
@@ -159,6 +159,22 @@ class MainActivity : Activity() {
         Deler.klikkbar(this, trykk)
     }
 
+    private fun loggmeny(a: Anrop) {
+        val valg = ArrayList<Pair<String, () -> Unit>>()
+        if (a.nummer.isNotEmpty()) {
+            valg += "Endre nummeret først" to {
+                nummer = a.nummer
+                fane = "tastatur"
+                vis()
+            }
+            valg += "Send melding" to { runCatching { startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", a.nummer, null))) }.onFailure { si("Fant ingen app for meldinger.") } }
+            valg += "Kopier nummeret" to { kopier(a.nummer) }
+            if (Data.navn(this, a.nummer) == null) valg += "Lagre som kontakt" to { lagre(a.nummer, true) }
+        }
+        valg += (if (utenKontakt) "Slett alle fra loggen" else "Slett fra loggen") to { if (!Data.slettLogg(this, a, utenKontakt)) si("Fikk ikke slettet.") else hentLogg.run() }
+        android.app.AlertDialog.Builder(this).setTitle(Data.navn(this, a.nummer) ?: a.nummer.ifEmpty { "Ukjent nummer" }).setItems(valg.map { it.first }.toTypedArray()) { _, i -> valg[i].second() }.show()
+    }
+
     private fun si(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun lagre(tall: String, finnes: Boolean) {
@@ -172,8 +188,8 @@ class MainActivity : Activity() {
         vis()
     }
 
-    private fun kopier() {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Telefonnummer", nummer))
+    private fun kopier(tall: String = nummer) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Telefonnummer", tall))
         if (Build.VERSION.SDK_INT < 33) si("Kopiert")
     }
 
@@ -218,8 +234,10 @@ class MainActivity : Activity() {
                             })
                         }
                     }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                    addView(android.view.View(k), LinearLayout.LayoutParams(0, 0, 1f))
                     val navn = Data.navn(k, nummer)
+                    addView(Ledig(k).apply {
+                        if (navn == null) Forslag.finn(nummer, kontakter).forEach { c -> addView(Deler.klikkbar(ui.listRow(k, c.navn, "${c.etikett} · ${c.nummer}", "user")) { valg(c.nummer) }) }
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
                     addView(ui.row(k).apply {
                         addView(ikon("clipboard", "Lim inn nummer") { limInn() })
                         addView(ui.text(k, nummer.ifEmpty { " " }, WaddleTokens.TEXT_XL, bold = true).apply {
@@ -296,9 +314,7 @@ class MainActivity : Activity() {
                             if (a.type == CallLog.Calls.MISSED_TYPE) (rad.getChildAt(1) as? LinearLayout)?.getChildAt(0)?.let { (it as android.widget.TextView).setTextColor(ui.palette(k).accent) }
                             addView(Deler.klikkbar(rad) { valg(a.nummer) }.apply {
                                 setOnLongClickListener {
-                                    nummer = a.nummer
-                                    fane = "tastatur"
-                                    vis()
+                                    loggmeny(a)
                                     true
                                 }
                             })
@@ -323,7 +339,7 @@ class MainActivity : Activity() {
                     fyllTreff()
                 }
             }
-            if (fane != "tastatur") addView(ui.text(k, if (Data.innstilling(k, "trykk", "ring") == "ring") "Trykk for å ringe. Hold inne for å endre nummeret først." else "Trykk for å legge nummeret i tastaturet.", WaddleTokens.TEXT_SM, muted = true))
+            if (fane != "tastatur") addView(ui.text(k, if (Data.innstilling(k, "trykk", "ring") == "ring") "Trykk for å ringe. Hold inne for ${if (fane == "logg") "flere valg" else "å endre nummeret først"}." else "Trykk for å legge nummeret i tastaturet.", WaddleTokens.TEXT_SM, muted = true))
             if (fane == "kontakter") addView(ui.text(k, "Trykk på stjerna for å legge kontakten øverst på tastaturet.", WaddleTokens.TEXT_SM, muted = true))
         }, fane)
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.ScrollView)?.isFillViewport = true
@@ -367,5 +383,24 @@ class MainActivity : Activity() {
                 }
             })
         }
+    }
+}
+
+private class Ledig(k: android.content.Context) : LinearLayout(k) {
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.BOTTOM
+    }
+
+    override fun onMeasure(b: Int, h: Int) {
+        if (MeasureSpec.getMode(h) != MeasureSpec.EXACTLY) return setMeasuredDimension(MeasureSpec.getSize(b), 0)
+        var brukt = 0
+        for (i in 0 until childCount) getChildAt(i).run {
+            visibility = VISIBLE
+            measure(b, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            brukt += measuredHeight
+            if (brukt > MeasureSpec.getSize(h)) visibility = GONE
+        }
+        super.onMeasure(b, h)
     }
 }

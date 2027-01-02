@@ -12,7 +12,7 @@ import android.provider.ContactsContract
 import android.telecom.TelecomManager
 import java.util.concurrent.ConcurrentHashMap
 
-class Anrop(val nummer: String, val navn: String?, val type: Int, val tid: Long, val varighet: Long)
+class Anrop(val nummer: String, val navn: String?, val type: Int, val tid: Long, val varighet: Long, val id: Long = 0)
 
 class Kontakt(val navn: String, val nummer: String, val etikett: String, val arkivert: Boolean = false)
 
@@ -38,6 +38,11 @@ object Data {
 
     fun glemNavn() = navn.clear()
 
+    fun slettLogg(k: Context, a: Anrop, alle: Boolean) = runCatching {
+        if (alle) k.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls.NUMBER}=?", arrayOf(a.nummer))
+        else k.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID}=${a.id}", null)
+    }.getOrDefault(0) > 0
+
     fun lagreKontakt(k: Context, nummer: String, finnes: Boolean): Boolean {
         val i = (if (finnes) Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE) else Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE))
             .putExtra(ContactsContract.Intents.Insert.PHONE, nummer)
@@ -49,11 +54,11 @@ object Data {
         val ut = ArrayList<Anrop>()
         k.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
-            arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
+            arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID),
             null, null, CallLog.Calls.DATE + " DESC",
         )?.use { c ->
             while (c.moveToNext() && ut.size < antall) {
-                ut.add(Anrop(c.getString(0).orEmpty(), c.getString(1)?.ifEmpty { null }, c.getInt(2), c.getLong(3), c.getLong(4)))
+                ut.add(Anrop(c.getString(0).orEmpty(), c.getString(1)?.ifEmpty { null }, c.getInt(2), c.getLong(3), c.getLong(4), c.getLong(5)))
             }
         }
         return ut

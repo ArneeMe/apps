@@ -1,5 +1,7 @@
 package me.arnee.logg
 
+import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.EditText
@@ -28,11 +30,17 @@ class DagActivity : Side() {
             addView(felt)
             addView(ui.row(k).apply {
                 addView(ui.button(k, "Ferdig", primary = true) { finish() })
+                addView(ui.button(k, "Del") {
+                    val tekst = felt.text.toString()
+                    if (tekst.isNotBlank()) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tekst), "Del dagen"))
+                })
                 addView(ui.button(k, "Slett") {
-                    slettet = true
-                    fil.delete()
-                    Lager.settFelter(k, fil.name.removeSuffix(".txt"), null)
-                    finish()
+                    AlertDialog.Builder(k).setMessage("Slette alt fra ${fil.name.removeSuffix(".txt")}? Det kan ikke angres.").setPositiveButton("Slett") { _, _ ->
+                        slettet = true
+                        fil.delete()
+                        Lager.settFelter(k, fil.name.removeSuffix(".txt"), null)
+                        finish()
+                    }.setNegativeButton("Avbryt", null).show()
                 })
             })
         }))

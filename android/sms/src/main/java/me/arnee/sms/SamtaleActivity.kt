@@ -34,6 +34,7 @@ class SamtaleActivity : Activity() {
     private var vedlegg: Uri? = null
     private var sim = Sim.INGEN
     private var antall = 60
+    private var finn = -1L
 
     private val handler = Handler(Looper.getMainLooper())
     private val hent = Runnable { last() }
@@ -76,7 +77,8 @@ class SamtaleActivity : Activity() {
         if (traad >= 0 && adresser.isEmpty()) {
             adresser = (Lager.sisteSamtaler ?: Lager.lesListe(this))?.firstOrNull { it.id == traad }?.adresser ?: Lager.samtaler(this).firstOrNull { it.id == traad }?.adresser ?: emptyList()
         }
-        utkast = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra("sms_body") ?: ""
+        utkast = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra("sms_body") ?: if (traad >= 0) Lager.utkast(this, traad) else ""
+        finn = intent.getLongExtra("finn", -1L)
     }
 
     override fun onResume() {
@@ -95,6 +97,7 @@ class SamtaleActivity : Activity() {
     override fun onPause() {
         super.onPause()
         contentResolver.unregisterContentObserver(endringer)
+        Lager.settUtkast(this, traad, utkast)
     }
 
     private fun send() {
@@ -114,19 +117,27 @@ class SamtaleActivity : Activity() {
     }
 
     private fun meny(m: Melding) {
-        val valg = listOf("👍  Lik", "❤️  Hjerte", "Kopier")
-        android.app.AlertDialog.Builder(this)
-            .setItems(valg.toTypedArray()) { _, i ->
-                when (i) {
-                    0 -> reager(m, false)
-                    1 -> reager(m, true)
-                    2 -> {
-                        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("melding", m.tekst))
-                        Toast.makeText(this, "Kopiert", Toast.LENGTH_SHORT).show()
-                    }
-                }
+        fun kopiert() {
+            if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Kopiert", Toast.LENGTH_SHORT).show()
+        }
+        val valg = ArrayList<Pair<String, () -> Unit>>()
+        Engangskode.finn(m.tekst)?.let { kode ->
+            valg += "Kopier koden $kode" to {
+                Lager.kopier(this, kode, true)
+                kopiert()
             }
-            .show()
+        }
+        if (m.feilet && m.tekst.isNotEmpty()) valg += "Send på nytt" to { sendInnhold(m.tekst, null) }
+        valg += "👍  Lik" to { reager(m, false) }
+        valg += "❤️  Hjerte" to { reager(m, true) }
+        if (m.tekst.isNotEmpty()) {
+            valg += "Kopier" to {
+                Lager.kopier(this, m.tekst)
+                kopiert()
+            }
+            valg += "Del" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.tekst), "Del meldingen")) }
+        }
+        android.app.AlertDialog.Builder(this).setItems(valg.map { it.first }.toTypedArray()) { _, i -> valg[i].second() }.show()
     }
 
     private fun sendInnhold(tekst: String, bilde: Uri?): Boolean {
@@ -191,10 +202,20 @@ class SamtaleActivity : Activity() {
         val ui = WaddleUi
         val k = this
         val navn = adresser.joinToString(", ") { Lager.navn(k, it) }
+        var funnet: android.view.View? = null
         val innhold = ui.column(k, WaddleTokens.SPACE_4).apply {
-            addView(ui.text(k, navn.ifEmpty { "Ny melding" }, WaddleTokens.TEXT_LG, bold = true))
+            addView(ui.row(k, 0).apply {
+                addView(ui.text(k, navn.ifEmpty { "Ny melding" }, WaddleTokens.TEXT_LG, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val en = adresser.singleOrNull()?.takeIf { Lager.kanSvare(it) }
+                if (en != null && navn == en) addView(ikon("plus", "Lagre som kontakt") {
+                    val i = Intent(Intent.ACTION_INSERT_OR_EDIT).setType("vnd.android.cursor.item/contact").putExtra("phone", en)
+                    if (listOf(Intent(i).setPackage("me.arnee.kontakter"), i).none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(k, "Fant ingen app for kontakter.", Toast.LENGTH_LONG).show()
+                })
+                if (en != null) addView(ikon("phone", "Ring") { runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", en, null))) } })
+            })
             if (traad >= 0) {
                 val alleMeldinger = Lager.sisteMeldinger[traad] ?: emptyList()
+                if (finn >= 0) alleMeldinger.indexOfFirst { it.tid == finn }.let { if (it >= 0) antall = maxOf(antall, alleMeldinger.size - it + 10) }
                 val meldinger = alleMeldinger.takeLast(antall)
                 if (alleMeldinger.size > antall) {
                     addView(ui.button(k, "Vis eldre") {
@@ -225,7 +246,17 @@ class SamtaleActivity : Activity() {
                             val inn = WaddleUi.dp(k, WaddleTokens.SPACE_3)
                             setPadding(inn, inn, inn, inn)
                             background = if (m.fraMeg) ui.outline(k, p.surface, p.border) else ui.outline(k, bland(p.bg, p.border, 0.45f), bland(p.bg, p.border, 0.45f))
-                            if (m.tekst.isNotEmpty()) addView(ui.text(k, m.tekst).apply { maxWidth = maks - 2 * inn })
+                            if (m.tekst.isNotEmpty()) addView(ui.text(k, m.tekst).apply {
+                                maxWidth = maks - 2 * inn
+                                if (android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS or android.text.util.Linkify.EMAIL_ADDRESSES or android.text.util.Linkify.PHONE_NUMBERS)) {
+                                    setLinkTextColor(p.accent)
+                                    movementMethod = Lenker
+                                    setOnLongClickListener {
+                                        meny(m)
+                                        true
+                                    }
+                                }
+                            })
                             m.bilder.forEach { uri ->
                                 Lager.bildeFraMinne(uri, bredde)?.let { bilde ->
                                     addView(ImageView(k).apply {
@@ -238,6 +269,7 @@ class SamtaleActivity : Activity() {
                                     })
                                 }
                             }
+                            if (m.tid == finn) funnet = this
                             isLongClickable = true
                             setOnLongClickListener {
                                 meny(m)
@@ -291,6 +323,7 @@ class SamtaleActivity : Activity() {
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 ui.screen(this@SamtaleActivity, this)
                 Deler.tastatur(this@SamtaleActivity, nederst = true)
+                funnet?.let { rullTil(it) }
                 return
             }
             addView(ui.box(k).apply {
@@ -342,6 +375,32 @@ class SamtaleActivity : Activity() {
         }
         ui.screen(this, innhold)
         Deler.tastatur(this, nederst = true)
+        funnet?.let { rullTil(it) }
+    }
+
+    private fun ikon(navn: String, beskrivelse: String, trykk: () -> Unit) = WaddleUi.icon(this, navn).apply {
+        val side = WaddleUi.dp(context, WaddleTokens.SPACE_12)
+        val pad = WaddleUi.dp(context, WaddleTokens.SPACE_3)
+        layoutParams = LinearLayout.LayoutParams(side, side)
+        setPadding(pad, pad, pad, pad)
+        contentDescription = beskrivelse
+        Deler.klikkbar(this, trykk)
+    }
+
+    private fun rullTil(v: android.view.View) {
+        finn = -1
+        val rot = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.ScrollView ?: return
+        rot.postDelayed({
+            val r = android.graphics.Rect(0, 0, v.width, v.height)
+            runCatching { rot.offsetDescendantRectToMyCoords(v, r) }.onSuccess { rot.scrollTo(0, r.top - rot.height / 3) }
+        }, 150)
+        v.background = WaddleUi.outline(this, WaddleUi.palette(this).surface, WaddleUi.palette(this).accent)
+    }
+
+    private object Lenker : android.text.method.LinkMovementMethod() {
+        override fun onTouchEvent(t: android.widget.TextView, b: android.text.Spannable, e: android.view.MotionEvent) =
+            if (e.actionMasked == android.view.MotionEvent.ACTION_UP && e.eventTime - e.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) true
+            else runCatching { super.onTouchEvent(t, b, e) }.getOrDefault(true)
     }
 
     private fun bland(a: Int, b: Int, t: Float): Int {

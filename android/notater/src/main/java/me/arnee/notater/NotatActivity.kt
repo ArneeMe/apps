@@ -1,6 +1,7 @@
 package me.arnee.notater
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.EditText
@@ -28,9 +29,13 @@ class NotatActivity : Activity() {
             addView(felt)
             addView(ui.row(k).apply {
                 addView(ui.button(k, "Ferdig", primary = true) { finish() })
+                addView(ui.button(k, "Del") {
+                    val tekst = felt.text.toString()
+                    if (tekst.isNotBlank()) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tekst), "Del notatet"))
+                })
                 addView(ui.button(k, "Slett") {
                     slettet = true
-                    fil.delete()
+                    Lager.slett(k, fil, felt.text.toString())
                     finish()
                 })
             })
